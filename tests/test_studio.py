@@ -14,6 +14,15 @@ class TestAssessorStudio(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["status"], "ok")
 
+    def test_mcp_endpoints(self):
+        self.assertEqual(self.client.get("/api/mcp/tools").status_code, 401)
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        t = self.client.get("/api/mcp/tools")
+        self.assertEqual(t.status_code, 200)
+        self.assertEqual(len(t.json()["tools"]), 4)
+        r = self.client.post("/api/mcp/call", json={"tool": "systemd_status", "params": {"servico": "sshd.service"}})
+        self.assertFalse(r.json()["ok"])
+
     def test_auth_and_isolated_projects(self):
         self.assertEqual(self.client.get("/api/projects").status_code, 401)
         r = self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
@@ -71,6 +80,16 @@ class TestAssessorStudio(unittest.TestCase):
             rj = self.client.get(f"/api/chat/job/{d3['job_id']}")
             self.assertEqual(rj.status_code, 200)
             self.assertIn(rj.json()["status"], ("running", "done"))
+
+        # 4. Modo work (P-A-V-H) sem quebrar modos existentes
+        with patch("app.main._run_llm_sync", side_effect=fake_llm):
+            r4 = self.client.post(
+                "/api/chat",
+                json={"message": "Ajuste o layout principal", "project": "", "mode": "work"},
+            )
+        self.assertEqual(r4.status_code, 200)
+        self.assertEqual(r4.json()["mode"], "work")
+        self.assertIn("MODO WORK", captured["prompt"])
 
     def test_decisoes_executivas_e_screenshot(self):
         self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
@@ -140,6 +159,107 @@ class TestAssessorStudio(unittest.TestCase):
             self.assertEqual(r_vis.status_code, 200)
             self.assertTrue(r_vis.json()["ok"])
             self.assertTrue(r_vis.json()["private"])
+
+    def test_context_compact_and_clear_automation(self):
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        from app.main import _append_history, _compact_history, _evaluate_context_hygiene, _history_file
+
+        test_proj = "test_context_proj"
+        # 1. Limpa histórico de teste anterior
+        _history_file("esposa", test_proj).unlink(missing_ok=True)
+
+        # 2. Testa avaliação em histórico vazio / inicial -> "none"
+        act, reason = _evaluate_context_hygiene("esposa", test_proj, "olá", "Como posso ajudar?", "orientar")
+        self.assertEqual(act, "none")
+
+        # 3. Adiciona mensagens simulando tarefa contínua (10 mensagens)
+        for i in range(5):
+            _append_history("esposa", test_proj, "user", f"Instrução {i} para refatorar o componente")
+            _append_history("esposa", test_proj, "bot", f"Resposta {i} com detalhes técnicos e validação")
+
+        # 4. Avalia densidade acumulada -> deve decidir "compact"
+        act, reason = _evaluate_context_hygiene("esposa", test_proj, "vamos para o próximo passo", "Trabalhando...", "executar")
+        self.assertEqual(act, "compact")
+
+        # 5. Executa compactação
+        comp = _compact_history("esposa", test_proj)
+        self.assertTrue(comp["compacted"])
+        self.assertGreater(comp["saved"], 0)
+        self.assertEqual(comp["remaining"], 3)  # [system_compacted, user, bot]
+
+        # 6. Testa endpoint /api/compact
+        r_comp = self.client.post("/api/compact", json={"project": test_proj})
+        self.assertEqual(r_comp.status_code, 200)
+        self.assertTrue(r_comp.json()["ok"])
+
+        # 7. Testa endpoint /api/context/status
+        r_st = self.client.get(f"/api/context/status?project={test_proj}")
+        self.assertEqual(r_st.status_code, 200)
+        self.assertIn("message_count", r_st.json())
+
+        # 8. Testa detecção autônoma de fim de etapa -> deve decidir "clear"
+        act_clear, reason_clear = _evaluate_context_hygiene(
+            "esposa", test_proj, "concluímos essa etapa", "Tudo testado e auditado com sucesso. Etapa concluída.", "executar"
+        )
+        self.assertEqual(act_clear, "clear")
+
+        # Limpeza pós-teste
+        _history_file("esposa", test_proj).unlink(missing_ok=True)
+
+    def test_chat_worktree_aprovado_e_bloqueado(self):
+        import shutil
+        from app.main import USERS, _history_file
+        from assessor import provedores
+
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        ws_esposa = USERS["esposa"]["workspace"]
+        proj_name = "_tmp_wt_studio_test"
+        proj_dir = ws_esposa / proj_name
+        shutil.rmtree(proj_dir, ignore_errors=True)
+        proj_dir.mkdir(parents=True, exist_ok=True)
+        (proj_dir / "app.py").write_text("X = 1\n", encoding="utf-8")
+
+        try:
+            # 1. Cenário Aprovado: edita no worktree, revisor Multi-IA aprova e aplica no projeto
+            def fake_llm_ok(prompt, cwd, provider="auto", mode="executar"):
+                (cwd / "novo_wt.py").write_text("VALOR = 7\n", encoding="utf-8")
+                return "📌 **STATUS**\nCriado com sucesso.\n---VOZ---\nPronto.", "claude-sonnet-5-5-medium"
+
+            fake_rev_ok = provedores.ResultadoLLM(True, "APROVADO: código limpo.", "gpt", "gpt-4o")
+            with patch("app.main._run_llm_sync", side_effect=fake_llm_ok), \
+                 patch("assessor.provedores.detectar_cli_oauth", return_value=(True, True, "ok")), \
+                 patch("assessor.provedores.chamar_cli_oauth", return_value=fake_rev_ok):
+                r = self.client.post(
+                    "/api/chat",
+                    json={"message": "Crie o arquivo novo_wt.py", "project": proj_name, "mode": "executar", "use_worktree": True},
+                )
+            self.assertEqual(r.status_code, 200)
+            data = r.json()
+            self.assertIsNotNone(data.get("worktree"))
+            self.assertTrue(data["worktree"]["usado"])
+            self.assertTrue(data["worktree"]["aprovado"])
+            self.assertEqual(data["worktree"]["aplicados"], 1)
+            self.assertEqual((proj_dir / "novo_wt.py").read_text(), "VALOR = 7\n")
+
+            # 2. Cenário Bloqueado: revisor bloqueia e projeto real permanece intacto
+            def fake_llm_bad(prompt, cwd, provider="auto", mode="executar"):
+                (cwd / "perigoso.py").write_text("KEY = 'sk-abcdef123456789012345678'\n", encoding="utf-8")
+                return "📌 **STATUS**\nAlterado.\n---VOZ---\nFeito.", "claude-sonnet-5-5-medium"
+
+            with patch("app.main._run_llm_sync", side_effect=fake_llm_bad):
+                r2 = self.client.post(
+                    "/api/chat",
+                    json={"message": "Adicione perigoso.py", "project": proj_name, "mode": "executar", "use_worktree": True},
+                )
+            self.assertEqual(r2.status_code, 200)
+            d2 = r2.json()
+            self.assertTrue(d2["worktree"]["usado"])
+            self.assertFalse(d2["worktree"]["aprovado"])
+            self.assertEqual(d2["worktree"]["aplicados"], 0)
+            self.assertFalse((proj_dir / "perigoso.py").exists())
+        finally:
+            shutil.rmtree(proj_dir, ignore_errors=True)
+            _history_file("esposa", proj_name).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

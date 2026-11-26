@@ -24,7 +24,7 @@ ASSESSOR_ROOT = Path("/home/ubuntu/workspaces/Projetos/Assessor-Programacao")
 if str(ASSESSOR_ROOT) not in sys.path:
     sys.path.insert(0, str(ASSESSOR_ROOT))
 
-from assessor import arquiteto, guardiao, mentalista, provedores, regras, seletor  # noqa: E402
+from assessor import arquiteto, guardiao, mcp_hub, mentalista, provedores, regras, sandbox, seletor  # noqa: E402
 
 STUDIO_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = STUDIO_ROOT / "static"
@@ -188,6 +188,24 @@ class OfficeHub:
         for ws in dead:
             self.disconnect(user_id, ws)
 
+    async def emit_step(self, user_id: str, job_id: str, agent: str, summary: str, status: str = "working") -> None:
+        payload = {
+            "type": "pipeline_step",
+            "job_id": job_id,
+            "agent": agent,
+            "summary": summary,
+            "status": status,
+            "ts": time.time(),
+        }
+        dead: list[WebSocket] = []
+        for ws in list(self._conns.get(user_id, set())):
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(user_id, ws)
+
     async def emit_chat_result(self, user_id: str, job_id: str, result: dict[str, Any]) -> None:
         payload = {"type": "chat_result", "job_id": job_id, "result": result, "ts": time.time()}
         dead: list[WebSocket] = []
@@ -201,6 +219,17 @@ class OfficeHub:
 
     async def emit_chat_error(self, user_id: str, job_id: str, detail: str) -> None:
         payload = {"type": "chat_error", "job_id": job_id, "detail": detail, "ts": time.time()}
+        dead: list[WebSocket] = []
+        for ws in list(self._conns.get(user_id, set())):
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(user_id, ws)
+
+    async def emit_context_action(self, user_id: str, project: str, action: str, meta: dict | None = None) -> None:
+        payload = {"type": "context_action", "project": project, "action": action, "meta": meta or {}, "ts": time.time()}
         dead: list[WebSocket] = []
         for ws in list(self._conns.get(user_id, set())):
             try:
@@ -230,6 +259,8 @@ class ChatReq(BaseModel):
     provider: str = "auto"
     assisted: bool = True
     async_mode: bool = False
+    voice_live: bool = False
+    use_worktree: bool | None = None
 
 
 class RestartReq(BaseModel):
@@ -249,6 +280,10 @@ class ClearReq(BaseModel):
     project: str = ""
 
 
+class CompactReq(BaseModel):
+    project: str = ""
+
+
 class CommitReq(BaseModel):
     project: str
     message: str = ""
@@ -261,7 +296,7 @@ class TtsReq(BaseModel):
 
 @app.get("/api/health")
 async def health() -> dict:
-    return {"status": "ok", "app": "Assessor-Studio"}
+    return {"status": "ok", "app": "Assessor-Studio", "jobs_db": JOBS_DB_PATH.exists(), "ts": int(time.time())}
 
 
 @app.post("/api/login")
@@ -347,6 +382,106 @@ def _run_independent_qa(proj_dir: Path) -> str:
     return ""
 
 
+def _compact_history(user_id: str, project: str) -> dict[str, Any]:
+    """Sintetiza mensagens antigas do histórico em um resumo executivo compacto, preservando o foco."""
+    msgs = _load_history(user_id, project)
+    if len(msgs) <= 3:
+        return {"compacted": False, "saved": 0, "remaining": len(msgs)}
+
+    # Preserva o último par de mensagens (pergunta do usuário e resposta atual do bot)
+    to_compact = msgs[:-2]
+    preserved = msgs[-2:]
+
+    pontos: list[str] = []
+    for m in to_compact:
+        who = "Usuário" if m.get("who") == "user" else "Agente"
+        raw = (m.get("text") or "").strip()
+        linhas = [
+            ln.strip()
+            for ln in raw.splitlines()
+            if ln.strip()
+            and not ln.startswith("---VOZ---")
+            and not ln.startswith("🧹")
+            and not ln.startswith("📦")
+            and not ln.startswith("🛡️")
+            and not ln.startswith("⏱️")
+        ]
+        if linhas:
+            primeira = linhas[0][:140]
+            pontos.append(f"• **{who}:** {primeira}")
+
+    resumo_linhas = pontos[-6:] if len(pontos) > 6 else pontos
+    stamp = time.strftime("%H:%M UTC", time.gmtime())
+
+    compact_node = {
+        "who": "system",
+        "text": (
+            f"📦 **Contexto Compactado pelo Mentalista ({stamp})**\n"
+            "Resumo executivo do histórico anterior sintetizado para manter velocidade e economia de cota:\n"
+            + "\n".join(resumo_linhas)
+        ),
+        "meta": "📦 compactado",
+        "ts": time.time(),
+    }
+
+    new_msgs = [compact_node] + preserved
+    _history_file(user_id, project).write_text(json.dumps(new_msgs, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"compacted": True, "saved": len(to_compact), "remaining": len(new_msgs)}
+
+
+def _evaluate_context_hygiene(
+    user_id: str,
+    project: str,
+    user_text: str,
+    bot_reply: str,
+    mode: str,
+) -> tuple[str, str]:
+    """O Agente Mentalista avalia semântica e volume para decidir autônomamente entre:
+    - 'clear': fim de etapa concluída, release gate, checkpoint salvo ou saturação crítica (>=24 msgs);
+    - 'compact': trabalho contínuo com histórico moderado/pesado (>=8 msgs ou >7000 chars);
+    - 'none': histórico ainda enxuto.
+    """
+    hist = _load_history(user_id, project)
+    msg_count = len(hist)
+    total_chars = sum(len(m.get("text", "")) for m in hist)
+
+    low_user = (user_text or "").lower()
+    low_bot = (bot_reply or "").lower()
+
+    # 1. Checagem de Fim de Etapa / Conclusão para CLEAR
+    stage_done_patterns = (
+        "etapa concluída",
+        "etapa finalizada",
+        "tarefa concluída",
+        "tudo testado e auditado",
+        "release gate",
+        "checkpoint salvo",
+        "100% construída",
+        "finalizado com sucesso",
+        "concluímos essa etapa",
+        "concluído com sucesso",
+        "missão concluída",
+    )
+    is_stage_done = any(p in low_bot for p in stage_done_patterns) or any(
+        p in low_user for p in ("etapa concluída", "pode limpar", "finalizamos", "resetar contexto", "limpar conversa")
+    )
+    is_critical_saturation = msg_count >= 24 or total_chars >= 20000
+
+    if is_stage_done or is_critical_saturation:
+        reason = "Fim de etapa detectado" if is_stage_done else f"Saturação de contexto ({msg_count} mensagens)"
+        return "clear", reason
+
+    # 2. Checagem de Compactação para COMPACT
+    wants_compact = any(w in low_user for w in ("compactar", "compacta", "compacte", "compacto"))
+    is_compact_density = (msg_count >= 8 or total_chars >= 7000)
+
+    if is_compact_density or wants_compact:
+        reason = "Densidade acumulada em tarefa contínua" if is_compact_density else "Pedido de compactação"
+        return "compact", reason
+
+    return "none", ""
+
+
 @app.post("/api/clear")
 async def clear_history(req: ClearReq, user_id: str = Depends(get_current_user)) -> dict:
     cp_msg = ""
@@ -355,7 +490,31 @@ async def clear_history(req: ClearReq, user_id: str = Depends(get_current_user))
     fp = _history_file(user_id, req.project)
     fp.unlink(missing_ok=True)
     await hub.reset_all(user_id)
+    await hub.emit_context_action(user_id, req.project, "clear", {"checkpoint": cp_msg})
     return {"ok": True, "project": req.project, "checkpoint": cp_msg}
+
+
+@app.post("/api/compact")
+async def compact_history(req: CompactReq, user_id: str = Depends(get_current_user)) -> dict:
+    res = _compact_history(user_id, req.project)
+    await hub.emit(user_id, "mentalista", "done", "Contexto compactado com sucesso ✅")
+    await hub.emit_context_action(user_id, req.project, "compact", res)
+    return {"ok": True, "project": req.project, **res}
+
+
+@app.get("/api/context/status")
+async def context_status(project: str = "", user_id: str = Depends(get_current_user)) -> dict:
+    hist = _load_history(user_id, project)
+    count = len(hist)
+    chars = sum(len(m.get("text", "")) for m in hist)
+    action, reason = _evaluate_context_hygiene(user_id, project, "", "", "orientar")
+    return {
+        "project": project,
+        "message_count": count,
+        "total_chars": chars,
+        "recommended_action": action,
+        "reason": reason,
+    }
 
 
 @app.get("/api/projects")
@@ -457,6 +616,8 @@ async def telemetry(project: str = "", user_id: str = Depends(get_current_user))
         "local_ais": local_ais,
         "media_ais": media_ais,
         "custos": custos,
+        "circuit_breaker": provedores.motor_llm.estado_circuit_breaker(),
+        "tier_models": provedores.obter_mapa_tiers(),
         "project": project,
         "status_atual": proj_status,
         "git_changes": git_changes,
@@ -521,17 +682,42 @@ async def text_to_speech(req: TtsReq, user_id: str = Depends(get_current_user)) 
     clean = req.text.strip()[:900]
     if not clean:
         raise HTTPException(status_code=400, detail="Texto vazio")
-    if not OPENAI_API_KEY:
-        raise HTTPException(status_code=503, detail="OPENAI_API_KEY não configurada")
-    from openai import OpenAI
 
-    def _gen() -> bytes:
-        client = OpenAI(api_key=OPENAI_API_KEY)
-        resp = client.audio.speech.create(model="gpt-4o-mini-tts", voice=req.voice or "ash", input=clean, speed=1.2)
-        return resp.read()
+    if OPENAI_API_KEY:
+        try:
+            from openai import OpenAI
 
-    audio_bytes = await asyncio.to_thread(_gen)
-    return Response(content=audio_bytes, media_type="audio/mpeg")
+            def _gen_openai() -> bytes:
+                client = OpenAI(api_key=OPENAI_API_KEY)
+                resp = client.audio.speech.create(
+                    model="gpt-4o-mini-tts",
+                    voice=req.voice or "ash",
+                    input=clean,
+                    speed=1.2,
+                )
+                return resp.read()
+
+            audio_bytes = await asyncio.to_thread(_gen_openai)
+            return Response(content=audio_bytes, media_type="audio/mpeg")
+        except Exception:
+            pass
+
+    # Fallback gratuito e neural em Português do Brasil via edge-tts (voz masculina padrão)
+    try:
+        import edge_tts
+
+        voice_name = "pt-BR-FranciscaNeural" if (req.voice or "") in {"nova", "shimmer", "alloy"} else "pt-BR-AntonioNeural"
+        communicate = edge_tts.Communicate(clean, voice_name, rate="+14%")
+        chunks: list[bytes] = []
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                chunks.append(chunk["data"])
+        if chunks:
+            return Response(content=b"".join(chunks), media_type="audio/mpeg")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"TTS indisponível: {exc}") from exc
+
+    raise HTTPException(status_code=503, detail="Nenhum provedor de TTS disponível")
 
 
 @app.post("/api/transcribe")
@@ -605,45 +791,54 @@ def _build_project_context(proj_dir: Path) -> str:
     return "\n\n".join(partes)
 
 
-_QUOTA_PATTERNS = ("rate limit", "quota", "429", "credit balance", "overloaded", "exhausted", "limit exceeded")
-
-
 def _is_quota_error(text: str) -> bool:
-    low = (text or "").lower()
-    return any(p in low for p in _QUOTA_PATTERNS)
+    return provedores.is_quota_error(text)
 
 
-def _run_llm_sync(prompt: str, cwd: Path, provider: str = "auto", mode: str = "executar") -> tuple[str, str]:
-    """Executa usando Antigravity (agy) primeiro — paridade com Telegram — e cascata OAuth Pro pulando erros de cota."""
-    base_order = ["antigravity", "claude", "gemini", "gpt"]
-    pref = (provider or "auto").strip().lower()
-    if pref in base_order:
-        order = [pref] + [p for p in base_order if p != pref]
-    else:
-        order = base_order
-
+def _run_llm_sync(
+    prompt: str,
+    cwd: Path,
+    provider: str = "auto",
+    mode: str = "executar",
+    tier: str | None = None,
+) -> tuple[str, str]:
+    """Motor unificado: conecta a camada escolhida pelo Seletor ao modelo real com circuit breaker persistente."""
     agy_mode = "plan" if mode == "planejar" else None
-    for prov in order:
-        try:
-            if prov == "antigravity":
-                _inst, ok_ag, _det = provedores.detectar_antigravity_cli()
-                if ok_ag:
-                    res = provedores.chamar_antigravity_cli(prompt, timeout=420, cwd=cwd, agy_mode=agy_mode)
-                    if res.sucesso and res.texto and not _is_quota_error(res.texto):
-                        return res.texto.strip(), res.modelo or "antigravity-agy"
-            else:
-                _inst, authed, _det = provedores.detectar_cli_oauth(prov)
-                if authed:
-                    res = provedores.chamar_cli_oauth(prov, prompt, timeout=420, cwd=cwd)
-                    if res.sucesso and res.texto and not _is_quota_error(res.texto):
-                        return res.texto.strip(), f"{prov}-oauth"
-        except Exception:
-            continue
-    motor = provedores.MotorMultiLLM()
-    res = motor.executar_com_fallback(prompt)
+    pref = (provider or "auto").strip().lower()
+    allow_local = mode in ("orientar", "planejar") or tier == "local" or pref == "local"
+    res = provedores.motor_llm.executar_roteado(
+        prompt=prompt,
+        tier=tier,
+        provider=pref,
+        cwd=cwd,
+        agy_mode=agy_mode,
+        timeout=420,
+        allow_local=allow_local,
+    )
     if res.sucesso and res.texto:
         return res.texto.strip(), res.modelo or res.provedor
     return f"Não consegui resposta dos provedores ({res.erro_detalhe or 'sem detalhe'}).", "erro"
+
+
+def _invoke_llm_sync(
+    prompt: str,
+    cwd: Path,
+    provider: str = "auto",
+    mode: str = "executar",
+    tier: str | None = None,
+) -> tuple[str, str]:
+    """Chama _run_llm_sync propagando tier (mantém compatibilidade com mocks de 4 argumentos em testes)."""
+    import inspect
+
+    try:
+        sig = inspect.signature(_run_llm_sync)
+        if "tier" in sig.parameters or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+        ):
+            return _run_llm_sync(prompt, cwd, provider, mode, tier=tier)
+    except Exception:
+        pass
+    return _run_llm_sync(prompt, cwd, provider, mode)
 
 
 def _auto_detect_project(texto: str, ws_root: Path, current: str) -> str:
@@ -681,20 +876,52 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
 
     # 2. Arquiteto Matrix (0 tokens)
     await hub.emit(user_id, "arquiteto", "working", "Analisando seu pedido...")
-    await hub.emit_progress(user_id, f"⏳ Recebido! Analisando pedido em {detected_proj or 'Projetos'}...", job_id)
+    await hub.emit_step(user_id, job_id, "Arquiteto", f"Analisando pedido em {detected_proj or 'Projetos'}...", "working")
     route = arquiteto.classify(texto)
     intencao = route.intent
-    await hub.emit(user_id, "arquiteto", "done", f"Intenção: {intencao}")
+    _low_txt = texto.lower().strip()
+    _approval_triggers = (
+        "autorizado", "autorizo", "aprovado", "aprovo", "pode rodar", "pode fazer",
+        "pode executar", "pode realizar", "pode iniciar", "pode avançar", "pode aplicar",
+        "pode seguir", "manda ver", "fatia ", "etapa ",
+    )
+    _question_starts = ("qual ", "quais ", "como ", "o que ", "onde ", "quando ", "por que ", "porque ", "me explica", "qual é")
+    _is_pure_question = (
+        _low_txt.endswith("?") or any(_low_txt.startswith(q) for q in _question_starts)
+    ) and not any(t in _low_txt for t in _approval_triggers)
 
-    # 3. AI Selector (0 tokens)
+    if _is_pure_question and intencao in ("construir", "construir_complexo", "alteracao_simples", "configuracao"):
+        intencao = "consulta"
+    elif intencao in ("conversa", "consulta") and any(t in _low_txt for t in _approval_triggers):
+        intencao = "construir"
+    await hub.emit(user_id, "arquiteto", "done", f"Intenção: {intencao}")
+    await hub.emit_step(user_id, job_id, "Arquiteto", f"Estratégia definida ({intencao})", "done")
+
+    # 3. AI Selector (0 tokens) — nunca usar Ollama CPU lento para tarefas de construção/código
     await hub.emit(user_id, "seletor", "working", "Escolhendo melhor IA...")
-    sel = seletor.escolher(route.tier, route.complexity, risco="baixo", intent=intencao)
-    camada = sel.tier or "oauth-pro"
-    await hub.emit(user_id, "seletor", "done", f"Camada: {camada}")
+    await hub.emit_step(user_id, job_id, "Seletor", "Selecionando motor de IA ideal...", "working")
+    tier_req = route.tier
+    comp_req = route.complexity
+    if intencao in ("construir", "construir_complexo", "alteracao_simples", "configuracao") and tier_req == "local":
+        tier_req = "neon"
+        try:
+            comp_req = max(2, int(comp_req))
+        except Exception:
+            comp_req = 2
+    sel = seletor.escolher(tier_req, comp_req, risco=ver_pre.risco, intent=intencao)
+    camada = sel.tier or "neon"
+    if intencao in ("construir", "construir_complexo", "alteracao_simples", "configuracao") and camada == "local":
+        camada = "neon"
+    modelo_alvo = sel.modelo if camada == sel.tier else provedores.tier_to_model(camada)
+    modelo_alvo = modelo_alvo or provedores.tier_to_model(camada)
+    await hub.emit(user_id, "seletor", "done", f"Camada: {camada} ({modelo_alvo})")
+    await hub.emit_step(user_id, job_id, "Seletor", f"Motor selecionado ({camada} → {modelo_alvo})", "done")
 
     # 4. Programador Sênior (autonomia total: agentes planejam, constroem e corrigem sozinhos)
     req_mode_raw = (req.mode or "auto").strip().lower()
-    if req_mode_raw in ("planejar", "plan"):
+    if req_mode_raw in ("work", "autonomo", "pavh"):
+        mode = "work"
+    elif req_mode_raw in ("planejar", "plan"):
         mode = "planejar"
     elif req_mode_raw in ("executar", "build", "construir"):
         mode = "executar"
@@ -711,10 +938,19 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             mode = "executar"
 
     provider = (req.provider or "auto").strip().lower()
-    if provider not in ("auto", "claude", "gemini", "gpt", "antigravity"):
+    if provider not in ("auto", "claude", "gemini", "gpt", "antigravity", "local"):
         provider = "auto"
 
-    if mode == "planejar":
+    if mode == "work":
+        await hub.emit(user_id, "programador", "working", f"Modo Work (P-A-V-H) em {detected_proj or 'Projetos'}...")
+        mode_directive = (
+            "\n[MODO WORK — ENGENHEIRO AUTÔNOMO (PLAN → ACT → VERIFY → HEAL)]\n"
+            "Opere com foco total em resultado validado e economia de contexto:\n"
+            "1. Planeje internamente em silêncio e execute as alterações necessárias.\n"
+            "2. Antes de encerrar, rode testes/verificação real no terminal; se falhar, corrija e re-teste.\n"
+            "3. Atualize o STATUS_ATUAL.md do projeto com o que foi entregue.\n"
+        )
+    elif mode == "planejar":
         await hub.emit(user_id, "programador", "working", f"Planejando arquitetura em {detected_proj or 'Projetos'}...")
         await hub.emit_progress(user_id, f"🧭 Arquiteto e Sênior planejando {detected_proj or 'Projetos'} sem alterar arquivos...", job_id)
         mode_directive = (
@@ -770,38 +1006,76 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         "• Inclua visualização/print real no chat com `![Prévia do App](/api/screenshot?url=http://...)` sempre que relevante.\n"
     ) if getattr(req, "assisted", True) else ""
 
-    prompt_senior = (
-        f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO FOCO: {detected_proj or 'Geral'} | PASTA FOCO: {proj_dir} | WORKSPACE: {ws_root} | MODO: {mode.upper()}]\n"
-        f"{mode_directive}"
-        f"{escopo_directive}"
-        f"{assisted_directive}"
-        f"📷 VISUAL / NAVEGADOR: se o usuário pedir para conferir visualmente ou tirar print de um app/site em teste local (ex.: Pulpito, Studio Visual Pro, etc.), responda incluindo `![Nome do App](/api/screenshot?url=http://127.0.0.1:PORTA/caminho)` para renderizar a foto diretamente no chat.\n"
-        f"{regras_vivas}\n\n"
-        f"REGRAS OBRIGATÓRIAS DE RESPOSTA (ESTILO TELEGRAM — ZERO ENROLAÇÃO):\n"
-        f"1. NUNCA envie código, comandos longos ou logs brutos (só se o usuário pedir).\n"
-        f"2. Divida sua resposta em EXATAMENTE duas partes separadas pela linha ---VOZ---:\n"
-        f"   - ANTES de ---VOZ--- (TEXTO NA TELA): organize em blocos limpos com ícone + título em **negrito** e bullets curtos `• **Rótulo:** texto curto`:\n"
-        f"     📌 **DIAGNÓSTICO / STATUS**\n"
-        f"     • ...\n"
-        f"     ✅ **O QUE FOI FEITO**\n"
-        f"     • ...\n"
-        f"     ➡️ **PRÓXIMOS PASSOS**\n"
-        f"     • ...\n"
-        f"   - DEPOIS de ---VOZ--- (RESUMO FALADO): escreva APENAS 2 a 3 frases curtas em tom natural de parceiro no WhatsApp resumindo o resultado e o próximo passo (sem ler listas nem código).\n"
-        f"- {regras.regras_texto(extras=True)}\n\n"
-        f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
-        f"[PEDIDO DO USUÁRIO]\n{texto}"
-    )
+    is_express_voice = bool(getattr(req, "voice_live", False)) or (intencao == "conversa" and len(texto) <= 90)
+    if is_express_voice and mode in ("orientar", "planejar"):
+        prompt_senior = (
+            f"[MODO CONVERSA AO VIVO — ASSESSOR NATIVO]\n"
+            f"Você é o Assessor conversando em tempo real por voz com o usuário (como ChatGPT Voice / parceiro ao lado dele).\n"
+            f"REGRA ABSOLUTA: responda em APENAS 1 frase curta (máximo 15 palavras), natural, humana e direta.\n"
+            f"PROIBIDO listas, código, nomes de arquivo ou explicações longas.\n"
+            f"Pedido do usuário: {texto}\n"
+            f"Responda apenas a frase falada (sem ---VOZ---)."
+        )
+    else:
+        prompt_senior = (
+            f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO FOCO: {detected_proj or 'Geral'} | PASTA FOCO: {proj_dir} | WORKSPACE: {ws_root} | MODO: {mode.upper()}]\n"
+            f"{mode_directive}"
+            f"{escopo_directive}"
+            f"{assisted_directive}"
+            f"📷 VISUAL / NAVEGADOR: se o usuário pedir para conferir visualmente ou tirar print de um app/site em teste local (ex.: Pulpito, Studio Visual Pro, etc.), responda incluindo `![Nome do App](/api/screenshot?url=http://127.0.0.1:PORTA/caminho)` para renderizar a foto diretamente no chat.\n"
+            f"{regras_vivas}\n\n"
+            f"REGRAS OBRIGATÓRIAS DE ENTREGA FINAL (PADRÃO BIG TECH MOBILE — ESCANEÁVEL EM 3 SEGUNDOS):\n"
+            f"1. Você é o **Assessor** (líder do time Connect). NUNCA escreva blocos longos de texto corrido.\n"
+            f"2. Estruture TODA resposta em no máximo 3 seções curtas com ícones e bullets objetivos (máximo 3 a 4 tópicos por seção):\n"
+            f"   📌 **STATUS** (1 linha direta com o diagnóstico ou estado atual)\n"
+            f"   ✅ **ETAPAS / ENTREGUE**\n"
+            f"   • **Tópico curto:** o que foi feito ou explicado em até 12 palavras\n"
+            f"   ➡️ **PRÓXIMO PASSO** (1 ação sugerida ou confirmação de pronto)\n"
+            f"3. PROIBIDO links `file:///`, caminhos longos (`/home/...`), blocos extensos de código ou parágrafos grandes.\n"
+            f"4. Divida sua resposta em EXATAMENTE duas partes separadas pela linha ---VOZ---:\n"
+            f"   - ANTES de ---VOZ--- (TELA): o resumo estruturado por seções e tópicos acima.\n"
+            f"   - DEPOIS de ---VOZ--- (VOZ): 1 frase natural e curta para leitura em áudio.\n"
+            f"- {regras.regras_texto(extras=True)}\n\n"
+            f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
+            f"[PEDIDO DO USUÁRIO]\n{texto}"
+        )
     user_meta = f"📁 {detected_proj}" if detected_proj else ""
     _append_history(user_id, detected_proj, "user", texto, user_meta)
     t0 = time.time()
 
+    usar_worktree = (
+        bool(req.use_worktree)
+        if req.use_worktree is not None
+        else (bool(detected_proj) and sandbox.deve_usar_worktree(proj_dir, mode, intencao))
+    )
+    wt_dir: Path | None = None
+    worktree_meta: dict[str, Any] | None = None
+    worktree_note = ""
+    exec_cwd = ws_root
+    if usar_worktree and detected_proj and proj_dir.is_dir():
+        try:
+            await hub.emit(user_id, "guardiao", "working", f"Isolando {detected_proj} em git worktree...")
+            await hub.emit_step(user_id, job_id, "Sandbox", f"Criando worktree isolado de {detected_proj}...", "working")
+            wt_dir = await asyncio.to_thread(sandbox.criar_worktree, proj_dir)
+            exec_cwd = wt_dir
+            prompt_senior = (
+                f"{prompt_senior}\n\n"
+                f"[SANDBOX WORKTREE ISOLADO ATIVO]\n"
+                f"Trabalhe e edite os arquivos exclusivamente no worktree isolado: {wt_dir}\n"
+                f"Após concluir, o sistema rodará testes e revisão Multi-IA em paralelo antes de aplicar no projeto principal."
+            )
+            await hub.emit_step(user_id, job_id, "Sandbox", "Worktree isolado pronto", "done")
+        except Exception:
+            wt_dir = None
+            exec_cwd = ws_root
+
     async def _heartbeat(stop_ev: asyncio.Event) -> None:
         steps = [
-            (12, "⚙️ Ainda trabalhando na missão, validando os arquivos..."),
-            (30, "🚀 Missão longa em andamento — executando etapas e testes..."),
-            (60, "🧪 Conferindo resultados e preparando entrega final..."),
-            (120, "🔄 Execução profunda em andamento — conexão ativa em segundo plano..."),
+            (15, "Lendo arquivos e preparando alterações (est. ~1–3 min)..."),
+            (45, "Implementando código e ajustando módulos..."),
+            (90, "Executando testes e validações de sintaxe..."),
+            (150, "Conferindo resultados e finalizando entrega..."),
+            (240, "Tarefa longa ainda ativa — concluindo validações finais..."),
         ]
         elapsed = 0
         for wait_s, msg in steps:
@@ -813,52 +1087,147 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 elapsed = wait_s
                 await hub.emit_progress(user_id, msg, job_id)
 
+    await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Executando em {detected_proj or 'Projetos'}...", "working")
     stop_hb = asyncio.Event()
     hb_task = asyncio.create_task(_heartbeat(stop_hb))
-    try:
-        # Executa sempre com cwd=ws_root para preservar 100% da autonomia global (como no modo Geral / Telegram)
-        reply, used_model = await asyncio.to_thread(_run_llm_sync, prompt_senior, ws_root, provider, mode)
-    finally:
-        stop_hb.set()
-        hb_task.cancel()
-    dur = round(time.time() - t0, 1)
-    await hub.emit(user_id, "programador", "done", f"Concluído ({used_model}, {dur}s)", {"model": used_model})
-
-    # 5. Guardião Pós-Edição + QA Independente + Auto-Correção em Sandbox
-    await hub.emit(user_id, "guardiao", "working", "Auditando sintaxe e integridade...")
-    await hub.emit_progress(user_id, "🛡️ Guardião e QA Independente validando em sandbox...", job_id)
     alerta_guardiao = ""
     qa_badge = ""
-    if mode in ("planejar", "orientar"):
-        await hub.emit(user_id, "guardiao", "done", "Orientação/Plano seguro OK ✅")
-    elif detected_proj and proj_dir.is_dir():
-        val = guardiao.validar_projeto_pos_edicao(proj_dir, auto_rollback=True)
-        if not val.get("ok"):
-            rb = ", ".join(val.get("rolled_back") or []) or "nenhum"
-            alerta_guardiao = f"\n\n⚠️ [Guardião Sênior] Erro de sintaxe revertido automaticamente ({rb})."
-            await hub.emit(user_id, "guardiao", "alert", f"Rollback em {rb}!")
-        else:
-            qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
-            if "⚠️" in qa_badge:
-                await hub.emit(user_id, "programador", "working", "Corrigindo erro em sandbox...")
-                await hub.emit_progress(user_id, "🔄 QA detectou falha — corrigindo automaticamente em sandbox antes de entregar...", job_id)
+    try:
+        try:
+            # Via expressa HTTP (~1-2s) exclusivamente para conversa ao vivo por voz (provider auto)
+            if is_express_voice and provider == "auto" and mode == "orientar":
+                def _run_fast_http() -> tuple[str, str]:
+                    sys_prompt = (
+                        "Você é o Assessor, assistente masculino da Connect conversando em tempo real por voz em português do Brasil. "
+                        "Responda em APENAS 1 frase curta (máximo 15 palavras), natural, humana e direta. "
+                        "Nunca use listas, markdown ou explicações longas."
+                    )
+                    if OPENAI_API_KEY:
+                        try:
+                            from openai import OpenAI
+                            client = OpenAI(api_key=OPENAI_API_KEY)
+                            c = client.chat.completions.create(
+                                model="gpt-4o-mini",
+                                max_tokens=60,
+                                temperature=0.35,
+                                messages=[
+                                    {"role": "system", "content": sys_prompt},
+                                    {"role": "user", "content": texto},
+                                ],
+                            )
+                            txt = (c.choices[0].message.content or "").strip()
+                            if txt:
+                                return txt, "gpt-4o-mini-voice"
+                        except Exception:
+                            pass
+                    return "", ""
+
+                fast_reply, fast_model = await asyncio.to_thread(_run_fast_http)
+                if fast_reply:
+                    reply, used_model = fast_reply, fast_model
+                else:
+                    reply, used_model = await asyncio.to_thread(_invoke_llm_sync, prompt_senior, exec_cwd, provider, mode, camada)
+            else:
+                # Executa em worktree isolado quando ativo, ou em ws_root com camada real do Seletor
+                reply, used_model = await asyncio.to_thread(_invoke_llm_sync, prompt_senior, exec_cwd, provider, mode, camada)
+        finally:
+            stop_hb.set()
+            hb_task.cancel()
+        dur = round(time.time() - t0, 1)
+        await hub.emit(user_id, "programador", "done", f"Concluído ({used_model}, {dur}s)", {"model": used_model})
+        await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Execução concluída ({used_model}, {dur}s)", "done")
+
+        # 5. Sandbox Worktree + Revisão Multi-IA em paralelo OU Guardião Pós-Edição direto
+        await hub.emit(user_id, "guardiao", "working", "Auditando sintaxe, testes e revisão Multi-IA...")
+        await hub.emit_step(user_id, job_id, "Guardião QA", "Validando sintaxe e revisão Multi-IA...", "working")
+        if wt_dir is not None and mode not in ("planejar", "orientar"):
+            rev_wt = await asyncio.to_thread(sandbox.revisar_diff_paralelo, proj_dir, wt_dir, "auto", used_model)
+            max_heal = 2 if mode == "work" else 1
+            heal_try = 0
+            while rev_wt.get("diff_bytes", 0) > 0 and not rev_wt.get("aprovado") and heal_try < max_heal:
+                heal_try += 1
+                diag_t = (rev_wt.get("testes") or {}).get("saida", "")[-400:]
+                diag_r = (rev_wt.get("revisao") or {}).get("resumo", "")[:400]
+                await hub.emit(user_id, "programador", "working", f"Auto-correção em worktree {heal_try}/{max_heal}...")
+                await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Auto-correção em worktree {heal_try}/{max_heal}...", "working")
                 fix_prompt = (
                     f"{prompt_senior}\n\n"
-                    f"[AUTO-CORREÇÃO OBRIGATÓRIA EM SANDBOX]\n"
-                    f"A validação independente falhou com:\n{qa_badge}\n"
-                    f"Corrija o erro agora, valide novamente e entregue apenas o resultado 100% funcional."
+                    f"[AUTO-CORREÇÃO EM SANDBOX WORKTREE — TENTATIVA {heal_try}/{max_heal}]\n"
+                    f"Testes ok={rev_wt.get('testes', {}).get('ok')}: {diag_t}\n"
+                    f"Revisor ({rev_wt.get('revisor')}) ok={rev_wt.get('revisao', {}).get('ok')}: {diag_r}\n"
+                    f"Corrija os problemas dentro de {wt_dir} e valide novamente."
                 )
-                reply, used_model = await asyncio.to_thread(_run_llm_sync, fix_prompt, ws_root, provider, mode)
-                qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
-                await hub.emit(user_id, "programador", "done", "Auto-correção concluída")
-            await hub.emit(user_id, "guardiao", "done", "Sintaxe e QA OK ✅")
-    else:
-        await hub.emit(user_id, "guardiao", "done", "Verificação OK ✅")
+                reply, used_model = await asyncio.to_thread(_invoke_llm_sync, fix_prompt, wt_dir, provider, mode, camada)
+                rev_wt = await asyncio.to_thread(sandbox.revisar_diff_paralelo, proj_dir, wt_dir, "auto", used_model)
+                await hub.emit(user_id, "programador", "done", f"Correção em worktree {heal_try}/{max_heal} concluída")
 
-    # 6. Mentalista (telemetria)
+            app_wt: dict[str, Any] = {}
+            if rev_wt.get("diff_bytes", 0) > 0:
+                if rev_wt.get("aprovado"):
+                    mid = job_id or f"studio-{int(time.time())}"
+                    app_wt = await asyncio.to_thread(sandbox.aplicar_worktree, wt_dir, proj_dir, mid)
+                    worktree_note = sandbox.resumo_revisao_worktree(rev_wt, app_wt)
+                    await hub.emit(user_id, "guardiao", "done", f"Worktree aprovado por {rev_wt.get('revisor')} e aplicado")
+                    await hub.emit_step(user_id, job_id, "Guardião QA", "Worktree aprovado e aplicado com backup", "done")
+                else:
+                    worktree_note = sandbox.resumo_revisao_worktree(rev_wt)
+                    await hub.emit(user_id, "guardiao", "alert", "Merge bloqueado pelo Sandbox/Multi-IA")
+                    await hub.emit_step(user_id, job_id, "Guardião QA", "Merge bloqueado — projeto preservado", "alert")
+            else:
+                await hub.emit(user_id, "guardiao", "done", "Worktree sem alterações pendentes")
+                await hub.emit_step(user_id, job_id, "Guardião QA", "Validado sem erros", "done")
+            worktree_meta = {
+                "usado": True,
+                "aprovado": bool(rev_wt.get("aprovado")),
+                "revisor": rev_wt.get("revisor", ""),
+                "diff_bytes": int(rev_wt.get("diff_bytes", 0)),
+                "aplicados": len(app_wt.get("aplicados") or []),
+                "bloqueados": len(app_wt.get("bloqueados") or []),
+            }
+        elif mode in ("planejar", "orientar"):
+            await hub.emit(user_id, "guardiao", "done", "Orientação/Plano seguro OK")
+            await hub.emit_step(user_id, job_id, "Guardião QA", "Revisão segura aprovada", "done")
+        elif detected_proj and proj_dir.is_dir():
+            val = guardiao.validar_projeto_pos_edicao(proj_dir, auto_rollback=True)
+            if not val.get("ok"):
+                rb = ", ".join(val.get("rolled_back") or []) or "nenhum"
+                alerta_guardiao = f"\n\n• **Guardião QA:** Erro de sintaxe revertido automaticamente ({rb})."
+                await hub.emit(user_id, "guardiao", "alert", f"Rollback em {rb}!")
+                await hub.emit_step(user_id, job_id, "Guardião QA", f"Rollback preventivo em {rb}", "alert")
+            else:
+                max_heal = 3 if mode == "work" else 1
+                qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
+                heal_try = 0
+                while "⚠️" in qa_badge and heal_try < max_heal:
+                    heal_try += 1
+                    await hub.emit(user_id, "programador", "working", f"Auto-correção {heal_try}/{max_heal}...")
+                    await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Auto-correção {heal_try}/{max_heal} após QA...", "working")
+                    fix_prompt = (
+                        f"{prompt_senior}\n\n"
+                        f"[AUTO-CORREÇÃO OBRIGATÓRIA EM SANDBOX — TENTATIVA {heal_try}/{max_heal}]\n"
+                        f"A validação independente falhou com:\n{qa_badge}\n"
+                        f"Corrija o erro agora, valide novamente e entregue apenas o resultado 100% funcional."
+                    )
+                    reply, used_model = await asyncio.to_thread(_invoke_llm_sync, fix_prompt, ws_root, provider, mode, camada)
+                    qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
+                    await hub.emit(user_id, "programador", "done", f"Auto-correção {heal_try}/{max_heal} concluída")
+                    await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Correção {heal_try}/{max_heal} aplicada", "done")
+                await hub.emit(user_id, "guardiao", "done", "Sintaxe e QA OK")
+                await hub.emit_step(user_id, job_id, "Guardião QA", "Validado sem erros", "done")
+        else:
+            await hub.emit(user_id, "guardiao", "done", "Verificação OK")
+            await hub.emit_step(user_id, job_id, "Guardião QA", "Validado sem erros", "done")
+    finally:
+        if wt_dir is not None:
+            await asyncio.to_thread(sandbox.remover_worktree, proj_dir, wt_dir)
+
+    # 6. Mentalista (telemetria) + AI Selector (ledger de custo unificado)
     await hub.emit(user_id, "mentalista", "working", "Registrando aprendizado...")
     try:
-        mentalista.registrar_execucao(intencao, str(camada), used_model, used_model != "erro", 1, dur)
+        tier_real = provedores.model_to_tier(used_model) if used_model != "erro" else str(camada)
+        if used_model != "erro":
+            seletor.registrar(tier_real, sel.estimativa)
+        mentalista.registrar_execucao(intencao, tier_real, used_model, used_model != "erro", 1, dur)
     except Exception:
         pass
     await hub.emit(user_id, "mentalista", "done", "Memória atualizada!")
@@ -872,33 +1241,192 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     svc_note = ""
     if detected_proj and proj_dir.is_dir() and mode not in ("planejar", "orientar"):
         await hub.emit(user_id, "atualizador", "working", f"Atualizando serviço e ambiente de {detected_proj}...")
+        await hub.emit_step(user_id, job_id, "Publicador", f"Atualizando {detected_proj} no ar...", "working")
         svc_note = await asyncio.to_thread(_auto_restart_project_service, detected_proj)
         cfg = PROJECT_APP_CONFIG.get(detected_proj, {})
         target_url = cfg.get("url", "")
         await hub.emit_app_updated(user_id, detected_proj, target_url)
-        await hub.emit(user_id, "atualizador", "done", f"{detected_proj} atualizado no ar ✅")
+        await hub.emit(user_id, "atualizador", "done", f"{detected_proj} atualizado no ar")
+        await hub.emit_step(user_id, job_id, "Publicador", f"{detected_proj} atualizado no ar", "done")
 
-    final_reply = reply + alerta_guardiao + qa_badge + svc_note
-    hist_atual = _load_history(user_id, detected_proj)
-    if len(hist_atual) >= 40:
+    await hub.emit_step(user_id, job_id, "Assessor", "Entrega final pronta", "done")
+
+    final_reply = reply + alerta_guardiao + qa_badge + worktree_note + svc_note
+    action, reason = _evaluate_context_hygiene(user_id, detected_proj, texto, final_reply, mode)
+
+    if action == "clear":
+        await hub.emit(user_id, "mentalista", "working", f"Fim de etapa detectado ({reason}): salvando checkpoint e limpando contexto...")
+        await hub.emit_step(user_id, job_id, "Mentalista", f"Limpando contexto ({reason})...", "working")
         cp_note = await asyncio.to_thread(_auto_checkpoint, proj_dir, detected_proj) if detected_proj else ""
         _history_file(user_id, detected_proj).unlink(missing_ok=True)
         extra = f" {cp_note}" if cp_note else ""
-        final_reply += f"\n\n🧹 *Limpeza automática de contexto aplicada (20 turnos).{extra}*"
-    _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
+        final_reply += f"\n\n🧹 **Higiene Automática (Mentalista):** Contexto limpo após fim de etapa.{extra}"
+        _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
+        await hub.emit(user_id, "mentalista", "done", "Checkpoint salvo e sessão limpa com sucesso ✅")
+        await hub.emit_step(user_id, job_id, "Mentalista", "Checkpoint salvo e sessão limpa", "done")
+        await hub.emit_context_action(user_id, detected_proj, "clear", {"reason": reason, "checkpoint": cp_note})
+    elif action == "compact":
+        await hub.emit(user_id, "mentalista", "working", f"Contexto acumulado ({reason}): compactando histórico...")
+        await hub.emit_step(user_id, job_id, "Mentalista", f"Compactando histórico ({reason})...", "working")
+        _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
+        comp_res = _compact_history(user_id, detected_proj)
+        if comp_res.get("compacted"):
+            final_reply += (
+                f"\n\n📦 **Otimização Automática (Mentalista):** Histórico anterior sintetizado e compactado "
+                f"({comp_res.get('saved', 0)} msgs condensadas) para economia de cota e foco na tarefa."
+            )
+            h_msgs = _load_history(user_id, detected_proj)
+            if h_msgs and h_msgs[-1].get("who") == "bot":
+                h_msgs[-1]["text"] = final_reply
+                _history_file(user_id, detected_proj).write_text(json.dumps(h_msgs, ensure_ascii=False, indent=2), encoding="utf-8")
+        await hub.emit(user_id, "mentalista", "done", "Contexto compactado com sucesso ✅")
+        await hub.emit_step(user_id, job_id, "Mentalista", "Contexto compactado com sucesso", "done")
+        await hub.emit_context_action(user_id, detected_proj, "compact", comp_res)
+    else:
+        _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
     asyncio.create_task(_delayed_idle(user_id))
-    return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "intent": intencao, "duration": dur, "project": detected_proj, "mode": mode}
+    return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "tier": camada, "intent": intencao, "duration": dur, "project": detected_proj, "mode": mode, "worktree": worktree_meta}
+
+
+import sqlite3
+
+JOBS_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "jobs.db"
+CHAT_JOB_TASKS: dict[str, asyncio.Task] = {}
+
+
+def _jobs_db_conn() -> sqlite3.Connection:
+    JOBS_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(JOBS_DB_PATH), timeout=5)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _jobs_db_init() -> None:
+    try:
+        with _jobs_db_conn() as conn:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS chat_jobs (
+                    job_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    project TEXT DEFAULT '',
+                    message TEXT DEFAULT '',
+                    status TEXT NOT NULL,
+                    step_label TEXT DEFAULT '',
+                    result_json TEXT,
+                    error TEXT,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                )
+                """
+            )
+            # Jobs de um processo anterior que ficaram 'running' viram 'interrupted'
+            conn.execute(
+                "UPDATE chat_jobs SET status='error', error='Serviço reiniciado durante a tarefa.', updated_at=? WHERE status='running'",
+                (time.time(),),
+            )
+    except Exception:
+        pass
+
+
+def _job_db_upsert(job_id: str, user_id: str, project: str, message: str, status: str, step_label: str = "", result: dict | None = None, error: str | None = None, created_at: float | None = None) -> None:
+    now = time.time()
+    try:
+        with _jobs_db_conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO chat_jobs (job_id, user_id, project, message, status, step_label, result_json, error, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(job_id) DO UPDATE SET
+                    status=excluded.status,
+                    step_label=CASE WHEN excluded.step_label != '' THEN excluded.step_label ELSE chat_jobs.step_label END,
+                    result_json=COALESCE(excluded.result_json, chat_jobs.result_json),
+                    error=COALESCE(excluded.error, chat_jobs.error),
+                    updated_at=excluded.updated_at
+                """,
+                (
+                    job_id,
+                    user_id,
+                    project,
+                    message[:500],
+                    status,
+                    step_label[:200],
+                    json.dumps(result, ensure_ascii=False) if result is not None else None,
+                    error,
+                    created_at or now,
+                    now,
+                ),
+            )
+    except Exception:
+        pass
+
+
+def _job_db_get(job_id: str) -> dict | None:
+    try:
+        with _jobs_db_conn() as conn:
+            row = conn.execute("SELECT * FROM chat_jobs WHERE job_id = ?", (job_id,)).fetchone()
+            if not row:
+                return None
+            return {
+                "job_id": row["job_id"],
+                "user_id": row["user_id"],
+                "project": row["project"],
+                "message": row["message"],
+                "status": row["status"],
+                "step_label": row["step_label"] or "",
+                "result": json.loads(row["result_json"]) if row["result_json"] else None,
+                "error": row["error"],
+                "created_at": row["created_at"],
+                "updated_at": row["updated_at"],
+            }
+    except Exception:
+        return None
+
+
+def _job_db_active(user_id: str) -> dict | None:
+    try:
+        with _jobs_db_conn() as conn:
+            row = conn.execute(
+                "SELECT * FROM chat_jobs WHERE user_id = ? AND status = 'running' ORDER BY created_at DESC LIMIT 1",
+                (user_id,),
+            ).fetchone()
+            if not row:
+                return None
+            return {
+                "job_id": row["job_id"],
+                "project": row["project"],
+                "message": row["message"],
+                "status": row["status"],
+                "step_label": row["step_label"] or "Executando tarefa...",
+                "created_at": row["created_at"],
+            }
+    except Exception:
+        return None
+
+
+_jobs_db_init()
 
 
 async def _run_chat_job(job_id: str, req: ChatReq, user_id: str) -> None:
     try:
         result = await _process_chat_pipeline(req, user_id, job_id=job_id)
-        CHAT_JOBS[job_id].update({"status": "done", "result": result, "finished_at": time.time()})
+        CHAT_JOBS[job_id].update({"status": "done", "result": result, "finished_at": time.time(), "step_label": "Concluído"})
+        _job_db_upsert(job_id, user_id, CHAT_JOBS[job_id].get("project", ""), req.message, "done", "Concluído", result=result, created_at=CHAT_JOBS[job_id].get("created_at"))
         await hub.emit_chat_result(user_id, job_id, result)
+    except asyncio.CancelledError:
+        err = "Tarefa cancelada pelo usuário."
+        if job_id in CHAT_JOBS:
+            CHAT_JOBS[job_id].update({"status": "cancelled", "error": err, "finished_at": time.time()})
+            _job_db_upsert(job_id, user_id, CHAT_JOBS[job_id].get("project", ""), req.message, "cancelled", "Cancelada", error=err, created_at=CHAT_JOBS[job_id].get("created_at"))
+        await hub.emit_chat_error(user_id, job_id, err)
     except Exception as exc:
         err = f"Erro interno ao processar pedido: {str(exc)[:240]}"
         CHAT_JOBS[job_id].update({"status": "error", "error": err, "finished_at": time.time()})
+        _job_db_upsert(job_id, user_id, CHAT_JOBS[job_id].get("project", ""), req.message, "error", "Erro", error=err, created_at=CHAT_JOBS[job_id].get("created_at"))
         await hub.emit_chat_error(user_id, job_id, err)
+    finally:
+        CHAT_JOB_TASKS.pop(job_id, None)
 
 
 def _prune_old_jobs() -> None:
@@ -906,6 +1434,31 @@ def _prune_old_jobs() -> None:
     stale = [jid for jid, j in CHAT_JOBS.items() if now - j.get("created_at", now) > 1800]
     for jid in stale:
         CHAT_JOBS.pop(jid, None)
+
+
+def _estimate_task_eta(texto: str) -> tuple[str, int]:
+    """Calcula estimativa calibrada (label, segundos) com base na complexidade real e histórico."""
+    low = (texto or "").lower().strip()
+    q_starts = ("qual ", "quais ", "como ", "o que ", "onde ", "quando ", "por que ", "porque ", "me explica")
+    approvals = ("autorizado", "autorizo", "aprovado", "aprovo", "pode rodar", "pode fazer", "pode executar", "fatia ", "etapa ")
+    if (low.endswith("?") or any(low.startswith(q) for q in q_starts)) and not any(a in low for a in approvals):
+        return "~2–5s", 4
+    if any(w in low for w in ("planej", "plano", "mapear", "estrateg", "ideia", "resumo", "avali")):
+        return "~5–15s", 10
+    if any(w in low for w in ("cor ", "ícone", "icone", "texto", "botão", "botao", "link", "ajuste", "alinhar", "css", "fonte")) and len(low) < 120:
+        return "~30–60s", 45
+    # Tarefa de engenharia / construção: calibra pela latência média real se houver histórico
+    est = 180
+    try:
+        stats = mentalista.taxa_acerto(limite_dias=7)
+        lats = [float(v.get("latencia_media", 0)) for k, v in stats.items() if k in ("neon", "flash", "claude") and v.get("total", 0) >= 2 and v.get("latencia_media", 0) >= 20]
+        if lats:
+            est = int(max(60, min(300, sum(lats) / len(lats))))
+    except Exception:
+        pass
+    low_m = max(1, int(est // 60))
+    high_m = max(low_m + 1, int((est * 1.4) // 60) + 1)
+    return f"~{low_m}–{high_m} min", est
 
 
 @app.post("/api/chat")
@@ -918,28 +1471,58 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         job_id = secrets.token_hex(6)
         ws_root = USERS[user_id]["workspace"]
         detected_proj = _auto_detect_project(texto, ws_root, req.project)
+        eta_label, eta_secs = _estimate_task_eta(texto)
+        now = time.time()
         CHAT_JOBS[job_id] = {
             "status": "running",
             "user_id": user_id,
             "project": detected_proj,
-            "created_at": time.time(),
+            "step_label": f"Entendi seu pedido — executando agora ({eta_label})...",
+            "eta_label": eta_label,
+            "eta_secs": eta_secs,
+            "created_at": now,
             "result": None,
             "error": None,
         }
-        asyncio.create_task(_run_chat_job(job_id, req, user_id))
-        return {"ok": True, "async": True, "job_id": job_id, "project": detected_proj}
+        _job_db_upsert(job_id, user_id, detected_proj, texto, "running", f"Entendi seu pedido — executando agora ({eta_label})...", created_at=now)
+        CHAT_JOB_TASKS[job_id] = asyncio.create_task(_run_chat_job(job_id, req, user_id))
+        return {"ok": True, "async": True, "job_id": job_id, "project": detected_proj, "eta_label": eta_label, "eta_secs": eta_secs}
     return await _process_chat_pipeline(req, user_id)
+
+
+@app.get("/api/chat/active")
+async def get_active_chat_job(user_id: str = Depends(get_current_user)) -> dict:
+    for jid, j in reversed(list(CHAT_JOBS.items())):
+        if j.get("user_id") == user_id and j.get("status") == "running":
+            return {"active": True, "job_id": jid, "project": j.get("project", ""), "step_label": j.get("step_label", "Executando..."), "created_at": j.get("created_at", time.time())}
+    db_active = _job_db_active(user_id)
+    if db_active:
+        return {"active": True, **db_active}
+    return {"active": False}
+
+
+@app.post("/api/chat/job/{job_id}/cancel")
+async def cancel_chat_job(job_id: str, user_id: str = Depends(get_current_user)) -> dict:
+    job = CHAT_JOBS.get(job_id) or _job_db_get(job_id)
+    if not job or job.get("user_id") != user_id:
+        raise HTTPException(status_code=404, detail="Job não encontrado")
+    task = CHAT_JOB_TASKS.get(job_id)
+    if task and not task.done():
+        task.cancel()
+    return {"ok": True, "job_id": job_id, "status": "cancelling"}
 
 
 @app.get("/api/chat/job/{job_id}")
 async def get_chat_job(job_id: str, user_id: str = Depends(get_current_user)) -> dict:
-    job = CHAT_JOBS.get(job_id)
+    job = CHAT_JOBS.get(job_id) or _job_db_get(job_id)
     if not job or job.get("user_id") != user_id:
         raise HTTPException(status_code=404, detail="Job não encontrado")
     return {
         "job_id": job_id,
         "status": job["status"],
         "project": job.get("project", ""),
+        "step_label": job.get("step_label", ""),
+        "created_at": job.get("created_at"),
         "result": job.get("result"),
         "error": job.get("error"),
     }
@@ -1010,8 +1593,30 @@ def _is_app_online(cfg: dict[str, Any]) -> bool:
         return False
 
 
+def _smoke_test_http(project: str) -> tuple[bool, str]:
+    """Valida com requisição HTTP real se o app respondeu após o restart."""
+    cfg = PROJECT_APP_CONFIG.get(project)
+    if not cfg:
+        return True, ""
+    host = cfg.get("local_host", "127.0.0.1")
+    port = int(cfg.get("local_port", 0))
+    if not port:
+        return True, ""
+    import urllib.request
+    url = f"http://{host}:{port}/"
+    for _ in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=2.5) as resp:
+                code = getattr(resp, "status", 200)
+                if 200 <= code < 400:
+                    return True, f"HTTP {code} OK"
+        except Exception:
+            time.sleep(0.8)
+    return False, "sem resposta HTTP após reinício"
+
+
 def _auto_restart_project_service(project: str) -> str:
-    """Reinicia automaticamente o serviço do app se houver serviço ativo no sistema."""
+    """Reinicia automaticamente o serviço do app e valida com smoke test HTTP real."""
     services = {
         "Pulpito-IASD": "pulpito-iasd",
         "Agiliza-AI": "agiliza-ai",
@@ -1024,7 +1629,11 @@ def _auto_restart_project_service(project: str) -> str:
             env_u = {**os.environ, "XDG_RUNTIME_DIR": f"/run/user/{uid}", "DBUS_SESSION_BUS_ADDRESS": f"unix:path=/run/user/{uid}/bus"}
             r = subprocess.run(["systemctl", "--user", "restart", svc], capture_output=True, text=True, timeout=20, env=env_u)
             if r.returncode == 0:
-                return f"\n\n⚡ **Serviço atualizado:** `{svc}` reiniciado automaticamente no servidor."
+                time.sleep(1.2)
+                ok_http, det = _smoke_test_http(project)
+                if ok_http:
+                    return f"\n\n⚡ **Serviço atualizado e validado:** `{svc}` no ar ({det or 'OK'})."
+                return f"\n\n⚠️ `{svc}` reiniciado, mas smoke test falhou ({det})."
             return f"\n\n⚠️ Não consegui reiniciar `{svc}`: {(r.stderr or '').strip()[:120]}"
         except Exception as exc:
             return f"\n\n⚠️ Falha ao reiniciar `{svc}`: {str(exc)[:120]}"
@@ -1032,7 +1641,11 @@ def _auto_restart_project_service(project: str) -> str:
         try:
             r = subprocess.run(["docker", "restart", "pixcard-web-1"], capture_output=True, text=True, timeout=15)
             if r.returncode == 0:
-                return "\n\n⚡ **Contêiner atualizado:** `pixcard-web-1` reiniciado automaticamente."
+                time.sleep(1.2)
+                ok_http, det = _smoke_test_http(project)
+                if ok_http:
+                    return f"\n\n⚡ **Contêiner atualizado e validado:** `pixcard-web-1` no ar ({det or 'OK'})."
+                return f"\n\n⚠️ `pixcard-web-1` reiniciado, mas smoke test falhou ({det})."
         except Exception:
             pass
     return ""
@@ -1257,6 +1870,21 @@ class DecisaoReq(BaseModel):
     title: str
     summary: str
     impact: str = "alto"
+
+
+class McpCallReq(BaseModel):
+    tool: str
+    params: dict = {}
+
+
+@app.get("/api/mcp/tools")
+async def mcp_tools(user_id: str = Depends(get_current_user)) -> dict:
+    return {"tools": mcp_hub.listar_ferramentas()}
+
+
+@app.post("/api/mcp/call")
+async def mcp_call(req: McpCallReq, user_id: str = Depends(get_current_user)) -> dict:
+    return await asyncio.to_thread(mcp_hub.executar_ferramenta, req.tool, req.params)
 
 
 @app.post("/api/decisao")

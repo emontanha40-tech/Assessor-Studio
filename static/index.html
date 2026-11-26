@@ -460,6 +460,15 @@
       <div style="position:relative;">
         <button class="menu-btn" id="menuBtn" onclick="toggleExecMenu(event)" title="Mais opções">⋯</button>
         <div class="exec-menu" id="execMenu" style="display:none;">
+          <div class="menu-item" onclick="showOfficeView()" style="font-weight:700;color:var(--brand);">
+            <span>💬</span>
+            <span>Chat & Programação</span>
+          </div>
+          <div class="menu-item" onclick="toggleActivityView()">
+            <span>🧠</span>
+            <span>Central de IAs & Atividade</span>
+          </div>
+          <div class="menu-divider"></div>
           <div class="menu-item" onclick="toggleNotifications()">
             <span id="menuNotifIco">🔔</span>
             <span id="menuNotifText">Alertas & Notificações</span>
@@ -467,10 +476,6 @@
           <div class="menu-item" onclick="toggleVoice()">
             <span id="menuVoiceIco">🔇</span>
             <span id="menuVoiceText">Voz dos Agentes</span>
-          </div>
-          <div class="menu-item" onclick="toggleActivityView()">
-            <span>🧠</span>
-            <span>Central de IAs & Atividade</span>
           </div>
           <div class="menu-item" onclick="restartCurrentApp()">
             <span>🔄</span>
@@ -503,12 +508,12 @@
     <!-- TAB 1: Início (Escritório + Chat) -->
     <div class="view active" id="view-office">
       <section class="office-wrap">
-        <div class="office-card collapsed" id="officeCard">
+        <div class="office-card" id="officeCard">
           <div class="office-top">
-            <strong>Direção Geral</strong>
+            <strong>Direção Geral dos Agentes</strong>
             <div style="display:flex;align-items:center;gap:8px;">
-              <span id="officeStatus">5 prontos</span>
-              <button class="mini-toggle" id="officeToggleBtn" onclick="toggleOfficeCard()">▸ Estender</button>
+              <span id="officeStatus">5 especialistas ativos</span>
+              <button class="mini-toggle" id="officeToggleBtn" onclick="toggleOfficeCard()">▾ Recolher</button>
             </div>
           </div>
           <div class="mini-agents-row" id="miniAgentsRow"></div>
@@ -543,6 +548,13 @@
 
     <!-- TAB 2: Atividade (Motores com Logos + Linha do Tempo) -->
     <div class="view" id="view-brain">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;">
+        <button class="icon-btn" onclick="showOfficeView()" style="background:var(--brand-dark);color:#ffffff;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          ← Voltar ao Chat & Agentes
+        </button>
+        <span style="font-size:13px;font-weight:700;color:var(--text);">Central de IAs & Atividade</span>
+      </div>
       <div class="scroll-pane">
         <div class="card">
           <h3>IAs Conectadas</h3>
@@ -1063,17 +1075,30 @@
       document.getElementById('projToggleBtn').textContent = collapsed ? '▸ Estender' : '▾ Recolher';
     }
 
-    function toggleActivityView() {
+    function showOfficeView() {
       const office = document.getElementById('view-office');
       const brain = document.getElementById('view-brain');
-      const btn = document.getElementById('activityNavBtn');
-      const showBrain = !brain.classList.contains('active');
-      office.classList.toggle('active', !showBrain);
-      brain.classList.toggle('active', showBrain);
-      btn.textContent = showBrain ? 'Início' : 'Atividade';
-      btn.style.background = showBrain ? 'var(--brand-dark)' : 'var(--surface)';
-      btn.style.color = showBrain ? '#ffffff' : 'var(--text)';
-      if (showBrain) loadTelemetry();
+      if (office) office.classList.add('active');
+      if (brain) brain.classList.remove('active');
+      closeExecMenu();
+    }
+
+    function showBrainView() {
+      const office = document.getElementById('view-office');
+      const brain = document.getElementById('view-brain');
+      if (office) office.classList.remove('active');
+      if (brain) brain.classList.add('active');
+      loadTelemetry();
+      closeExecMenu();
+    }
+
+    function toggleActivityView() {
+      const brain = document.getElementById('view-brain');
+      if (brain && brain.classList.contains('active')) {
+        showOfficeView();
+      } else {
+        showBrainView();
+      }
     }
 
     async function checkAuth() {
@@ -1082,6 +1107,7 @@
         const d = await r.json();
         document.getElementById('userName').textContent = d.name;
         document.getElementById('loginOverlay').style.display = 'none';
+        showOfficeView();
         updateAssistBtn();
         updateMenuLabels();
         await loadProjects();
@@ -1267,10 +1293,18 @@
           renderProjMiniAgents();
         }
       }
+      if (state === 'working') {
+        const card = document.getElementById('officeCard');
+        if (card && card.classList.contains('collapsed')) {
+          card.classList.remove('collapsed');
+          const toggleBtn = document.getElementById('officeToggleBtn');
+          if (toggleBtn) toggleBtn.textContent = '▾ Recolher';
+        }
+      }
       if (bubble) {
         const txt = `${AGENTS[agent]?.label || agent}: ${bubble}`;
         document.getElementById('bubbleBar').textContent = txt;
-        document.getElementById('officeStatus').textContent = state === 'working' ? `${AGENTS[agent]?.label || agent} ativo` : '5 especialistas prontos';
+        document.getElementById('officeStatus').textContent = state === 'working' ? `${AGENTS[agent]?.label || agent} ativo` : '5 especialistas ativos';
         const tl = document.getElementById('timeline');
         const item = document.createElement('div');
         item.className = 'tl-item';
@@ -1278,7 +1312,7 @@
         tl.prepend(item);
         while (tl.children.length > 20) tl.removeChild(tl.lastChild);
       } else if (state === 'idle') {
-        document.getElementById('officeStatus').textContent = '5 especialistas prontos';
+        document.getElementById('officeStatus').textContent = '5 especialistas ativos';
       }
     }
 
@@ -1394,6 +1428,7 @@
     }
 
     async function sendMsg(overrideText = null) {
+      showOfficeView();
       const inp = document.getElementById('msgInput');
       const message = (overrideText ?? inp.value).trim();
       if (!message && !pendingAttachments.length) return;

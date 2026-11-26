@@ -2363,7 +2363,7 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'next-action-btn';
-            btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Executar próximo passo</span>';
+            btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Executar próximo passo · ${agName}</span>`;
             const noteInp = document.createElement('input');
             noteInp.type = 'text';
             noteInp.className = 'next-action-note';
@@ -2371,12 +2371,13 @@
             const triggerNext = () => {
               const obs = noteInp.value.trim();
               btn.disabled = true;
-              btn.innerHTML = '<span>Enviado para execução</span>';
+              btn.innerHTML = `<span>✓ Executando com ${agName}...</span>`;
               noteInp.disabled = true;
               const cmd = obs
-                ? `Autorizado: execute o próximo passo (${nextSummary}). Observação: ${obs}`
-                : `Autorizado: execute o próximo passo (${nextSummary})`;
-              sendMsg(cmd);
+                ? `Autorizado (proposto por ${agName}): execute o próximo passo (${nextSummary}). Observação do usuário: ${obs}`
+                : `Autorizado (proposto por ${agName}): execute o próximo passo (${nextSummary})`;
+              // Executa internamente sem poluir a conversa com bolha longa
+              sendMsg(cmd, { silent: !obs, displayText: obs ? `Observação: ${obs}` : null });
             };
             btn.onclick = triggerNext;
             noteInp.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); triggerNext(); } };
@@ -2435,13 +2436,13 @@
       document.getElementById('bubbleBar').textContent = 'Anexo pronto. Envie sua mensagem.';
     }
 
-    async function sendMsg(overrideText = null) {
+    async function sendMsg(overrideText = null, opts = {}) {
       showOfficeView();
       const inp = document.getElementById('msgInput');
       const message = (overrideText ?? inp.value).trim();
       if (!message && !pendingAttachments.length) return;
       const finalMsg = message || 'Analise o(s) arquivo(s) anexado(s).';
-      inp.value = '';
+      if (!overrideText) inp.value = '';
       const attachments = pendingAttachments.map(a => a.path);
       const attachLabels = pendingAttachments.map(a => a.name).join(', ');
       pendingAttachments = [];
@@ -2451,7 +2452,9 @@
       if (currentProject) metaParts.push(currentProject);
       if (attachLabels) metaParts.push(attachLabels);
       const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-      addMsg(finalMsg, 'user', `${metaParts.length ? metaParts.join(' • ') + ' • ' : ''}${nowStr} ✓✓`);
+      if (!opts.silent) {
+        addMsg(opts.displayText || finalMsg, 'user', `${metaParts.length ? metaParts.join(' • ') + ' • ' : ''}${nowStr} ✓✓`);
+      }
 
       if (liveProgressEl) liveProgressEl.remove();
       liveProgressEl = document.createElement('div');

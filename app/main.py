@@ -1436,8 +1436,8 @@ def _prune_old_jobs() -> None:
         CHAT_JOBS.pop(jid, None)
 
 
-def _estimate_task_eta(texto: str) -> tuple[str, int]:
-    """Calcula estimativa calibrada (label, segundos) com base na complexidade real e histórico."""
+def _estimate_task_eta(texto: str, project: str = "") -> tuple[str, int]:
+    """Calcula estimativa calibrada (label, segundos) por tipo de tarefa, projeto e histórico real."""
     low = (texto or "").lower().strip()
     q_starts = ("qual ", "quais ", "como ", "o que ", "onde ", "quando ", "por que ", "porque ", "me explica")
     approvals = ("autorizado", "autorizo", "aprovado", "aprovo", "pode rodar", "pode fazer", "pode executar", "fatia ", "etapa ")
@@ -1446,18 +1446,26 @@ def _estimate_task_eta(texto: str) -> tuple[str, int]:
     if any(w in low for w in ("planej", "plano", "mapear", "estrateg", "ideia", "resumo", "avali")):
         return "~5–15s", 10
     if any(w in low for w in ("cor ", "ícone", "icone", "texto", "botão", "botao", "link", "ajuste", "alinhar", "css", "fonte")) and len(low) < 120:
-        return "~30–60s", 45
-    # Tarefa de engenharia / construção: calibra pela latência média real se houver histórico
-    est = 180
+        return "~25–50s", 38
+    # Peso base por porte do projeto (repos grandes levam mais contexto/testes)
+    proj_weights = {
+        "Assessor-Studio": 1.0,
+        "Assessor-Programacao": 1.15,
+        "Agiliza-AI": 1.2,
+        "Pulpito-IASD": 1.0,
+        "pixcard": 1.25,
+    }
+    mult = proj_weights.get(project or "", 1.0)
+    est = int(120 * mult)
     try:
         stats = mentalista.taxa_acerto(limite_dias=7)
-        lats = [float(v.get("latencia_media", 0)) for k, v in stats.items() if k in ("neon", "flash", "claude") and v.get("total", 0) >= 2 and v.get("latencia_media", 0) >= 20]
+        lats = [float(v.get("latencia_media", 0)) for k, v in stats.items() if k in ("neon", "flash", "claude") and v.get("total", 0) >= 2 and v.get("latencia_media", 0) >= 15]
         if lats:
-            est = int(max(60, min(300, sum(lats) / len(lats))))
+            est = int(max(45, min(260, (sum(lats) / len(lats)) * mult)))
     except Exception:
         pass
     low_m = max(1, int(est // 60))
-    high_m = max(low_m + 1, int((est * 1.4) // 60) + 1)
+    high_m = max(low_m + 1, int((est * 1.35) // 60) + 1)
     return f"~{low_m}–{high_m} min", est
 
 
@@ -1471,7 +1479,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         job_id = secrets.token_hex(6)
         ws_root = USERS[user_id]["workspace"]
         detected_proj = _auto_detect_project(texto, ws_root, req.project)
-        eta_label, eta_secs = _estimate_task_eta(texto)
+        eta_label, eta_secs = _estimate_task_eta(texto, detected_proj)
         now = time.time()
         CHAT_JOBS[job_id] = {
             "status": "running",

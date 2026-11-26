@@ -613,41 +613,41 @@
         <button class="menu-btn" id="menuBtn" onclick="toggleExecMenu(event)" title="Mais opções">⋯</button>
         <div class="exec-menu" id="execMenu" style="display:none;">
           <div class="menu-item" onclick="showOfficeView()" style="font-weight:700;color:var(--brand);">
-            <span>💬</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z"/></svg>
             <span>Chat & Escritório</span>
           </div>
           <div class="menu-item" onclick="showReposView()" style="font-weight:700;color:var(--text);">
-            <span>📂</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
             <span>Repositórios Git</span>
           </div>
           <div class="menu-item" onclick="toggleActivityView()">
-            <span>🧠</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a8 8 0 0 0-8 8c0 3 1.5 5 3.5 6.5V19h9v-2.5c2-1.5 3.5-3.5 3.5-6.5a8 8 0 0 0-8-8z"/><line x1="9" y1="22" x2="15" y2="22"/></svg>
             <span>Central de IAs & Atividade</span>
           </div>
           <div class="menu-divider"></div>
           <div class="menu-item" onclick="toggleNotifications()">
-            <span id="menuNotifIco">🔔</span>
+            <span id="menuNotifIco"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
             <span id="menuNotifText">Alertas & Notificações</span>
           </div>
           <div class="menu-item" onclick="toggleVoice()">
-            <span id="menuVoiceIco">🔇</span>
+            <span id="menuVoiceIco"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></span>
             <span id="menuVoiceText">Voz dos Agentes</span>
           </div>
           <div class="menu-item" onclick="restartCurrentApp()">
-            <span>🔄</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
             <span>Reiniciar App do Projeto</span>
           </div>
           <div class="menu-item" onclick="location.reload()">
-            <span>⚡</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
             <span>Recarregar Tela</span>
           </div>
           <div class="menu-divider"></div>
           <div class="menu-item menu-warn" onclick="clearChat()">
-            <span>🧹</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
             <span>Limpar Conversa</span>
           </div>
           <div class="menu-item" onclick="doLogout()" style="color:var(--muted);">
-            <span>🚪</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
             <span>Sair</span>
           </div>
         </div>
@@ -658,16 +658,16 @@
   <!-- Inícios Rápidos: Segmented Bar Telegram-Inspired -->
   <nav class="quick-nav-bar" id="quickNavBar" aria-label="Inícios Rápidos">
     <button class="quick-nav-btn active" id="navOfficeBtn" onclick="showOfficeView()">
-      <span class="quick-nav-icon">💬</span>
+      <span class="quick-nav-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z"/></svg></span>
       <span>Chat & Escritório</span>
     </button>
     <button class="quick-nav-btn" id="navReposBtn" onclick="showReposView()">
-      <span class="quick-nav-icon">📂</span>
+      <span class="quick-nav-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg></span>
       <span>Repositórios Git</span>
       <span class="nav-badge" id="navReposBadge">...</span>
     </button>
     <button class="quick-nav-btn" id="navBrainBtn" onclick="showBrainView()">
-      <span class="quick-nav-icon">🧠</span>
+      <span class="quick-nav-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a8 8 0 0 0-8 8c0 3 1.5 5 3.5 6.5V19h9v-2.5c2-1.5 3.5-3.5 3.5-6.5a8 8 0 0 0-8-8z"/><line x1="9" y1="22" x2="15" y2="22"/></svg></span>
       <span>Time de IAs</span>
     </button>
   </nav>
@@ -985,6 +985,16 @@
       kling: {
         name: 'Kling Video',
         svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="3" stroke="#8B5CF6" stroke-width="2"/><path d="M10 9.5l5 2.5-5 2.5v-5Z" fill="#8B5CF6"/></svg>`
+      },
+      ollama: {
+        name: 'Ollama Qwen',
+        desc: 'Local (30ms)',
+        svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="#10B981" stroke-width="2.2"/><circle cx="9" cy="9" r="2" fill="#10B981"/><path d="M15 9h-2M9 15h6" stroke="#10B981" stroke-width="2" stroke-linecap="round"/></svg>`
+      },
+      nano_banana: {
+        name: 'Nano Banana Pro',
+        desc: 'Templates Oficiais',
+        svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 2L2 7l10 5 10-5-10-5Z" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
       }
     };
 
@@ -1643,23 +1653,109 @@
       const r = await fetch(`/api/telemetry?project=${encodeURIComponent(currentProject)}`);
       if (!r.ok) return;
       const d = await r.json();
-      const allStatus = { ...(d.oauth || {}), ...(d.media_ais || {}) };
-      const cards = ['claude', 'gemini', 'gpt', 'antigravity', 'flux', 'ideogram', 'imagen3', 'clarity', 'kling'].map(k => {
-        const on = Boolean(allStatus[k]);
-        const info = AI_LOGOS[k];
-        return `
-          <div class="ai-pill">
-            <div class="ai-icon">${info.svg}</div>
-            <div class="ai-name">${info.name}</div>
-            <div class="ai-state ${on ? '' : 'off'}"><span class="ai-dot"></span>${on ? 'Ativa' : 'Inativa'}</div>
-          </div>`;
-      }).join('');
-      document.getElementById('oauthBadges').innerHTML = cards;
+      const localStatus = d.local_ais || {};
+      const allStatus = {
+        ...(d.oauth || {}),
+        ...(d.media_ais || {}),
+        ollama: Boolean(localStatus.ollama?.active || localStatus.ollama),
+        whisper: true,
+      };
+
+      const groups = [
+        {
+          title: '⚡ Locais & Offline (Zero Custo)',
+          keys: ['ollama']
+        },
+        {
+          title: '🧠 Raciocínio & Engenharia (OAuth Pro)',
+          keys: ['claude', 'gemini', 'gpt', 'antigravity']
+        },
+        {
+          title: '🎨 Produção Visual & Templates Oficiais (fal.ai)',
+          keys: ['imagen3', 'flux', 'ideogram', 'nano_banana', 'clarity', 'kling']
+        }
+      ];
+
+      const html = groups.map(g => `
+        <div style="grid-column: 1 / -1; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-top: 6px; padding-bottom: 2px;">
+          ${g.title}
+        </div>
+        ${g.keys.map(k => {
+          const on = Boolean(allStatus[k]);
+          const info = AI_LOGOS[k] || { name: k, svg: '' };
+          return `
+            <div class="ai-pill">
+              <div class="ai-icon">${info.svg}</div>
+              <div class="ai-name">${info.name}</div>
+              <div class="ai-state ${on ? '' : 'off'}"><span class="ai-dot"></span>${on ? 'Ativa' : 'Inativa'}</div>
+            </div>`;
+        }).join('')}
+      `).join('');
+
+      document.getElementById('oauthBadges').innerHTML = html;
     }
+
+    let activeJobId = null;
+    let jobPollTimer = null;
+    const deliveredJobs = new Set();
+
+    function stopJobPolling() {
+      if (jobPollTimer) { clearInterval(jobPollTimer); jobPollTimer = null; }
+    }
+
+    function deliverChatResult(jobId, d) {
+      if (jobId && deliveredJobs.has(jobId)) return;
+      if (jobId) deliveredJobs.add(jobId);
+      if (activeJobId === jobId) { activeJobId = null; stopJobPolling(); }
+      if (liveProgressEl) { liveProgressEl.remove(); liveProgressEl = null; }
+      if (d.project && d.project !== currentProject) {
+        currentProject = d.project;
+        document.querySelectorAll('.proj-chip').forEach(el => el.classList.toggle('active', el.dataset.proj === currentProject));
+        loadProjectOffice(currentProject);
+      }
+      const botTime = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      addMsg(d.reply, 'bot', `⏱️ ${d.duration || 0}s • ${d.model || 'assessor'} • ${botTime}`);
+      triggerAlerts(`Assessor • ${d.project || 'Connect'}`, d.voice_text || d.reply);
+      speakText(d.voice_text || d.reply);
+      loadTelemetry();
+    }
+
+    function deliverChatError(jobId, detail) {
+      if (jobId && deliveredJobs.has(jobId)) return;
+      if (jobId) deliveredJobs.add(jobId);
+      if (activeJobId === jobId) { activeJobId = null; stopJobPolling(); }
+      if (liveProgressEl) { liveProgressEl.remove(); liveProgressEl = null; }
+      addMsg(detail || 'Erro ao processar pedido.', 'bot');
+    }
+
+    async function checkActiveJob() {
+      if (!activeJobId) return;
+      const jid = activeJobId;
+      try {
+        const r = await fetch(`/api/chat/job/${encodeURIComponent(jid)}`);
+        if (!r.ok) return;
+        const d = await r.json();
+        if (d.status === 'done' && d.result) deliverChatResult(jid, d.result);
+        else if (d.status === 'error') deliverChatError(jid, d.error);
+      } catch (e) {}
+    }
+
+    function startJobPolling(jobId) {
+      activeJobId = jobId;
+      stopJobPolling();
+      jobPollTimer = setInterval(checkActiveJob, 4000);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && activeJobId) checkActiveJob();
+    });
 
     function connectWS() {
       const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       ws = new WebSocket(`${proto}//${location.host}/ws`);
+      ws.onopen = () => {
+        if (activeJobId) checkActiveJob();
+      };
       ws.onmessage = (ev) => {
         const data = JSON.parse(ev.data);
         if (data.type === 'agent_event') updateDesk(data.agent, data.state, data.bubble);
@@ -1669,8 +1765,14 @@
           const chat = document.getElementById('chat');
           chat.scrollTop = chat.scrollHeight;
         }
+        if (data.type === 'chat_result' && data.result) {
+          deliverChatResult(data.job_id, data.result);
+        }
+        if (data.type === 'chat_error') {
+          deliverChatError(data.job_id, data.detail);
+        }
       };
-      ws.onclose = () => setTimeout(connectWS, 3000);
+      ws.onclose = () => setTimeout(connectWS, 2500);
     }
 
     function updateDesk(agent, state, bubble) {
@@ -1843,31 +1945,32 @@
       chatBox.appendChild(liveProgressEl);
       chatBox.scrollTop = chatBox.scrollHeight;
 
-      try {
-        const r = await fetch('/api/chat', {
-          method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ message: finalMsg, project: currentProject, attachments, assisted: assistedMode })
-        });
-        const d = await r.json();
-        if (liveProgressEl) { liveProgressEl.remove(); liveProgressEl = null; }
-        if (r.ok) {
-          if (d.project && d.project !== currentProject) {
-            currentProject = d.project;
-            document.querySelectorAll('.proj-chip').forEach(el => el.classList.toggle('active', el.dataset.proj === currentProject));
-            loadProjectOffice(currentProject);
+      const payload = JSON.stringify({ message: finalMsg, project: currentProject, attachments, assisted: assistedMode, async_mode: true });
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const r = await fetch('/api/chat', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: payload
+          });
+          const d = await r.json();
+          if (r.ok && d.async && d.job_id) {
+            startJobPolling(d.job_id);
+            return;
           }
-          const botTime = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-          addMsg(d.reply, 'bot', `⏱️ ${d.duration || 0}s • ${d.model || 'assessor'} • ${botTime}`);
-          triggerAlerts(`Assessor • ${d.project || 'Connect'}`, d.voice_text || d.reply);
-          speakText(d.voice_text || d.reply);
-          loadTelemetry();
-        } else {
-          addMsg(d.detail || 'Erro ao processar pedido', 'bot');
+          if (r.ok) {
+            deliverChatResult(null, d);
+            return;
+          }
+          deliverChatError(null, d.detail || 'Erro ao processar pedido');
+          return;
+        } catch (e) {
+          lastErr = e;
+          if (attempt === 0) await new Promise(res => setTimeout(res, 1500));
         }
-      } catch (e) {
-        if (liveProgressEl) { liveProgressEl.remove(); liveProgressEl = null; }
-        addMsg('Erro de conexão com o servidor.', 'bot');
       }
+      if (liveProgressEl) { liveProgressEl.remove(); liveProgressEl = null; }
+      addMsg('⚠️ Oscilação temporária de rede ao enviar. Verifique sua conexão e tente novamente.', 'bot');
     }
 
     async function toggleMic() {

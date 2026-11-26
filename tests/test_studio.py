@@ -58,6 +58,20 @@ class TestAssessorStudio(unittest.TestCase):
         self.assertEqual(data2["mode"], "executar")
         self.assertIn("MODO CONSTRUIR DIRETO", captured["prompt"])
 
+        # 3. Modo assíncrono (job_id + /api/chat/job/{id}) para nunca derrubar conexão
+        with patch("app.main._run_llm_sync", side_effect=fake_llm):
+            r3 = self.client.post(
+                "/api/chat",
+                json={"message": "Verifique o status geral", "project": "", "async_mode": True},
+            )
+            self.assertEqual(r3.status_code, 200)
+            d3 = r3.json()
+            self.assertTrue(d3["async"])
+            self.assertTrue(d3["job_id"])
+            rj = self.client.get(f"/api/chat/job/{d3['job_id']}")
+            self.assertEqual(rj.status_code, 200)
+            self.assertIn(rj.json()["status"], ("running", "done"))
+
     def test_decisoes_executivas_e_screenshot(self):
         self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
         # 1. Registrar decisão de longo prazo

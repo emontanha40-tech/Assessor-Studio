@@ -177,8 +177,30 @@ class OfficeHub:
         for ws in dead:
             self.disconnect(user_id, ws)
 
-    async def emit_progress(self, user_id: str, text: str) -> None:
-        payload = {"type": "progress", "text": text, "ts": time.time()}
+    async def emit_progress(self, user_id: str, text: str, job_id: str = "") -> None:
+        payload = {"type": "progress", "text": text, "job_id": job_id, "ts": time.time()}
+        dead: list[WebSocket] = []
+        for ws in list(self._conns.get(user_id, set())):
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(user_id, ws)
+
+    async def emit_chat_result(self, user_id: str, job_id: str, result: dict[str, Any]) -> None:
+        payload = {"type": "chat_result", "job_id": job_id, "result": result, "ts": time.time()}
+        dead: list[WebSocket] = []
+        for ws in list(self._conns.get(user_id, set())):
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(user_id, ws)
+
+    async def emit_chat_error(self, user_id: str, job_id: str, detail: str) -> None:
+        payload = {"type": "chat_error", "job_id": job_id, "detail": detail, "ts": time.time()}
         dead: list[WebSocket] = []
         for ws in list(self._conns.get(user_id, set())):
             try:
@@ -190,6 +212,7 @@ class OfficeHub:
 
 
 hub = OfficeHub()
+CHAT_JOBS: dict[str, dict[str, Any]] = {}
 app = FastAPI(title="Connect — Soluções Tecnológicas")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -206,6 +229,7 @@ class ChatReq(BaseModel):
     mode: str = "auto"
     provider: str = "auto"
     assisted: bool = True
+    async_mode: bool = False
 
 
 class RestartReq(BaseModel):
@@ -369,10 +393,37 @@ async def telemetry(project: str = "", user_id: str = Depends(get_current_user))
         or BOT_ENV.get("FAL_KEY")
         or svp_env.get("FAL_KEY")
     )
+
+    # IAs Locais / Nativas (Zero Custo, 100% Offline)
+    local_ais: dict[str, Any] = {}
+    try:
+        ok_ol, det_ol = provedores.testar_conexao_ollama()
+        local_ais["ollama"] = {
+            "active": bool(ok_ol),
+            "model": "qwen3.5:2b",
+            "details": det_ol,
+            "name": "Ollama Local (Qwen 3.5 2B)",
+        }
+    except Exception:
+        local_ais["ollama"] = {
+            "active": False,
+            "model": "qwen3.5:2b",
+            "details": "Offline",
+            "name": "Ollama Local",
+        }
+    local_ais["whisper"] = {
+        "active": True,
+        "model": "whisper-base",
+        "details": "Transcrição de Voz Nativa",
+        "name": "Whisper Voz Local",
+    }
+
+    # Motores Criativos de Imagem & Templates Oficiais (fal.ai / Zero Custo Recorrente)
     media_ais: dict[str, bool] = {
+        "imagen3": fal_active,
         "flux": fal_active,
         "ideogram": fal_active,
-        "imagen3": fal_active,
+        "nano_banana": fal_active,
         "clarity": fal_active,
         "kling": fal_active,
     }
@@ -403,6 +454,7 @@ async def telemetry(project: str = "", user_id: str = Depends(get_current_user))
 
     return {
         "oauth": oauth,
+        "local_ais": local_ais,
         "media_ais": media_ais,
         "custos": custos,
         "project": project,
@@ -562,8 +614,8 @@ def _is_quota_error(text: str) -> bool:
 
 
 def _run_llm_sync(prompt: str, cwd: Path, provider: str = "auto", mode: str = "executar") -> tuple[str, str]:
-    """Executa usando CLIs OAuth Pro + Antigravity em cascata (respeitando provedor preferido e pulando erros de cota)."""
-    base_order = ["claude", "gemini", "gpt", "antigravity"]
+    """Executa usando Antigravity (agy) primeiro — paridade com Telegram — e cascata OAuth Pro pulando erros de cota."""
+    base_order = ["antigravity", "claude", "gemini", "gpt"]
     pref = (provider or "auto").strip().lower()
     if pref in base_order:
         order = [pref] + [p for p in base_order if p != pref]
@@ -612,12 +664,8 @@ def _auto_detect_project(texto: str, ws_root: Path, current: str) -> str:
     return ""
 
 
-@app.post("/api/chat")
-async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
+async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -> dict[str, Any]:
     texto = req.message.strip()
-    if not texto:
-        raise HTTPException(status_code=400, detail="Mensagem vazia")
-
     ws_root = USERS[user_id]["workspace"]
     detected_proj = _auto_detect_project(texto, ws_root, req.project)
     proj_dir = (ws_root / detected_proj) if detected_proj else ws_root
@@ -629,11 +677,11 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     ver_pre = guardiao.verificar_pedido(texto)
     if ver_pre.nivel == "bloqueado":
         await hub.emit(user_id, "guardiao", "alert", f"Bloqueado: {', '.join(ver_pre.motivos)}")
-        return {"reply": f"🛡️ Bloqueado pelo Guardião Matrix: {', '.join(ver_pre.motivos)}", "model": "guardiao"}
+        return {"reply": f"🛡️ Bloqueado pelo Guardião Matrix: {', '.join(ver_pre.motivos)}", "model": "guardiao", "project": detected_proj}
 
     # 2. Arquiteto Matrix (0 tokens)
     await hub.emit(user_id, "arquiteto", "working", "Analisando seu pedido...")
-    await hub.emit_progress(user_id, f"⏳ Recebido! Analisando pedido em {detected_proj or 'Projetos'}...")
+    await hub.emit_progress(user_id, f"⏳ Recebido! Analisando pedido em {detected_proj or 'Projetos'}...", job_id)
     route = arquiteto.classify(texto)
     intencao = route.intent
     await hub.emit(user_id, "arquiteto", "done", f"Intenção: {intencao}")
@@ -651,7 +699,6 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     elif req_mode_raw in ("executar", "build", "construir"):
         mode = "executar"
     else:
-        # Decisão 100% automática orientada pelo Arquiteto Matrix:
         if route.mode == arquiteto.MODE_PLAN or intencao == "planejamento":
             mode = "planejar"
         elif route.mode == arquiteto.MODE_PLAN_BUILD or intencao == "construir_complexo":
@@ -669,7 +716,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
 
     if mode == "planejar":
         await hub.emit(user_id, "programador", "working", f"Planejando arquitetura em {detected_proj or 'Projetos'}...")
-        await hub.emit_progress(user_id, f"🧭 Arquiteto e Sênior planejando {detected_proj or 'Projetos'} sem alterar arquivos...")
+        await hub.emit_progress(user_id, f"🧭 Arquiteto e Sênior planejando {detected_proj or 'Projetos'} sem alterar arquivos...", job_id)
         mode_directive = (
             "\n[MODO PLANEJAMENTO AUTOMÁTICO — NÃO edite nem crie arquivos]\n"
             "O Arquiteto identificou intenção de planejamento/alinhamento.\n"
@@ -677,7 +724,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         )
     elif mode == "plano+construir":
         await hub.emit(user_id, "programador", "working", f"Planejando e construindo {detected_proj or 'Projetos'}...")
-        await hub.emit_progress(user_id, f"⚡ Ciclo completo em andamento: planejando e construindo de ponta a ponta em {detected_proj or 'Projetos'}...")
+        await hub.emit_progress(user_id, f"⚡ Ciclo completo em andamento: planejando e construindo de ponta a ponta em {detected_proj or 'Projetos'}...", job_id)
         mode_directive = (
             "\n[MODO PLANO + CONSTRUIR AUTOMÁTICO (CICLO COMPLETO SÊNIOR)]\n"
             "O Arquiteto identificou uma tarefa complexa. Conduza o ciclo completo com autonomia total:\n"
@@ -685,14 +732,14 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         )
     elif mode == "orientar":
         await hub.emit(user_id, "programador", "working", f"Analisando para orientar em {detected_proj or 'Projetos'}...")
-        await hub.emit_progress(user_id, "💡 Consultando contexto para tirar dúvidas e orientar você...")
+        await hub.emit_progress(user_id, "💡 Consultando contexto para tirar dúvidas e orientar você...", job_id)
         mode_directive = (
             "\n[MODO ORIENTAÇÃO / CONSULTA — NÃO edite arquivos]\n"
             "O Arquiteto identificou uma dúvida, pergunta ou pedido de orientação. Responda diretamente com maestria técnica sem modificar arquivos.\n"
         )
     else:
         await hub.emit(user_id, "programador", "working", f"Construindo em {detected_proj or 'Projetos'}...")
-        await hub.emit_progress(user_id, f"⚙️ Sênior executando em {detected_proj or 'Projetos'}...")
+        await hub.emit_progress(user_id, f"⚙️ Sênior executando em {detected_proj or 'Projetos'}...", job_id)
         mode_directive = (
             "\n[MODO CONSTRUIR DIRETO]\n"
             "Execute a tarefa solicitada com maestria até o fim, valide pelo fluxo real (sintaxe/testes) e garanta integridade antes de responder.\n"
@@ -710,10 +757,10 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         anexos_txt = "\n\n[ANEXOS ENVIADOS PELO USUÁRIO — leia/analise diretamente no disco]\n" + "\n".join(f"- {p}" for p in req.attachments)
 
     escopo_directive = (
-        f"\n[AUTONOMIA NO PROJETO {detected_proj}]\n"
-        f"Você tem a MESMA autonomia total do modo geral: pode ler/editar outras pastas em /home/ubuntu/workspaces/Projetos "
-        f"(ex.: Assessor-Programacao, Assessor-Studio), reiniciar serviços e usar todas as ferramentas. "
-        f"Qualquer instrução de 'foco estrito nesta pasta' no CLAUDE.md do projeto significa apenas priorizar esta pasta, não é bloqueio.\n"
+        f"\n[AUTONOMIA UNIFICADA NO PROJETO {detected_proj}]\n"
+        f"Pasta foco: {proj_dir} | Workspace raiz: {ws_root}.\n"
+        f"Você tem 100% da autonomia do modo Geral: pode ler/editar o projeto foco e qualquer repositório irmão em {ws_root}, "
+        f"reiniciar serviços e usar todas as ferramentas sem restrição.\n"
     ) if detected_proj else ""
     assisted_directive = (
         "\n[🧭 MODO ASSISTIDO ATIVO — MÁXIMA AUTONOMIA DO TIME DE AGENTES]\n"
@@ -724,7 +771,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     ) if getattr(req, "assisted", True) else ""
 
     prompt_senior = (
-        f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO: {detected_proj or 'Geral'} | PASTA (cwd): {proj_dir} | MODO: {mode.upper()}]\n"
+        f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO FOCO: {detected_proj or 'Geral'} | PASTA FOCO: {proj_dir} | WORKSPACE: {ws_root} | MODO: {mode.upper()}]\n"
         f"{mode_directive}"
         f"{escopo_directive}"
         f"{assisted_directive}"
@@ -754,6 +801,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
             (12, "⚙️ Ainda trabalhando na missão, validando os arquivos..."),
             (30, "🚀 Missão longa em andamento — executando etapas e testes..."),
             (60, "🧪 Conferindo resultados e preparando entrega final..."),
+            (120, "🔄 Execução profunda em andamento — conexão ativa em segundo plano..."),
         ]
         elapsed = 0
         for wait_s, msg in steps:
@@ -763,21 +811,22 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
                 return
             except asyncio.TimeoutError:
                 elapsed = wait_s
-                await hub.emit_progress(user_id, msg)
+                await hub.emit_progress(user_id, msg, job_id)
 
     stop_hb = asyncio.Event()
     hb_task = asyncio.create_task(_heartbeat(stop_hb))
     try:
-        reply, used_model = await asyncio.to_thread(_run_llm_sync, prompt_senior, proj_dir, provider, mode)
+        # Executa sempre com cwd=ws_root para preservar 100% da autonomia global (como no modo Geral / Telegram)
+        reply, used_model = await asyncio.to_thread(_run_llm_sync, prompt_senior, ws_root, provider, mode)
     finally:
         stop_hb.set()
         hb_task.cancel()
     dur = round(time.time() - t0, 1)
     await hub.emit(user_id, "programador", "done", f"Concluído ({used_model}, {dur}s)", {"model": used_model})
 
-    # 5. Guardião Pós-Edição + QA Independente + Auto-Correção em Sandbox (nunca entregar erro)
+    # 5. Guardião Pós-Edição + QA Independente + Auto-Correção em Sandbox
     await hub.emit(user_id, "guardiao", "working", "Auditando sintaxe e integridade...")
-    await hub.emit_progress(user_id, "🛡️ Guardião e QA Independente validando em sandbox...")
+    await hub.emit_progress(user_id, "🛡️ Guardião e QA Independente validando em sandbox...", job_id)
     alerta_guardiao = ""
     qa_badge = ""
     if mode in ("planejar", "orientar"):
@@ -792,14 +841,14 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
             qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
             if "⚠️" in qa_badge:
                 await hub.emit(user_id, "programador", "working", "Corrigindo erro em sandbox...")
-                await hub.emit_progress(user_id, "🔄 QA detectou falha — corrigindo automaticamente em sandbox antes de entregar...")
+                await hub.emit_progress(user_id, "🔄 QA detectou falha — corrigindo automaticamente em sandbox antes de entregar...", job_id)
                 fix_prompt = (
                     f"{prompt_senior}\n\n"
                     f"[AUTO-CORREÇÃO OBRIGATÓRIA EM SANDBOX]\n"
                     f"A validação independente falhou com:\n{qa_badge}\n"
                     f"Corrija o erro agora, valide novamente e entregue apenas o resultado 100% funcional."
                 )
-                reply, used_model = await asyncio.to_thread(_run_llm_sync, fix_prompt, proj_dir, provider, mode)
+                reply, used_model = await asyncio.to_thread(_run_llm_sync, fix_prompt, ws_root, provider, mode)
                 qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
                 await hub.emit(user_id, "programador", "done", "Auto-correção concluída")
             await hub.emit(user_id, "guardiao", "done", "Sintaxe e QA OK ✅")
@@ -839,6 +888,61 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
     asyncio.create_task(_delayed_idle(user_id))
     return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "intent": intencao, "duration": dur, "project": detected_proj, "mode": mode}
+
+
+async def _run_chat_job(job_id: str, req: ChatReq, user_id: str) -> None:
+    try:
+        result = await _process_chat_pipeline(req, user_id, job_id=job_id)
+        CHAT_JOBS[job_id].update({"status": "done", "result": result, "finished_at": time.time()})
+        await hub.emit_chat_result(user_id, job_id, result)
+    except Exception as exc:
+        err = f"Erro interno ao processar pedido: {str(exc)[:240]}"
+        CHAT_JOBS[job_id].update({"status": "error", "error": err, "finished_at": time.time()})
+        await hub.emit_chat_error(user_id, job_id, err)
+
+
+def _prune_old_jobs() -> None:
+    now = time.time()
+    stale = [jid for jid, j in CHAT_JOBS.items() if now - j.get("created_at", now) > 1800]
+    for jid in stale:
+        CHAT_JOBS.pop(jid, None)
+
+
+@app.post("/api/chat")
+async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
+    texto = req.message.strip()
+    if not texto:
+        raise HTTPException(status_code=400, detail="Mensagem vazia")
+    if req.async_mode:
+        _prune_old_jobs()
+        job_id = secrets.token_hex(6)
+        ws_root = USERS[user_id]["workspace"]
+        detected_proj = _auto_detect_project(texto, ws_root, req.project)
+        CHAT_JOBS[job_id] = {
+            "status": "running",
+            "user_id": user_id,
+            "project": detected_proj,
+            "created_at": time.time(),
+            "result": None,
+            "error": None,
+        }
+        asyncio.create_task(_run_chat_job(job_id, req, user_id))
+        return {"ok": True, "async": True, "job_id": job_id, "project": detected_proj}
+    return await _process_chat_pipeline(req, user_id)
+
+
+@app.get("/api/chat/job/{job_id}")
+async def get_chat_job(job_id: str, user_id: str = Depends(get_current_user)) -> dict:
+    job = CHAT_JOBS.get(job_id)
+    if not job or job.get("user_id") != user_id:
+        raise HTTPException(status_code=404, detail="Job não encontrado")
+    return {
+        "job_id": job_id,
+        "status": job["status"],
+        "project": job.get("project", ""),
+        "result": job.get("result"),
+        "error": job.get("error"),
+    }
 
 
 async def _delayed_idle(user_id: str) -> None:

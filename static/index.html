@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#ffffff" />
   <link rel="manifest" href="/static/manifest.json" />
   <title>Connect — Soluções Tecnológicas</title>
   <style>
@@ -876,22 +877,63 @@
       </div>
     </div>
 
-  <!-- Overlay Modo Voz ao Vivo (Orbe Azul estilo ChatGPT Voice / Siri) -->
+  <!-- Overlay Modo Voz ao Vivo — Tela Infinita estilo ChatGPT Work -->
+  <style>
+    #voiceLiveOverlay {
+      position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100dvh !important;
+      z-index: 9999 !important; background: #ffffff !important;
+      display: none; flex-direction: column !important; align-items: center !important; justify-content: space-between !important;
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)) !important;
+    }
+    #voiceLiveOverlay.open, #voiceLiveOverlay.active { display: flex !important; }
+    #voiceLiveOverlay .vl-top { display: none !important; }
+    #voiceLiveOverlay .vl-transcript { display: none !important; }
+    #voiceLiveOverlay .vl-orb-wrap {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%;
+    }
+    #voiceLiveOverlay .vl-orb {
+      width: 210px !important; height: 210px !important; border-radius: 50% !important;
+      background: radial-gradient(circle at 38% 26%, #3b82f6 0%, #60a5fa 38%, #dbeafe 70%, #ffffff 100%) !important;
+      box-shadow: 0 18px 55px rgba(59, 130, 246, 0.24), inset 0 -22px 40px rgba(255, 255, 255, 0.92) !important;
+    }
+    #voiceLiveOverlay .vl-bottom-dock {
+      width: 100%; max-width: 520px; display: flex; align-items: center; gap: 10px;
+      padding-bottom: 4px; flex-shrink: 0;
+    }
+    #voiceLiveOverlay .vl-pill-input {
+      flex: 1; height: 48px; border-radius: 999px; border: 1px solid #e2e8f0; background: #ffffff;
+      display: flex; align-items: center; gap: 8px; padding: 0 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+    #voiceLiveOverlay .vl-pill-input input {
+      flex: 1; border: none; outline: none; background: transparent; font-size: 15px; color: #0f172a; min-width: 0;
+    }
+    #voiceLiveOverlay .vl-circle-btn {
+      width: 48px; height: 48px; border-radius: 50%; border: 1px solid #e2e8f0;
+      background: #ffffff; color: #0f172a; cursor: pointer; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    #voiceLiveOverlay .vl-circle-btn.close {
+      background: #111827; color: #ffffff; border-color: #111827;
+    }
+  </style>
   <div id="voiceLiveOverlay" aria-hidden="true">
-    <div class="vl-top">
-      <div class="vl-title">Assessor · Voz ao Vivo</div>
-      <div class="vl-sub" id="vlStatus">Ouvindo você...</div>
-    </div>
+    <div class="vl-top"><div class="vl-title">Connect</div><div class="vl-sub" id="vlStatus"></div></div>
     <div class="vl-orb-wrap" onclick="tapVoiceOrb()" title="Toque para enviar ou interromper">
       <div class="vl-orb listening" id="vlOrb"></div>
     </div>
-    <div class="vl-transcript" id="vlTranscript">Pode falar normalmente. Quando terminar, eu respondo na hora.</div>
-    <div class="vl-controls">
-      <button class="vl-btn" onclick="tapVoiceOrb()" title="Enviar / Interromper">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+    <div class="vl-transcript" id="vlTranscript"></div>
+    <div class="vl-bottom-dock">
+      <div class="vl-pill-input">
+        <button type="button" onclick="document.getElementById('fileInput').click()" style="border:none;background:none;color:#0f172a;font-size:22px;line-height:1;cursor:pointer;padding:0;">+</button>
+        <input id="vlTextInput" type="text" placeholder="Connect" onkeydown="if(event.key==='Enter'){const v=this.value.trim();if(v){this.value='';closeVoiceLive();sendMsg(v);}}" />
+      </div>
+      <button class="vl-circle-btn" onclick="tapVoiceOrb()" title="Microfone / Mudo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
       </button>
-      <button class="vl-btn close" onclick="closeVoiceLive()" title="Voltar ao teclado">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      <button class="vl-circle-btn close" onclick="closeVoiceLive()" title="Fechar modo voz">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
   </div>

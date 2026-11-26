@@ -97,6 +97,36 @@ class TestAssessorStudio(unittest.TestCase):
         self.assertEqual(r_rst.status_code, 200)
         self.assertTrue(r_rst.json()["ok"])
 
+    def test_git_repos_list(self):
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        r = self.client.get("/api/git/repos")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("repos", r.json())
+        self.assertIsInstance(r.json()["repos"], list)
+
+    def test_git_push_and_visibility(self):
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        # 1. Push sem projeto válido retorna 400
+        r_push = self.client.post("/api/git/push", json={"project": "projeto-inexistente"})
+        self.assertEqual(r_push.status_code, 400)
+
+        # 2. Visibility endpoint com mock da resposta GitHub
+        import io
+        import json
+
+        class FakeHTTPResponse(io.BytesIO):
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                pass
+
+        fake_resp = FakeHTTPResponse(json.dumps({"private": True, "name": "Assessor-Studio"}).encode("utf-8"))
+        with patch("urllib.request.urlopen", return_value=fake_resp):
+            r_vis = self.client.post("/api/git/visibility", json={"project": "Assessor-Studio", "private": True})
+            self.assertEqual(r_vis.status_code, 200)
+            self.assertTrue(r_vis.json()["ok"])
+            self.assertTrue(r_vis.json()["private"])
+
 
 if __name__ == "__main__":
     unittest.main()

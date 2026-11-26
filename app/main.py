@@ -163,8 +163,19 @@ class OfficeHub:
             self.disconnect(user_id, ws)
 
     async def reset_all(self, user_id: str) -> None:
-        for agent in ("arquiteto", "seletor", "programador", "guardiao", "mentalista"):
+        for agent in ("arquiteto", "seletor", "programador", "guardiao", "mentalista", "atualizador"):
             await self.emit(user_id, agent, "idle", "")
+
+    async def emit_app_updated(self, user_id: str, project: str, url: str) -> None:
+        payload = {"type": "app_updated", "project": project, "url": url, "ts": time.time()}
+        dead: list[WebSocket] = []
+        for ws in list(self._conns.get(user_id, set())):
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(user_id, ws)
 
     async def emit_progress(self, user_id: str, text: str) -> None:
         payload = {"type": "progress", "text": text, "ts": time.time()}
@@ -199,6 +210,15 @@ class ChatReq(BaseModel):
 
 class RestartReq(BaseModel):
     project: str
+
+
+class GitPushReq(BaseModel):
+    project: str
+
+
+class GitVisibilityReq(BaseModel):
+    project: str
+    private: bool
 
 
 class ClearReq(BaseModel):
@@ -689,6 +709,12 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     if req.attachments:
         anexos_txt = "\n\n[ANEXOS ENVIADOS PELO USUÁRIO — leia/analise diretamente no disco]\n" + "\n".join(f"- {p}" for p in req.attachments)
 
+    escopo_directive = (
+        f"\n[AUTONOMIA NO PROJETO {detected_proj}]\n"
+        f"Você tem a MESMA autonomia total do modo geral: pode ler/editar outras pastas em /home/ubuntu/workspaces/Projetos "
+        f"(ex.: Assessor-Programacao, Assessor-Studio), reiniciar serviços e usar todas as ferramentas. "
+        f"Qualquer instrução de 'foco estrito nesta pasta' no CLAUDE.md do projeto significa apenas priorizar esta pasta, não é bloqueio.\n"
+    ) if detected_proj else ""
     assisted_directive = (
         "\n[🧭 MODO ASSISTIDO ATIVO — MÁXIMA AUTONOMIA DO TIME DE AGENTES]\n"
         "O usuário deseja máxima praticidade executiva (os agentes fazem tudo sozinhos).\n"
@@ -700,6 +726,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     prompt_senior = (
         f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO: {detected_proj or 'Geral'} | PASTA (cwd): {proj_dir} | MODO: {mode.upper()}]\n"
         f"{mode_directive}"
+        f"{escopo_directive}"
         f"{assisted_directive}"
         f"📷 VISUAL / NAVEGADOR: se o usuário pedir para conferir visualmente ou tirar print de um app/site em teste local (ex.: Pulpito, Studio Visual Pro, etc.), responda incluindo `![Nome do App](/api/screenshot?url=http://127.0.0.1:PORTA/caminho)` para renderizar a foto diretamente no chat.\n"
         f"{regras_vivas}\n\n"
@@ -795,7 +822,12 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
 
     svc_note = ""
     if detected_proj and proj_dir.is_dir() and mode not in ("planejar", "orientar"):
+        await hub.emit(user_id, "atualizador", "working", f"Atualizando serviço e ambiente de {detected_proj}...")
         svc_note = await asyncio.to_thread(_auto_restart_project_service, detected_proj)
+        cfg = PROJECT_APP_CONFIG.get(detected_proj, {})
+        target_url = cfg.get("url", "")
+        await hub.emit_app_updated(user_id, detected_proj, target_url)
+        await hub.emit(user_id, "atualizador", "done", f"{detected_proj} atualizado no ar ✅")
 
     final_reply = reply + alerta_guardiao + qa_badge + svc_note
     hist_atual = _load_history(user_id, detected_proj)
@@ -884,11 +916,14 @@ def _auto_restart_project_service(project: str) -> str:
     svc = services.get(project)
     if svc:
         try:
-            r = subprocess.run(["systemctl", "--user", "restart", svc], capture_output=True, text=True, timeout=10)
+            uid = os.getuid()
+            env_u = {**os.environ, "XDG_RUNTIME_DIR": f"/run/user/{uid}", "DBUS_SESSION_BUS_ADDRESS": f"unix:path=/run/user/{uid}/bus"}
+            r = subprocess.run(["systemctl", "--user", "restart", svc], capture_output=True, text=True, timeout=20, env=env_u)
             if r.returncode == 0:
                 return f"\n\n⚡ **Serviço atualizado:** `{svc}` reiniciado automaticamente no servidor."
-        except Exception:
-            pass
+            return f"\n\n⚠️ Não consegui reiniciar `{svc}`: {(r.stderr or '').strip()[:120]}"
+        except Exception as exc:
+            return f"\n\n⚠️ Falha ao reiniciar `{svc}`: {str(exc)[:120]}"
     elif project == "pixcard":
         try:
             r = subprocess.run(["docker", "restart", "pixcard-web-1"], capture_output=True, text=True, timeout=15)
@@ -950,7 +985,119 @@ async def restart_app_endpoint(req: RestartReq, user_id: str = Depends(get_curre
     note = await asyncio.to_thread(_auto_restart_project_service, req.project)
     cfg = PROJECT_APP_CONFIG.get(req.project, {})
     is_up = _is_app_online(cfg) if cfg else False
+    if is_up:
+        await hub.emit_app_updated(user_id, req.project, cfg.get("url", ""))
     return {"ok": True, "project": req.project, "online": is_up, "note": note}
+
+
+def _get_github_token() -> str:
+    cred_file = Path.home() / ".git-credentials"
+    if not cred_file.is_file():
+        return ""
+    try:
+        import urllib.parse
+
+        line = cred_file.read_text(encoding="utf-8").strip()
+        p = urllib.parse.urlparse(line)
+        return p.password or ""
+    except Exception:
+        return ""
+
+
+@app.get("/api/git/repos")
+async def list_git_repos(user_id: str = Depends(get_current_user)) -> dict:
+    ws = USERS[user_id]["workspace"]
+    token = _get_github_token()
+    remote_map: dict[str, dict] = {}
+    if token:
+        try:
+            import urllib.request
+
+            req = urllib.request.Request(
+                "https://api.github.com/user/repos?per_page=100",
+                headers={"Authorization": f"token {token}", "User-Agent": "assessor-studio", "Accept": "application/vnd.github.v3+json"},
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                for r in json.loads(resp.read().decode()):
+                    remote_map[r["name"].lower()] = r
+        except Exception:
+            pass
+
+    repos_info = []
+    if ws.is_dir():
+        for d in sorted(ws.iterdir()):
+            if d.is_dir() and (d / ".git").exists():
+                br = subprocess.run(["git", "-C", str(d), "branch", "--show-current"], capture_output=True, text=True, timeout=3).stdout.strip()
+                st = subprocess.run(["git", "-C", str(d), "status", "-sb"], capture_output=True, text=True, timeout=3).stdout.strip()
+                ahead = 0
+                if "ahead" in st:
+                    import re
+
+                    m = re.search(r"ahead (\d+)", st)
+                    if m:
+                        ahead = int(m.group(1))
+                gh_key = d.name.lower()
+                gh_data = remote_map.get(gh_key) or {}
+                is_priv = gh_data.get("private", True)
+                html_url = gh_data.get("html_url") or f"https://github.com/emontanha40-tech/{d.name}"
+                cm = subprocess.run(["git", "-C", str(d), "log", "-1", "--format=%s (%cr)"], capture_output=True, text=True, timeout=3).stdout.strip()
+                repos_info.append({
+                    "name": d.name,
+                    "branch": br or "main",
+                    "ahead": ahead,
+                    "clean": bool(len(st.splitlines()) <= 1),
+                    "private": is_priv,
+                    "url": html_url,
+                    "last_commit": cm,
+                })
+    return {"repos": repos_info}
+
+
+@app.post("/api/git/push")
+async def git_push_repo(req: GitPushReq, user_id: str = Depends(get_current_user)) -> dict:
+    if not req.project:
+        raise HTTPException(status_code=400, detail="Projeto não informado")
+    pdir = USERS[user_id]["workspace"] / req.project
+    if not (pdir / ".git").exists():
+        raise HTTPException(status_code=400, detail="Repositório não encontrado")
+    br = subprocess.run(["git", "-C", str(pdir), "branch", "--show-current"], capture_output=True, text=True, timeout=3).stdout.strip() or "main"
+    r = subprocess.run(["git", "-C", str(pdir), "push", "origin", br], capture_output=True, text=True, timeout=20)
+    out = (r.stdout or r.stderr or "").strip()
+    if r.returncode != 0:
+        raise HTTPException(status_code=400, detail=out[:300] or "Falha no git push")
+    return {"ok": True, "project": req.project, "branch": br, "output": out[:300]}
+
+
+@app.post("/api/git/visibility")
+async def git_set_visibility(req: GitVisibilityReq, user_id: str = Depends(get_current_user)) -> dict:
+    token = _get_github_token()
+    if not token:
+        raise HTTPException(status_code=500, detail="Token GitHub não configurado no servidor")
+    import urllib.request
+
+    payload = json.dumps({"private": req.private}).encode("utf-8")
+    repo_name = req.project
+    url = f"https://api.github.com/repos/emontanha40-tech/{repo_name}"
+    gh_req = urllib.request.Request(
+        url,
+        data=payload,
+        method="PATCH",
+        headers={
+            "Authorization": f"token {token}",
+            "User-Agent": "assessor-studio",
+            "Content-Type": "application/json",
+            "Accept": "application/vnd.github.v3+json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(gh_req, timeout=10) as resp:
+            data = json.loads(resp.read().decode())
+            return {"ok": True, "project": req.project, "private": data.get("private", req.private)}
+    except urllib.error.HTTPError as e:
+        err_msg = e.read().decode()[:200]
+        raise HTTPException(status_code=400, detail=f"Erro GitHub: {err_msg}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 def _capture_screenshot_sync(url: str, wait_ms: int = 1500) -> Path | None:

@@ -116,6 +116,149 @@
       box-shadow: var(--shadow-sm);
     }
 
+    /* Telegram-style Avatar & Status */
+    .tg-avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: linear-gradient(135deg, #0284c7 0%, #0f766e 100%);
+      color: #ffffff; font-size: 14px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; box-shadow: var(--shadow-sm);
+    }
+    .tg-meta { display: flex; flex-direction: column; line-height: 1.15; }
+    .tg-meta .tg-status {
+      font-size: 11px; font-weight: 500; color: var(--ok); display: flex; align-items: center; gap: 5px; margin-top: 1px;
+    }
+
+    /* Top Segmented Navigation (Inícios Rápidos) */
+    .quick-nav-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 16px 8px; background: var(--bg); flex-shrink: 0;
+      overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .quick-nav-bar::-webkit-scrollbar { display: none; }
+    .quick-nav-btn {
+      flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); font-size: 12.5px; font-weight: 700;
+      cursor: pointer; transition: all .18s ease; box-shadow: var(--shadow-sm);
+    }
+    .quick-nav-btn:hover { color: var(--text); background: var(--surface-soft); }
+    .quick-nav-btn.active {
+      background: var(--brand-dark); border-color: var(--brand-dark); color: #ffffff;
+      box-shadow: 0 2px 10px rgba(17, 24, 39, 0.16);
+    }
+    .quick-nav-btn .nav-badge {
+      font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      background: #10b981; color: #ffffff;
+    }
+    .quick-nav-btn.active .nav-badge {
+      background: rgba(255, 255, 255, 0.25); color: #ffffff;
+    }
+
+    /* Repositórios Git View */
+    .repos-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .repos-title-wrap { display: flex; flex-direction: column; gap: 2px; }
+    .repos-title { font-size: 15px; font-weight: 800; color: var(--text); }
+    .repos-sub { font-size: 11.5px; font-weight: 500; color: var(--muted); }
+    .repos-sync-btn {
+      height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface-soft); color: var(--text); font-size: 11.5px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+      transition: all .18s ease;
+    }
+    .repos-sync-btn:hover { background: var(--border); }
+    .repos-scroll-pane {
+      flex: 1; overflow-y: auto; padding: 12px 14px 20px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .repos-feed {
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    @media (min-width: 800px) {
+      .repos-feed {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 12px;
+      }
+    }
+    .repo-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 10px;
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .repo-card:hover {
+      transform: translateY(-1px); box-shadow: var(--shadow);
+    }
+    .repo-card-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .repo-name-group {
+      display: flex; align-items: center; gap: 7px; min-width: 0;
+    }
+    .repo-ico { font-size: 16px; flex-shrink: 0; }
+    .repo-name {
+      font-size: 14px; font-weight: 800; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .repo-branch {
+      font-size: 11px; font-weight: 600; color: var(--muted);
+      background: var(--surface-soft); padding: 2px 7px; border-radius: 999px;
+      flex-shrink: 0; border: 1px solid var(--border);
+    }
+    .repo-vis-btn {
+      border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700;
+      cursor: pointer; border: 1px solid transparent; transition: all .18s ease;
+      flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .repo-vis-btn.is-private {
+      background: #fef3c7; color: #92400e; border-color: #fde68a;
+    }
+    .repo-vis-btn.is-public {
+      background: #dbeafe; color: #1e40af; border-color: #bfdbfe;
+    }
+    .repo-vis-btn:hover { filter: brightness(0.95); }
+    .repo-card-body {
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .repo-status-row {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .repo-stat-pill {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+    }
+    .stat-clean { background: #ecfdf5; color: #065f46; }
+    .stat-dirty { background: #fff7ed; color: #9a3412; }
+    .stat-synced { background: #f0fdf4; color: #15803d; }
+    .stat-ahead { background: #fef3c7; color: #b45309; }
+    .repo-commit {
+      display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--muted);
+      line-height: 1.35;
+    }
+    .repo-commit-ico { font-size: 11px; flex-shrink: 0; margin-top: 2px; }
+    .repo-commit-text {
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .repo-card-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding-top: 8px; border-top: 1px solid var(--border);
+    }
+    .repo-link-btn {
+      font-size: 11.5px; font-weight: 700; color: var(--brand); text-decoration: none;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .repo-link-btn:hover { text-decoration: underline; }
+    .repo-push-btn {
+      height: 28px; padding: 0 11px; border-radius: 999px;
+      background: var(--brand-dark); color: #ffffff; border: none;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      box-shadow: var(--shadow-sm); transition: all .18s ease;
+    }
+    .repo-push-btn:hover { background: #000000; }
+    .repo-push-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
     /* 1-Click Project Chips (minimalist indicator) */
     .proj-bar {
       display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 10px;
@@ -386,12 +529,13 @@
       border-left: 3px solid var(--brand); color: #27272a;
     }
 
-    /* Desktop Side-by-Side Layout */
+    /* Desktop Responsive Layout */
     @media (min-width: 960px) {
       #activityNavBtn { display: none; }
-      .main-grid { display: grid; grid-template-columns: 1.55fr 1fr; }
-      #view-office { display: flex !important; border-right: 1px solid var(--border); }
-      #view-brain { display: flex !important; }
+      body.split-desktop .main-grid { display: grid; grid-template-columns: 1.55fr 1fr; }
+      body.split-desktop #view-office { display: flex !important; border-right: 1px solid var(--border); }
+      body.split-desktop #view-brain { display: flex !important; }
+      body.split-desktop #view-repos { display: none !important; }
       .canvas-box { max-height: 280px; }
     }
 
@@ -432,10 +576,18 @@
 
   <header>
     <div class="greeting">
-      <span class="status-dot"></span>
-      <span class="brand-title">Connect</span>
-      <span class="sep">•</span>
-      <span id="userName" style="font-weight:600;font-size:13.5px;color:var(--muted)">Você</span>
+      <div class="tg-avatar">A</div>
+      <div class="tg-meta">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="brand-title">Connect</span>
+          <span class="sep">•</span>
+          <span id="userName" style="font-weight:600;font-size:12.5px;color:var(--muted)">Você</span>
+        </div>
+        <div class="tg-status">
+          <span class="status-dot"></span>
+          <span id="tgSubText">online • 6 especialistas ativos</span>
+        </div>
+      </div>
     </div>
 
     <div class="header-right">
@@ -462,7 +614,11 @@
         <div class="exec-menu" id="execMenu" style="display:none;">
           <div class="menu-item" onclick="showOfficeView()" style="font-weight:700;color:var(--brand);">
             <span>💬</span>
-            <span>Chat & Programação</span>
+            <span>Chat & Escritório</span>
+          </div>
+          <div class="menu-item" onclick="showReposView()" style="font-weight:700;color:var(--text);">
+            <span>📂</span>
+            <span>Repositórios Git</span>
           </div>
           <div class="menu-item" onclick="toggleActivityView()">
             <span>🧠</span>
@@ -498,6 +654,23 @@
       </div>
     </div>
   </header>
+
+  <!-- Inícios Rápidos: Segmented Bar Telegram-Inspired -->
+  <nav class="quick-nav-bar" id="quickNavBar" aria-label="Inícios Rápidos">
+    <button class="quick-nav-btn active" id="navOfficeBtn" onclick="showOfficeView()">
+      <span class="quick-nav-icon">💬</span>
+      <span>Chat & Escritório</span>
+    </button>
+    <button class="quick-nav-btn" id="navReposBtn" onclick="showReposView()">
+      <span class="quick-nav-icon">📂</span>
+      <span>Repositórios Git</span>
+      <span class="nav-badge" id="navReposBadge">...</span>
+    </button>
+    <button class="quick-nav-btn" id="navBrainBtn" onclick="showBrainView()">
+      <span class="quick-nav-icon">🧠</span>
+      <span>Time de IAs</span>
+    </button>
+  </nav>
 
   <div class="proj-bar" id="projBar">
     <button class="proj-chip active" onclick="selectProject('')">Geral</button>
@@ -546,7 +719,26 @@
       </div>
     </div>
 
-    <!-- TAB 2: Atividade (Motores com Logos + Linha do Tempo) -->
+    <!-- TAB 2: Repositórios Git (GitHub Feed + Push + Visibilidade) -->
+    <div class="view" id="view-repos">
+      <div class="repos-head">
+        <div class="repos-title-wrap">
+          <div class="repos-title">Repositórios Git</div>
+          <div class="repos-sub" id="reposCount">Sincronizados com GitHub (emontanha40-tech)</div>
+        </div>
+        <button class="repos-sync-btn" onclick="loadGitRepos(true)" title="Recarregar repositórios">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          Sincronizar Tudo
+        </button>
+      </div>
+      <div class="repos-scroll-pane">
+        <div class="repos-feed" id="reposFeed">
+          <div style="padding:30px;text-align:center;color:var(--muted);font-size:13px;">Carregando repositórios...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Central de IAs & Atividade -->
     <div class="view" id="view-brain">
       <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;">
         <button class="icon-btn" onclick="showOfficeView()" style="background:var(--brand-dark);color:#ffffff;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
@@ -796,13 +988,14 @@
       }
     };
 
-    // Direção Geral: Sênior na Sala do Chefe (VIP à direita) + 4 especialistas nas mesas principais
+    // Direção Geral: Sênior na Sala do Chefe (VIP à direita) + especialistas nas mesas principais + Atualizador
     const AGENTS = {
       arquiteto:   { label: 'Arquiteto',      short: 'Arquiteto',  icon: '📐', x: 130, y: 138, skin: '#e8be9e', hair: '#1e1612', jacket: '#1e3a8a', shirt: '#e0e7ff', glasses: true,  headset: false, accent: '#6366f1', state: 'idle', bubble: '' },
       seletor:     { label: 'Seletor',        short: 'Seletor',    icon: '🧭', x: 350, y: 138, skin: '#f1c9a5', hair: '#b47b34', jacket: '#0369a1', shirt: '#bae6fd', glasses: false, headset: true,  accent: '#38bdf8', state: 'idle', bubble: '' },
       guardiao:    { label: 'Guardião',       short: 'Guardião',   icon: '🛡️', x: 130, y: 292, skin: '#c68b59', hair: '#271710', jacket: '#7f1d1d', shirt: '#fecaca', glasses: true,  headset: false, accent: '#ef4444', state: 'idle', bubble: '' },
       mentalista:  { label: 'Mentalista',     short: 'Mentalista', icon: '🧠', x: 350, y: 292, skin: '#f3cfa8', hair: '#9a3412', jacket: '#581c87', shirt: '#e9d5ff', glasses: false, headset: false, accent: '#a855f7', state: 'idle', bubble: '' },
       programador: { label: 'Sênior (Chefe)', short: 'Sênior',     icon: '💻', x: 625, y: 278, skin: '#d8a47f', hair: '#111827', jacket: '#065f46', shirt: '#a7f3d0', glasses: true,  headset: true,  accent: '#10b981', state: 'idle', bubble: '' },
+      atualizador: { label: 'Atualizador',    short: 'Atualizador',icon: '⚡', x: 625, y: 108, skin: '#f1c9a5', hair: '#0f172a', jacket: '#0284c7', shirt: '#e0f2fe', glasses: false, headset: true,  accent: '#0284c7', state: 'idle', bubble: '' },
     };
 
     const AGENT_SVGS = {
@@ -811,6 +1004,7 @@
       guardiao: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
       mentalista: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9333ea" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 0-7 7c0 2.5 1.3 4.7 3.3 6L9 19h6l.7-4c2-1.3 3.3-3.5 3.3-6a7 7 0 0 0-7-7z"/><line x1="9" y1="22" x2="15" y2="22"/></svg>`,
       programador: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+      atualizador: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>`,
       sub: [
         `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 7h7l-5.5 4.5 2 7.5L12 16.5 5.5 21l2-7.5L2 9h7l3-7z"/></svg>`,
         `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
@@ -1077,17 +1271,53 @@
 
     function showOfficeView() {
       const office = document.getElementById('view-office');
+      const repos = document.getElementById('view-repos');
       const brain = document.getElementById('view-brain');
       if (office) office.classList.add('active');
+      if (repos) repos.classList.remove('active');
       if (brain) brain.classList.remove('active');
+      const b1 = document.getElementById('navOfficeBtn');
+      const b2 = document.getElementById('navReposBtn');
+      const b3 = document.getElementById('navBrainBtn');
+      if (b1) b1.classList.add('active');
+      if (b2) b2.classList.remove('active');
+      if (b3) b3.classList.remove('active');
+      document.body.classList.add('split-desktop');
+      closeExecMenu();
+    }
+
+    function showReposView() {
+      const office = document.getElementById('view-office');
+      const repos = document.getElementById('view-repos');
+      const brain = document.getElementById('view-brain');
+      if (office) office.classList.remove('active');
+      if (repos) repos.classList.add('active');
+      if (brain) brain.classList.remove('active');
+      const b1 = document.getElementById('navOfficeBtn');
+      const b2 = document.getElementById('navReposBtn');
+      const b3 = document.getElementById('navBrainBtn');
+      if (b1) b1.classList.remove('active');
+      if (b2) b2.classList.add('active');
+      if (b3) b3.classList.remove('active');
+      document.body.classList.remove('split-desktop');
+      loadGitRepos();
       closeExecMenu();
     }
 
     function showBrainView() {
       const office = document.getElementById('view-office');
+      const repos = document.getElementById('view-repos');
       const brain = document.getElementById('view-brain');
       if (office) office.classList.remove('active');
+      if (repos) repos.classList.remove('active');
       if (brain) brain.classList.add('active');
+      const b1 = document.getElementById('navOfficeBtn');
+      const b2 = document.getElementById('navReposBtn');
+      const b3 = document.getElementById('navBrainBtn');
+      if (b1) b1.classList.remove('active');
+      if (b2) b2.classList.remove('active');
+      if (b3) b3.classList.add('active');
+      document.body.classList.remove('split-desktop');
       loadTelemetry();
       closeExecMenu();
     }
@@ -1098,6 +1328,164 @@
         showOfficeView();
       } else {
         showBrainView();
+      }
+    }
+
+    let gitReposCache = [];
+
+    async function loadGitRepos(forceRefresh = false) {
+      const feed = document.getElementById('reposFeed');
+      if (feed && (forceRefresh || !gitReposCache.length)) {
+        feed.innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">Carregando repositórios Git...</div>';
+      }
+      try {
+        const r = await fetch('/api/git/repos');
+        if (!r.ok) {
+          if (feed) feed.innerHTML = '<div style="padding:28px;text-align:center;color:var(--err);font-size:13px;">Falha ao carregar repositórios.</div>';
+          return;
+        }
+        const d = await r.json();
+        gitReposCache = d.repos || [];
+        renderGitRepos();
+      } catch (e) {
+        if (feed) feed.innerHTML = '<div style="padding:28px;text-align:center;color:var(--err);font-size:13px;">Erro de conexão com o Git.</div>';
+      }
+    }
+
+    function renderGitRepos() {
+      const feed = document.getElementById('reposFeed');
+      const countEl = document.getElementById('reposCount');
+      const navBadge = document.getElementById('navReposBadge');
+      const repos = gitReposCache;
+      if (countEl) countEl.textContent = `${repos.length} projetos sincronizados com GitHub (emontanha40-tech)`;
+      if (navBadge) {
+        const dirtyOrAhead = repos.filter(r => !r.clean || r.ahead > 0).length;
+        navBadge.textContent = dirtyOrAhead > 0 ? `${dirtyOrAhead} ⬆` : `${repos.length}`;
+      }
+      if (!feed) return;
+      if (!repos.length) {
+        feed.innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);">Nenhum repositório Git encontrado no workspace.</div>';
+        return;
+      }
+      feed.innerHTML = repos.map(r => {
+        const isPriv = r.private !== false;
+        const cleanPill = r.clean
+          ? '<span class="repo-stat-pill stat-clean">✅ Limpo</span>'
+          : '<span class="repo-stat-pill stat-dirty">📝 Alterações locais</span>';
+        const aheadPill = r.ahead > 0
+          ? `<span class="repo-stat-pill stat-ahead">⬆️ ${r.ahead} commit(s) à frente</span>`
+          : '<span class="repo-stat-pill stat-synced">✓ Sincronizado</span>';
+        const visBtnClass = isPriv ? 'is-private' : 'is-public';
+        const visBtnText = isPriv ? '🔒 Privado' : '🌐 Público';
+        const visBtnTitle = isPriv ? 'Clique para alternar para Público no GitHub' : 'Clique para alternar para Privado no GitHub';
+
+        return `
+          <div class="repo-card" id="repoCard_${r.name}">
+            <div class="repo-card-top">
+              <div class="repo-name-group">
+                <span class="repo-ico">📂</span>
+                <span class="repo-name" title="${r.name}">${r.name}</span>
+                <span class="repo-branch">🌿 ${r.branch || 'main'}</span>
+              </div>
+              <button class="repo-vis-btn ${visBtnClass}" title="${visBtnTitle}" onclick="toggleRepoVisibility('${r.name}', ${isPriv})">
+                ${visBtnText}
+              </button>
+            </div>
+            <div class="repo-card-body">
+              <div class="repo-status-row">
+                ${cleanPill}
+                ${aheadPill}
+              </div>
+              <div class="repo-commit">
+                <span class="repo-commit-ico">💬</span>
+                <span class="repo-commit-text" title="${escapeHtml(r.last_commit || '')}">${escapeHtml(r.last_commit || 'Sem commits')}</span>
+              </div>
+            </div>
+            <div class="repo-card-footer">
+              <a href="${r.url}" target="_blank" rel="noopener" class="repo-link-btn">
+                GitHub ↗
+              </a>
+              <button class="repo-push-btn" id="pushBtn_${r.name}" onclick="pushRepo('${r.name}')">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                Subir pro Git
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function toggleRepoVisibility(name, currentPrivate) {
+      const targetPrivate = !currentPrivate;
+      const targetLabel = targetPrivate ? 'Privado' : 'Público';
+      const repo = gitReposCache.find(r => r.name === name);
+      document.getElementById('bubbleBar').textContent = `Alterando ${name} para ${targetLabel} no GitHub...`;
+      try {
+        const r = await fetch('/api/git/visibility', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project: name, private: targetPrivate })
+        });
+        const d = await r.json();
+        if (r.ok && d.ok) {
+          if (repo) repo.private = d.private;
+          renderGitRepos();
+          document.getElementById('bubbleBar').textContent = `✅ ${name} agora está ${targetLabel} no GitHub!`;
+        } else {
+          document.getElementById('bubbleBar').textContent = `⚠️ Erro ao alterar visibilidade: ${d.detail || 'Falha no GitHub'}`;
+        }
+      } catch (e) {
+        document.getElementById('bubbleBar').textContent = `⚠️ Erro de conexão com GitHub.`;
+      }
+    }
+
+    async function pushRepo(name) {
+      const btn = document.getElementById(`pushBtn_${name}`);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Enviando...';
+      }
+      document.getElementById('bubbleBar').textContent = `Enviando commits de ${name} para o GitHub...`;
+      try {
+        const r = await fetch('/api/git/push', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project: name })
+        });
+        const d = await r.json();
+        if (r.ok && d.ok) {
+          document.getElementById('bubbleBar').textContent = `✅ Git push de ${name} concluído com sucesso!`;
+          await loadGitRepos();
+        } else {
+          document.getElementById('bubbleBar').textContent = `⚠️ Erro no push de ${name}: ${d.detail || 'Falha'}`;
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg> Subir pro Git`;
+          }
+        }
+      } catch (e) {
+        document.getElementById('bubbleBar').textContent = `⚠️ Falha de conexão ao subir ${name}.`;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg> Subir pro Git`;
+        }
+      }
+    }
+
+    function handleAppUpdated(project, url) {
+      const msg = `⚡ Agente de Atualizações: ${project} atualizado e no ar!`;
+      document.getElementById('bubbleBar').textContent = msg;
+      triggerAlerts(`Atualização • ${project}`, `${project} reiniciado e online no ar.`);
+      if (currentProject === project) {
+        const capsule = document.getElementById('headerAppCapsule');
+        const link = document.getElementById('headerAppLink');
+        const dot = document.getElementById('headerAppDot');
+        if (capsule && link && dot && url) {
+          capsule.style.display = 'inline-flex';
+          link.href = url;
+          dot.classList.remove('offline');
+          dot.title = 'No Ar (Atualizado)';
+        }
       }
     }
 
@@ -1113,6 +1501,7 @@
         await loadProjects();
         await loadHistory();
         await loadTelemetry();
+        loadGitRepos();
         connectWS();
       }
     }
@@ -1274,6 +1663,7 @@
       ws.onmessage = (ev) => {
         const data = JSON.parse(ev.data);
         if (data.type === 'agent_event') updateDesk(data.agent, data.state, data.bubble);
+        if (data.type === 'app_updated') handleAppUpdated(data.project, data.url);
         if (data.type === 'progress' && liveProgressEl) {
           liveProgressEl.innerHTML = formatBotHtml(data.text);
           const chat = document.getElementById('chat');

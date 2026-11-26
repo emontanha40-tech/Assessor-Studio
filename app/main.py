@@ -821,10 +821,13 @@ async def project_agents(project: str = "", user_id: str = Depends(get_current_u
             {"name": "QA / Testes", "role": "Validação"},
         ]
     project_urls = {
-        "Agiliza-AI": "http://100.82.176.70:4180/",
-        "pixcard": "http://100.82.176.70:4181/",
+        "Agiliza-AI": "https://connect-projetos.tail9dcf54.ts.net:8444/",
+        "pixcard": "https://connect-projetos.tail9dcf54.ts.net:8443/",
+        "Pulpito-IASD": "https://connect-projetos.tail9dcf54.ts.net:8443/pulpito",
+        "Pastor-One": "https://connect-projetos.tail9dcf54.ts.net:10000/",
+        "Pastor-One-CRM": "https://connect-projetos.tail9dcf54.ts.net:10000/",
+        "Pastor-One-CRM-Web": "https://connect-projetos.tail9dcf54.ts.net:10000/",
         "studio-visual-pro": "http://100.82.176.70:4173/",
-        "Pulpito-IASD": "http://100.82.176.70:4185/",
         "Assessor-Studio": "https://connect-projetos.tail9dcf54.ts.net:8787/",
     }
     return {"project": project, "agents": found[:4], "app_url": project_urls.get(project, "")}

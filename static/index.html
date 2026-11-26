@@ -370,19 +370,6 @@
             <canvas id="officeCanvas" width="760" height="392"></canvas>
             <button class="btn-expand" title="Expandir escritório" onclick="toggleExpand()">⤢</button>
           </div>
-          <div class="proj-office-bar collapsed" id="projOfficeBar">
-            <div class="proj-office-head">
-              <span id="projOfficeTitle">Escritório do Projeto</span>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <a id="projAppLink" class="mini-toggle" href="#" target="_blank" rel="noopener" style="display:none;text-decoration:none;background:#065f46;color:#fff;border-color:#065f46;">↗ Abrir App</a>
-                <button class="mini-toggle" id="projToggleBtn" onclick="toggleProjOffice()">▸ Estender</button>
-              </div>
-            </div>
-            <div class="mini-agents-row" id="projMiniAgentsRow"></div>
-            <div class="proj-canvas-box">
-              <canvas id="projCanvas" width="760" height="168"></canvas>
-            </div>
-          </div>
           <div class="bubble-bar" id="bubbleBar">Equipe pronta. Fale ou digite seu pedido — eu cuido de tudo.</div>
         </div>
       </section>
@@ -523,24 +510,29 @@
     function renderMiniAgents() {
       const row = document.getElementById('miniAgentsRow');
       if (!row) return;
-      row.innerHTML = Object.entries(AGENTS).map(([key, a]) => `
+      const icons = ['⚡', '🔧', '🎨', '🧪', '🚀'];
+      const coreHtml = Object.entries(AGENTS).map(([key, a]) => `
         <div class="mini-agent ${a.state}" data-agent="${key}" style="--ag-color:${a.accent}" title="${a.label}">
           <div class="mini-agent-ico">${a.icon}<span class="mini-agent-dot"></span></div>
           <div class="mini-agent-name">${a.short || a.label}</div>
         </div>
       `).join('');
-    }
-
-    function renderProjMiniAgents() {
-      const row = document.getElementById('projMiniAgentsRow');
-      if (!row) return;
-      const icons = ['⚡', '🔧', '🎨', '🧪', '🚀'];
-      row.innerHTML = SUB_AGENTS.map((a, i) => `
+      const subHtml = SUB_AGENTS.map((a, i) => `
         <div class="mini-agent ${a.state}" data-sub="${i}" style="--ag-color:${a.accent}" title="${a.label}">
           <div class="mini-agent-ico">${icons[i % icons.length]}<span class="mini-agent-dot"></span></div>
           <div class="mini-agent-name">${a.label}</div>
         </div>
       `).join('');
+      row.innerHTML = coreHtml + subHtml;
+      const total = Object.keys(AGENTS).length + SUB_AGENTS.length;
+      const statusEl = document.getElementById('officeStatus');
+      if (statusEl && !Object.values(AGENTS).some(a => a.state === 'working')) {
+        statusEl.textContent = `${total} especialistas prontos`;
+      }
+    }
+
+    function renderProjMiniAgents() {
+      renderMiniAgents();
     }
 
     let animFrame = 0;
@@ -840,27 +832,16 @@
     }
 
     async function loadProjectOffice(proj) {
-      const bar = document.getElementById('projOfficeBar');
       const quickBar = document.getElementById('quickAppBar');
       if (!proj) {
         SUB_AGENTS = [];
-        bar.classList.remove('visible');
         if (quickBar) { quickBar.style.display = 'none'; quickBar.innerHTML = ''; }
+        renderMiniAgents();
         return;
       }
       const r = await fetch(`/api/project-agents?project=${encodeURIComponent(proj)}`);
       if (!r.ok) return;
       const d = await r.json();
-      document.getElementById('projOfficeTitle').textContent = `Escritório • ${proj}`;
-      const appLink = document.getElementById('projAppLink');
-      if (appLink) {
-        if (d.app_url) {
-          appLink.href = d.app_url;
-          appLink.style.display = 'inline-flex';
-        } else {
-          appLink.style.display = 'none';
-        }
-      }
       if (quickBar) {
         if (d.app_url) {
           const extra = proj === 'studio-visual-pro'
@@ -888,8 +869,7 @@
         state: 'idle',
         bubble: '',
       }));
-      bar.classList.add('visible');
-      renderProjMiniAgents();
+      renderMiniAgents();
     }
 
     async function loadHistory() {

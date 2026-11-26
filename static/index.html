@@ -103,8 +103,8 @@
       scrollbar-width: none; -webkit-overflow-scrolling: touch;
     }
     .mini-agents-row::-webkit-scrollbar { display: none; }
-    .office-card.collapsed .mini-agents-row,
-    .proj-office-bar.collapsed .mini-agents-row { display: flex; }
+    .office-card.collapsed > .mini-agents-row { display: flex; }
+    .proj-office-bar .mini-agents-row { display: none !important; }
     .mini-agent {
       flex-shrink: 0;
       display: inline-flex; align-items: center; gap: 5px;
@@ -366,12 +366,12 @@
             <canvas id="officeCanvas" width="760" height="392"></canvas>
             <button class="btn-expand" title="Expandir escritório" onclick="toggleExpand()">⤢</button>
           </div>
-          <div class="proj-office-bar" id="projOfficeBar">
+          <div class="proj-office-bar collapsed" id="projOfficeBar">
             <div class="proj-office-head">
               <span id="projOfficeTitle">Escritório do Projeto</span>
               <div style="display:flex;align-items:center;gap:6px;">
                 <a id="projAppLink" class="mini-toggle" href="#" target="_blank" rel="noopener" style="display:none;text-decoration:none;background:#065f46;color:#fff;border-color:#065f46;">↗ Abrir App</a>
-                <button class="mini-toggle" id="projToggleBtn" onclick="toggleProjOffice()">▾ Recolher</button>
+                <button class="mini-toggle" id="projToggleBtn" onclick="toggleProjOffice()">▸ Estender</button>
               </div>
             </div>
             <div class="mini-agents-row" id="projMiniAgentsRow"></div>

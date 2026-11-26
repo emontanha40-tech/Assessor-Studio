@@ -78,6 +78,25 @@ class TestAssessorStudio(unittest.TestCase):
         r_err = self.client.get("/api/screenshot?url=ftp://invalido")
         self.assertEqual(r_err.status_code, 400)
 
+    def test_project_app_config_and_restart(self):
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        # Testar detecção de app para PixCard e Pulpito
+        r_pix = self.client.get("/api/project-agents?project=pixcard")
+        self.assertEqual(r_pix.status_code, 200)
+        d_pix = r_pix.json()
+        self.assertIn("10000", d_pix["app_url"])
+        self.assertEqual(d_pix["app_label"], "PixCard Web & Painel")
+
+        r_pulp = self.client.get("/api/project-agents?project=Pulpito-IASD")
+        self.assertEqual(r_pulp.status_code, 200)
+        d_pulp = r_pulp.json()
+        self.assertIn("/pulpito", d_pulp["app_url"])
+
+        # Testar endpoint de reinício seguro
+        r_rst = self.client.post("/api/app/restart", json={"project": "Pulpito-IASD"})
+        self.assertEqual(r_rst.status_code, 200)
+        self.assertTrue(r_rst.json()["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

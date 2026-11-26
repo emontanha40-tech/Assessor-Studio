@@ -194,6 +194,11 @@ class ChatReq(BaseModel):
     attachments: list[str] = []
     mode: str = "auto"
     provider: str = "auto"
+    assisted: bool = True
+
+
+class RestartReq(BaseModel):
+    project: str
 
 
 class ClearReq(BaseModel):
@@ -684,9 +689,18 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     if req.attachments:
         anexos_txt = "\n\n[ANEXOS ENVIADOS PELO USUÁRIO — leia/analise diretamente no disco]\n" + "\n".join(f"- {p}" for p in req.attachments)
 
+    assisted_directive = (
+        "\n[🧭 MODO ASSISTIDO ATIVO — MÁXIMA AUTONOMIA DO TIME DE AGENTES]\n"
+        "O usuário deseja máxima praticidade executiva (os agentes fazem tudo sozinhos).\n"
+        "• Conduza o ciclo completo: planeje, construa e valide pelo fluxo real sem pedir comandos manuais.\n"
+        "• Ao modificar código com interface web, os serviços locais serão auto-reiniciados pelo sistema.\n"
+        "• Inclua visualização/print real no chat com `![Prévia do App](/api/screenshot?url=http://...)` sempre que relevante.\n"
+    ) if getattr(req, "assisted", True) else ""
+
     prompt_senior = (
         f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO: {detected_proj or 'Geral'} | PASTA (cwd): {proj_dir} | MODO: {mode.upper()}]\n"
         f"{mode_directive}"
+        f"{assisted_directive}"
         f"📷 VISUAL / NAVEGADOR: se o usuário pedir para conferir visualmente ou tirar print de um app/site em teste local (ex.: Pulpito, Studio Visual Pro, etc.), responda incluindo `![Nome do App](/api/screenshot?url=http://127.0.0.1:PORTA/caminho)` para renderizar a foto diretamente no chat.\n"
         f"{regras_vivas}\n\n"
         f"REGRAS OBRIGATÓRIAS DE RESPOSTA (ESTILO TELEGRAM — ZERO ENROLAÇÃO):\n"
@@ -779,7 +793,11 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         reply = text_part.strip()
         voice_summary = voice_part.strip()
 
-    final_reply = reply + alerta_guardiao + qa_badge
+    svc_note = ""
+    if detected_proj and proj_dir.is_dir() and mode not in ("planejar", "orientar"):
+        svc_note = await asyncio.to_thread(_auto_restart_project_service, detected_proj)
+
+    final_reply = reply + alerta_guardiao + qa_badge + svc_note
     hist_atual = _load_history(user_id, detected_proj)
     if len(hist_atual) >= 40:
         cp_note = await asyncio.to_thread(_auto_checkpoint, proj_dir, detected_proj) if detected_proj else ""
@@ -796,11 +814,96 @@ async def _delayed_idle(user_id: str) -> None:
     await hub.reset_all(user_id)
 
 
+PROJECT_APP_CONFIG: dict[str, dict[str, Any]] = {
+    "pixcard": {
+        "url": "https://connect-projetos.tail9dcf54.ts.net:10000/",
+        "local_host": "127.0.0.1",
+        "local_port": 3101,
+        "label": "PixCard Web & Painel",
+        "service": "docker:pixcard-web-1",
+    },
+    "Pulpito-IASD": {
+        "url": "https://connect-projetos.tail9dcf54.ts.net:8443/pulpito",
+        "local_host": "100.82.176.70",
+        "local_port": 4185,
+        "label": "Púlpito Pro IASD",
+        "service": "pulpito-iasd",
+    },
+    "Agiliza-AI": {
+        "url": "https://connect-projetos.tail9dcf54.ts.net:8444/",
+        "local_host": "100.82.176.70",
+        "local_port": 4180,
+        "label": "Agiliza AI",
+        "service": "agiliza-ai",
+    },
+    "studio-visual-pro": {
+        "url": "http://100.82.176.70:4173/showcase",
+        "local_host": "127.0.0.1",
+        "local_port": 4173,
+        "label": "Studio Visual Pro Showcase",
+        "service": "studio-visual-pro",
+    },
+    "Pastor-One": {
+        "url": "https://connect-projetos.tail9dcf54.ts.net:10000/",
+        "local_host": "127.0.0.1",
+        "local_port": 3101,
+        "label": "Pastor One",
+        "service": "pastoreio-backend-app-1",
+    },
+    "Assessor-Studio": {
+        "url": "https://connect-projetos.tail9dcf54.ts.net:8787/",
+        "local_host": "127.0.0.1",
+        "local_port": 8787,
+        "label": "Assessor Studio",
+        "service": "assessor-studio",
+    },
+}
+
+
+def _is_app_online(cfg: dict[str, Any]) -> bool:
+    import socket
+
+    host = cfg.get("local_host", "127.0.0.1")
+    port = int(cfg.get("local_port", 0))
+    if not port:
+        return False
+    try:
+        with socket.create_connection((host, port), timeout=0.25):
+            return True
+    except Exception:
+        return False
+
+
+def _auto_restart_project_service(project: str) -> str:
+    """Reinicia automaticamente o serviço do app se houver serviço ativo no sistema."""
+    services = {
+        "Pulpito-IASD": "pulpito-iasd",
+        "Agiliza-AI": "agiliza-ai",
+        "studio-visual-pro": "studio-visual-pro",
+    }
+    svc = services.get(project)
+    if svc:
+        try:
+            r = subprocess.run(["systemctl", "--user", "restart", svc], capture_output=True, text=True, timeout=10)
+            if r.returncode == 0:
+                return f"\n\n⚡ **Serviço atualizado:** `{svc}` reiniciado automaticamente no servidor."
+        except Exception:
+            pass
+    elif project == "pixcard":
+        try:
+            r = subprocess.run(["docker", "restart", "pixcard-web-1"], capture_output=True, text=True, timeout=15)
+            if r.returncode == 0:
+                return "\n\n⚡ **Contêiner atualizado:** `pixcard-web-1` reiniciado automaticamente."
+        except Exception:
+            pass
+    return ""
+
+
 @app.get("/api/project-agents")
 async def project_agents(project: str = "", user_id: str = Depends(get_current_user)) -> dict:
     """Retorna o time de agentes do projeto selecionado (subordinado à Direção Geral)."""
     if not project:
-        return {"project": "", "agents": []}
+        return {"project": "", "agents": [], "app_url": "", "app_online": False, "app_label": ""}
     pdir = USERS[user_id]["workspace"] / project
     found: list[dict[str, str]] = []
     # Detecta agentes/módulos reais se existirem na pasta do projeto (.py, .ts, .mjs, .js)
@@ -829,17 +932,25 @@ async def project_agents(project: str = "", user_id: str = Depends(get_current_u
             {"name": "UI / Produto", "role": "Interface"},
             {"name": "QA / Testes", "role": "Validação"},
         ]
-    project_urls = {
-        "Agiliza-AI": "https://connect-projetos.tail9dcf54.ts.net:8444/",
-        "pixcard": "https://connect-projetos.tail9dcf54.ts.net:8443/",
-        "Pulpito-IASD": "https://connect-projetos.tail9dcf54.ts.net:8443/pulpito",
-        "Pastor-One": "https://connect-projetos.tail9dcf54.ts.net:10000/",
-        "Pastor-One-CRM": "https://connect-projetos.tail9dcf54.ts.net:10000/",
-        "Pastor-One-CRM-Web": "https://connect-projetos.tail9dcf54.ts.net:10000/",
-        "studio-visual-pro": "http://100.82.176.70:4173/",
-        "Assessor-Studio": "https://connect-projetos.tail9dcf54.ts.net:8787/",
+    cfg = PROJECT_APP_CONFIG.get(project, {})
+    app_url = cfg.get("url", "")
+    app_online = _is_app_online(cfg) if cfg else False
+    app_label = cfg.get("label", project)
+    return {
+        "project": project,
+        "agents": found[:4],
+        "app_url": app_url,
+        "app_online": app_online,
+        "app_label": app_label,
     }
-    return {"project": project, "agents": found[:4], "app_url": project_urls.get(project, "")}
+
+
+@app.post("/api/app/restart")
+async def restart_app_endpoint(req: RestartReq, user_id: str = Depends(get_current_user)) -> dict:
+    note = await asyncio.to_thread(_auto_restart_project_service, req.project)
+    cfg = PROJECT_APP_CONFIG.get(req.project, {})
+    is_up = _is_app_online(cfg) if cfg else False
+    return {"ok": True, "project": req.project, "online": is_up, "note": note}
 
 
 def _capture_screenshot_sync(url: str, wait_ms: int = 1500) -> Path | None:

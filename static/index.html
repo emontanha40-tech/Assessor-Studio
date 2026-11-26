@@ -38,12 +38,77 @@
     }
     .greeting {
       display: flex; align-items: center; gap: 8px;
-      font-size: 18px; font-weight: 700; letter-spacing: -0.02em; color: var(--text);
+      font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--text);
     }
     .status-dot {
       width: 8px; height: 8px; border-radius: 50%; background: var(--ok);
       box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
     }
+    .header-right { display: flex; align-items: center; gap: 7px; }
+    .brand-title { font-weight: 800; font-size: 16px; color: var(--text); }
+    .sep { color: var(--border); font-size: 13px; font-weight: 400; }
+    .assist-pill {
+      height: 32px; padding: 0 11px; border-radius: 999px; border: 1px solid #10b981;
+      background: #ecfdf5; color: #065f46; font-size: 11.5px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+      transition: all .18s ease; box-shadow: var(--shadow-sm);
+    }
+    .assist-pill:not(.active) {
+      border-color: var(--border); background: var(--surface); color: var(--muted);
+    }
+    .assist-pill .sparkle { font-size: 13px; }
+
+    .app-capsule {
+      display: inline-flex; align-items: center; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm); overflow: hidden; height: 32px;
+    }
+    .app-pill-link {
+      display: inline-flex; align-items: center; gap: 5px; padding: 0 10px;
+      font-size: 11.5px; font-weight: 700; color: var(--brand); text-decoration: none;
+      height: 100%;
+    }
+    .app-pill-link:hover { background: var(--surface-soft); }
+    .app-live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #10b981;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+    }
+    .app-live-dot.offline {
+      background: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+    }
+    .app-pill-refresh {
+      background: transparent; border: none; border-left: 1px solid var(--border);
+      height: 100%; padding: 0 8px; cursor: pointer; color: var(--muted);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .app-pill-refresh:hover { color: var(--text); background: var(--surface-soft); }
+
+    .menu-btn {
+      width: 33px; height: 33px; border-radius: 50%; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 18px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      box-shadow: var(--shadow-sm); line-height: 1; padding-bottom: 3px;
+    }
+    .exec-menu {
+      position: absolute; top: calc(100% + 8px); right: 0; min-width: 220px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14); padding: 6px; z-index: 1000;
+      flex-direction: column; gap: 2px;
+      animation: menuFadeIn .15s ease-out;
+    }
+    @keyframes menuFadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .menu-item {
+      display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+      border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text);
+      cursor: pointer; transition: background .15s ease;
+    }
+    .menu-item:hover { background: var(--surface-soft); }
+    .menu-item.menu-warn { color: var(--err); }
+    .menu-divider { height: 1px; background: var(--border); margin: 4px 6px; }
+
     .icon-btn {
       height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border);
       background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600;
@@ -368,16 +433,64 @@
   <header>
     <div class="greeting">
       <span class="status-dot"></span>
-      <span>Olá, <span id="userName">Você</span></span>
+      <span class="brand-title">Connect</span>
+      <span class="sep">•</span>
+      <span id="userName" style="font-weight:600;font-size:13.5px;color:var(--muted)">Você</span>
     </div>
-    <div style="display:flex;gap:6px;align-items:center;">
-      <button class="icon-btn" title="Atualizar aplicativo" aria-label="Atualizar aplicativo" onclick="location.reload()" style="padding:0 9px;">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+
+    <div class="header-right">
+      <!-- Cápsula Dinâmica do App do Projeto -->
+      <div id="headerAppCapsule" class="app-capsule" style="display:none;">
+        <a id="headerAppLink" href="#" target="_blank" rel="noopener" class="app-pill-link">
+          <span class="app-live-dot" id="headerAppDot"></span>
+          <span id="headerAppTitle">App</span>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </a>
+        <button class="app-pill-refresh" onclick="restartCurrentApp()" title="Reiniciar App">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        </button>
+      </div>
+
+      <!-- Modo Assistido Toggle -->
+      <button class="assist-pill active" id="assistToggleBtn" onclick="toggleAssistMode()" title="Modo Assistido: Agentes executam, reiniciam e validam tudo sozinhos">
+        <span class="sparkle">✨</span> Assistido
       </button>
-      <button class="icon-btn" id="notifBtn" title="Alertas sonoros e notificações no celular" onclick="toggleNotifications()">🔔 Alertas</button>
-      <button class="icon-btn" id="activityNavBtn" title="Ver IAs e atividade" onclick="toggleActivityView()">Atividade</button>
-      <button class="icon-btn" id="voiceBtn" title="Ativar ou silenciar voz dos agentes" onclick="toggleVoice()">🔇 Mudo</button>
-      <button class="icon-btn" title="Limpar conversa" onclick="clearChat()">Limpar</button>
+
+      <!-- Botão Menu Executivo ⋯ -->
+      <div style="position:relative;">
+        <button class="menu-btn" id="menuBtn" onclick="toggleExecMenu(event)" title="Mais opções">⋯</button>
+        <div class="exec-menu" id="execMenu" style="display:none;">
+          <div class="menu-item" onclick="toggleNotifications()">
+            <span id="menuNotifIco">🔔</span>
+            <span id="menuNotifText">Alertas & Notificações</span>
+          </div>
+          <div class="menu-item" onclick="toggleVoice()">
+            <span id="menuVoiceIco">🔇</span>
+            <span id="menuVoiceText">Voz dos Agentes</span>
+          </div>
+          <div class="menu-item" onclick="toggleActivityView()">
+            <span>🧠</span>
+            <span>Central de IAs & Atividade</span>
+          </div>
+          <div class="menu-item" onclick="restartCurrentApp()">
+            <span>🔄</span>
+            <span>Reiniciar App do Projeto</span>
+          </div>
+          <div class="menu-item" onclick="location.reload()">
+            <span>⚡</span>
+            <span>Recarregar Tela</span>
+          </div>
+          <div class="menu-divider"></div>
+          <div class="menu-item menu-warn" onclick="clearChat()">
+            <span>🧹</span>
+            <span>Limpar Conversa</span>
+          </div>
+          <div class="menu-item" onclick="doLogout()" style="color:var(--muted);">
+            <span>🚪</span>
+            <span>Sair</span>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -450,14 +563,90 @@
     let liveProgressEl = null;
     let voiceEnabled = localStorage.getItem('studio_voice') === '1';
     let notifEnabled = localStorage.getItem('studio_notif') !== '0';
+    let assistedMode = localStorage.getItem('studio_assisted') !== '0';
     let currentAudio = null;
 
-    function updateNotifBtn() {
-      const btn = document.getElementById('notifBtn');
+    function updateAssistBtn() {
+      const btn = document.getElementById('assistToggleBtn');
       if (!btn) return;
-      btn.textContent = notifEnabled ? '🔔 Alertas' : '🔕 Silencioso';
-      btn.style.background = notifEnabled ? 'var(--brand-dark)' : 'var(--surface)';
-      btn.style.color = notifEnabled ? '#ffffff' : 'var(--text)';
+      btn.classList.toggle('active', assistedMode);
+      btn.innerHTML = assistedMode ? '<span class="sparkle">✨</span> Assistido' : 'Manual';
+      btn.title = assistedMode
+        ? 'Modo Assistido: agentes executam, reiniciam e validam tudo sozinhos'
+        : 'Modo Manual';
+    }
+
+    function toggleAssistMode() {
+      assistedMode = !assistedMode;
+      localStorage.setItem('studio_assisted', assistedMode ? '1' : '0');
+      updateAssistBtn();
+      const txt = assistedMode
+        ? '✨ Modo Assistido Ativo: fale ou peça — o time de agentes faz tudo sozinho até a entrega.'
+        : 'Modo Manual: agentes aguardarão seus comandos específicos.';
+      document.getElementById('bubbleBar').textContent = txt;
+    }
+
+    function toggleExecMenu(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('execMenu');
+      if (!menu) return;
+      const isOpen = menu.style.display === 'flex';
+      menu.style.display = isOpen ? 'none' : 'flex';
+      updateMenuLabels();
+    }
+
+    function closeExecMenu() {
+      const menu = document.getElementById('execMenu');
+      if (menu) menu.style.display = 'none';
+    }
+
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('execMenu');
+      const btn = document.getElementById('menuBtn');
+      if (menu && menu.style.display === 'flex' && !menu.contains(e.target) && e.target !== btn) {
+        menu.style.display = 'none';
+      }
+    });
+
+    function updateMenuLabels() {
+      const nIco = document.getElementById('menuNotifIco');
+      const nTxt = document.getElementById('menuNotifText');
+      if (nIco && nTxt) {
+        nIco.textContent = notifEnabled ? '🔔' : '🔕';
+        nTxt.textContent = notifEnabled ? 'Alertas & Sons (Ativo)' : 'Alertas & Sons (Mudo)';
+      }
+      const vIco = document.getElementById('menuVoiceIco');
+      const vTxt = document.getElementById('menuVoiceText');
+      if (vIco && vTxt) {
+        vIco.textContent = voiceEnabled ? '🔊' : '🔇';
+        vTxt.textContent = voiceEnabled ? 'Voz dos Agentes (Ativa)' : 'Voz dos Agentes (Mudo)';
+      }
+    }
+
+    async function restartCurrentApp() {
+      closeExecMenu();
+      if (!currentProject) {
+        document.getElementById('bubbleBar').textContent = 'Selecione um projeto para reiniciar seu app.';
+        return;
+      }
+      document.getElementById('bubbleBar').textContent = `Reiniciando app de ${currentProject}...`;
+      try {
+        const r = await fetch('/api/app/restart', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ project: currentProject })
+        });
+        const d = await r.json();
+        if (d.ok) {
+          document.getElementById('bubbleBar').textContent = `App ${currentProject} reiniciado! ${d.online ? '● No Ar' : '○ Iniciando...'}`;
+          await loadProjectOffice(currentProject);
+        }
+      } catch (e) {
+        document.getElementById('bubbleBar').textContent = 'Erro ao reiniciar app.';
+      }
+    }
+
+    function updateNotifBtn() {
+      updateMenuLabels();
     }
 
     async function toggleNotifications() {
@@ -477,7 +666,7 @@
         notifEnabled = false;
       }
       localStorage.setItem('studio_notif', notifEnabled ? '1' : '0');
-      updateNotifBtn();
+      updateMenuLabels();
     }
 
     function playChime() {
@@ -516,11 +705,7 @@
     }
 
     function updateVoiceBtn() {
-      const btn = document.getElementById('voiceBtn');
-      if (!btn) return;
-      btn.textContent = voiceEnabled ? '🔊 Voz' : '🔇 Mudo';
-      btn.style.background = voiceEnabled ? 'var(--brand-dark)' : 'var(--surface)';
-      btn.style.color = voiceEnabled ? '#ffffff' : 'var(--text)';
+      updateMenuLabels();
     }
 
     function toggleVoice() {
@@ -531,7 +716,7 @@
         currentAudio = null;
       }
       if (!voiceEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
-      updateVoiceBtn();
+      updateMenuLabels();
     }
 
     async function speakText(raw) {
@@ -897,6 +1082,8 @@
         const d = await r.json();
         document.getElementById('userName').textContent = d.name;
         document.getElementById('loginOverlay').style.display = 'none';
+        updateAssistBtn();
+        updateMenuLabels();
         await loadProjects();
         await loadHistory();
         await loadTelemetry();
@@ -917,6 +1104,11 @@
       } else {
         document.getElementById('loginErr').textContent = 'PIN incorreto';
       }
+    }
+
+    async function doLogout() {
+      await fetch('/api/logout', { method: 'POST' });
+      location.reload();
     }
 
     async function loadProjects() {
@@ -949,6 +1141,10 @@
 
     async function loadProjectOffice(proj) {
       const reqId = ++projReqSeq;
+      const capsule = document.getElementById('headerAppCapsule');
+      const link = document.getElementById('headerAppLink');
+      const title = document.getElementById('headerAppTitle');
+      const dot = document.getElementById('headerAppDot');
       const quickBar = document.getElementById('quickAppBar');
       if (quickBar) {
         quickBar.style.display = 'none';
@@ -957,12 +1153,25 @@
       if (!proj) {
         SUB_AGENTS = [];
         renderMiniAgents();
+        if (capsule) capsule.style.display = 'none';
         return;
       }
       const r = await fetch(`/api/project-agents?project=${encodeURIComponent(proj)}&_t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok || reqId !== projReqSeq || proj !== currentProject) return;
       const d = await r.json();
       if (reqId !== projReqSeq || proj !== currentProject) return;
+
+      if (capsule && link && title && dot) {
+        if (d.app_url) {
+          capsule.style.display = 'inline-flex';
+          link.href = d.app_url;
+          title.textContent = d.app_label || proj;
+          dot.classList.toggle('offline', !d.app_online);
+          dot.title = d.app_online ? 'No Ar' : 'Pausado / Offline';
+        } else {
+          capsule.style.display = 'none';
+        }
+      }
       if (quickBar) {
         if (d.app_url) {
           const appIco = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
@@ -1212,7 +1421,7 @@
       try {
         const r = await fetch('/api/chat', {
           method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ message: finalMsg, project: currentProject, attachments })
+          body: JSON.stringify({ message: finalMsg, project: currentProject, attachments, assisted: assistedMode })
         });
         const d = await r.json();
         if (liveProgressEl) { liveProgressEl.remove(); liveProgressEl = null; }

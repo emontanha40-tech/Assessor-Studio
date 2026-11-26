@@ -5,3 +5,4 @@ __pycache__/
 data/history/
 static/screenshots/*.png
 !static/screenshots/.gitkeep
+backups/

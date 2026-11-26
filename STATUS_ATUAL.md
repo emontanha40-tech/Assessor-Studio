@@ -7,12 +7,15 @@
 - Etapa 3 (Diff, Commit Local & Desktop): visualizador colorido de `git diff`, botão `✅ Commit Local` (`/api/git/commit`, sem push) e layout Desktop lado a lado (`>= 960px`).
 - Etapa 4 (Autonomia Total & Paridade Connect): Antigravity integrado na cascata de IAs com Claude Pro, Gemini Pro e Codex; roteamento 100% automático de Planejar, Orientar e Construir pelo Arquiteto Matrix; interface ultra-limpa e conversacional (falar, orientar e pedir; os agentes filtram, planejam, constroem, validam e corrigem sozinhos).
 - Etapa 5 (Super-Poderes Concluídos): (1) Navegador Headless Playwright ativo para captura de telas de apps locais renderizadas no chat (`/api/screenshot`); (2) Alertas sonoros (chime sintetizado), vibração e Web Notifications para celular em segundo plano/tela bloqueada; (3) Memória executiva de longo prazo do Mentalista indexada por projeto.
+- Etapa 6 (Modo Assistido, Correção de Links & Automação de Serviços): (1) Correção definitiva do mapeamento de portas e proxies do Tailscale (PixCard na porta `:10000`, Púlpito em `:8443/pulpito`, Agiliza em `:8444/`, Studio Visual Pro em `:4173`); (2) Auto-restart automático de serviços pós-edição de arquivos para eliminar versões obsoletas; (3) Criação do serviço `studio-visual-pro.service` no `systemd --user` com inicialização permanente; (4) Redesign ultra-clean: eliminação de 5 botões em favor do menu executivo flutuante `⋯` e alternador `✨ Assistido`; (5) Auditoria do Git de todos os projetos e relatório executivo `docs/RELATORIO_AUTOMACAO.md`.
 
 ## 2. O que falta fazer
-- Pronto para uso diário (mobile e desktop). Futuras melhorias sob demanda.
+- Pronto para uso diário (mobile e desktop) com autonomia máxima dos agentes. Futuras melhorias sob demanda.
 
 ## 3. Arquivos Principais Envolvidos
 - `app/main.py`
 - `static/index.html`
 - `static/manifest.json`
 - `tests/test_studio.py`
+- `docs/RELATORIO_AUTOMACAO.md`
+- `~/.config/systemd/user/studio-visual-pro.service`

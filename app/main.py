@@ -190,6 +190,8 @@ class ChatReq(BaseModel):
     message: str
     project: str = ""
     attachments: list[str] = []
+    mode: str = "executar"
+    provider: str = "auto"
 
 
 class ClearReq(BaseModel):
@@ -327,6 +329,11 @@ async def telemetry(project: str = "", user_id: str = Depends(get_current_user))
             oauth[prov] = bool(authed)
         except Exception:
             oauth[prov] = False
+    try:
+        _inst_ag, ok_ag, _det_ag = provedores.detectar_antigravity_cli()
+        oauth["antigravity"] = bool(ok_ag)
+    except Exception:
+        oauth["antigravity"] = False
 
     svp_env = _load_env_file(USERS[user_id]["workspace"] / "studio-visual-pro" / ".env")
     fal_active = bool(
@@ -521,15 +528,30 @@ def _is_quota_error(text: str) -> bool:
     return any(p in low for p in _QUOTA_PATTERNS)
 
 
-def _run_llm_sync(prompt: str, cwd: Path) -> tuple[str, str]:
-    """Executa usando CLIs OAuth Pro em cascata (pula automaticamente se houver erro de cota) com fallback para MotorMultiLLM."""
-    for prov in ("claude", "gemini", "gpt"):
+def _run_llm_sync(prompt: str, cwd: Path, provider: str = "auto", mode: str = "executar") -> tuple[str, str]:
+    """Executa usando CLIs OAuth Pro + Antigravity em cascata (respeitando provedor preferido e pulando erros de cota)."""
+    base_order = ["claude", "gemini", "gpt", "antigravity"]
+    pref = (provider or "auto").strip().lower()
+    if pref in base_order:
+        order = [pref] + [p for p in base_order if p != pref]
+    else:
+        order = base_order
+
+    agy_mode = "plan" if mode == "planejar" else None
+    for prov in order:
         try:
-            _inst, authed, _det = provedores.detectar_cli_oauth(prov)
-            if authed:
-                res = provedores.chamar_cli_oauth(prov, prompt, timeout=420, cwd=cwd)
-                if res.sucesso and res.texto and not _is_quota_error(res.texto):
-                    return res.texto.strip(), f"{prov}-oauth"
+            if prov == "antigravity":
+                _inst, ok_ag, _det = provedores.detectar_antigravity_cli()
+                if ok_ag:
+                    res = provedores.chamar_antigravity_cli(prompt, timeout=420, cwd=cwd, agy_mode=agy_mode)
+                    if res.sucesso and res.texto and not _is_quota_error(res.texto):
+                        return res.texto.strip(), res.modelo or "antigravity-agy"
+            else:
+                _inst, authed, _det = provedores.detectar_cli_oauth(prov)
+                if authed:
+                    res = provedores.chamar_cli_oauth(prov, prompt, timeout=420, cwd=cwd)
+                    if res.sucesso and res.texto and not _is_quota_error(res.texto):
+                        return res.texto.strip(), f"{prov}-oauth"
         except Exception:
             continue
     motor = provedores.MotorMultiLLM()
@@ -590,8 +612,18 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     await hub.emit(user_id, "seletor", "done", f"Camada: {camada}")
 
     # 4. Programador Sênior (carrega 100% das regras oficiais do Assessor-Programacao + habilidades do projeto)
-    await hub.emit(user_id, "programador", "working", f"Trabalhando em {detected_proj or 'Projetos'}...")
-    await hub.emit_progress(user_id, f"⚙️ Sênior executando em {detected_proj or 'Projetos'}...")
+    mode = "planejar" if (req.mode or "").strip().lower() in ("planejar", "plan") else "executar"
+    provider = (req.provider or "auto").strip().lower()
+    if provider not in ("auto", "claude", "gemini", "gpt", "antigravity"):
+        provider = "auto"
+
+    await hub.emit(user_id, "programador", "working", f"{'Planejando' if mode == 'planejar' else 'Trabalhando'} em {detected_proj or 'Projetos'}...")
+    await hub.emit_progress(
+        user_id,
+        f"🧭 Modo Planejamento ativo — analisando {detected_proj or 'Projetos'} sem alterar arquivos..."
+        if mode == "planejar"
+        else f"⚙️ Sênior executando em {detected_proj or 'Projetos'}...",
+    )
     ctx_projeto = _build_project_context(proj_dir)
     regras_vivas = _load_engineer_rules(proj_dir)
     hist_recente = _load_history(user_id, detected_proj)[-12:]
@@ -602,8 +634,15 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     anexos_txt = ""
     if req.attachments:
         anexos_txt = "\n\n[ANEXOS ENVIADOS PELO USUÁRIO — leia/analise diretamente no disco]\n" + "\n".join(f"- {p}" for p in req.attachments)
+    mode_directive = (
+        "\n[MODO PLANEJAMENTO — NÃO edite nem crie arquivos]\n"
+        "Entregue: objetivo, passos numerados, arquivos/serviços que serão tocados, riscos e como validar (máximo 8 bullets objetivos). Não execute alterações ainda.\n"
+        if mode == "planejar"
+        else ""
+    )
     prompt_senior = (
-        f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO: {detected_proj or 'Geral'} | PASTA (cwd): {proj_dir}]\n"
+        f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO: {detected_proj or 'Geral'} | PASTA (cwd): {proj_dir} | MODO: {mode.upper()}]\n"
+        f"{mode_directive}"
         f"{regras_vivas}\n\n"
         f"REGRAS OBRIGATÓRIAS DE RESPOSTA (ESTILO TELEGRAM — ZERO ENROLAÇÃO):\n"
         f"1. NUNCA envie código, comandos longos ou logs brutos (só se o usuário pedir).\n"
@@ -620,7 +659,14 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
         f"[PEDIDO DO USUÁRIO]\n{texto}"
     )
-    user_meta = f"📁 {detected_proj}" if detected_proj else ""
+    user_meta_parts = []
+    if detected_proj:
+        user_meta_parts.append(f"📁 {detected_proj}")
+    if mode == "planejar":
+        user_meta_parts.append("🧭 Planejar")
+    if provider != "auto":
+        user_meta_parts.append(f"🤖 {provider}")
+    user_meta = " • ".join(user_meta_parts)
     _append_history(user_id, detected_proj, "user", texto, user_meta)
     t0 = time.time()
 
@@ -643,7 +689,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     stop_hb = asyncio.Event()
     hb_task = asyncio.create_task(_heartbeat(stop_hb))
     try:
-        reply, used_model = await asyncio.to_thread(_run_llm_sync, prompt_senior, proj_dir)
+        reply, used_model = await asyncio.to_thread(_run_llm_sync, prompt_senior, proj_dir, provider, mode)
     finally:
         stop_hb.set()
         hb_task.cancel()
@@ -655,7 +701,9 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     await hub.emit_progress(user_id, "🛡️ Guardião e QA Independente validando em sandbox...")
     alerta_guardiao = ""
     qa_badge = ""
-    if detected_proj and proj_dir.is_dir():
+    if mode == "planejar":
+        await hub.emit(user_id, "guardiao", "done", "Modo Planejamento OK ✅")
+    elif detected_proj and proj_dir.is_dir():
         val = guardiao.validar_projeto_pos_edicao(proj_dir, auto_rollback=True)
         if not val.get("ok"):
             rb = ", ".join(val.get("rolled_back") or []) or "nenhum"
@@ -672,7 +720,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
                     f"A validação independente falhou com:\n{qa_badge}\n"
                     f"Corrija o erro agora, valide novamente e entregue apenas o resultado 100% funcional."
                 )
-                reply, used_model = await asyncio.to_thread(_run_llm_sync, fix_prompt, proj_dir)
+                reply, used_model = await asyncio.to_thread(_run_llm_sync, fix_prompt, proj_dir, provider, mode)
                 qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
                 await hub.emit(user_id, "programador", "done", "Auto-correção concluída")
             await hub.emit(user_id, "guardiao", "done", "Sintaxe e QA OK ✅")
@@ -702,7 +750,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         final_reply += f"\n\n🧹 *Limpeza automática de contexto aplicada (20 turnos).{extra}*"
     _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
     asyncio.create_task(_delayed_idle(user_id))
-    return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "intent": intencao, "duration": dur, "project": detected_proj}
+    return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "intent": intencao, "duration": dur, "project": detected_proj, "mode": mode}
 
 
 async def _delayed_idle(user_id: str) -> None:
@@ -744,6 +792,8 @@ async def project_agents(project: str = "", user_id: str = Depends(get_current_u
             {"name": "QA / Testes", "role": "Validação"},
         ]
     project_urls = {
+        "Agiliza-AI": "http://100.82.176.70:4180/",
+        "pixcard": "http://100.82.176.70:4181/",
         "studio-visual-pro": "http://100.82.176.70:4173/",
         "Pulpito-IASD": "http://100.82.176.70:4185/",
         "Assessor-Studio": "https://connect-projetos.tail9dcf54.ts.net:8787/",

@@ -379,6 +379,19 @@
       <div class="attach-preview" id="attachPreview"></div>
 
       <div class="composer-wrap">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 6px;flex-wrap:wrap;">
+          <div style="display:flex;gap:4px;">
+            <button id="modeExecBtn" onclick="setMode('executar')" style="padding:4px 10px;border-radius:999px;border:1px solid var(--border);font-size:11px;font-weight:700;cursor:pointer;background:var(--brand-dark);color:#fff;">⚡ Executar</button>
+            <button id="modePlanBtn" onclick="setMode('planejar')" style="padding:4px 10px;border-radius:999px;border:1px solid var(--border);font-size:11px;font-weight:700;cursor:pointer;background:var(--surface);color:var(--text);">🧭 Planejar</button>
+          </div>
+          <select id="providerSelect" onchange="setProvider(this.value)" title="Escolher IA" style="padding:4px 8px;border-radius:999px;border:1px solid var(--border);font-size:11px;font-weight:700;background:var(--surface);color:var(--text);cursor:pointer;">
+            <option value="auto">🤖 IA: Auto</option>
+            <option value="claude">Claude Pro</option>
+            <option value="gemini">Gemini Pro</option>
+            <option value="gpt">Codex Pro</option>
+            <option value="antigravity">Antigravity</option>
+          </select>
+        </div>
         <footer class="composer">
           <input type="file" id="fileInput" style="display:none" multiple accept="image/*,.pdf,.txt,.md,.py,.js,.ts,.json,.csv,.zip" onchange="handleFiles(this.files)" />
           <button class="btn-ico" title="Anexar arquivo ou imagem" onclick="document.getElementById('fileInput').click()">
@@ -417,6 +430,28 @@
     let liveProgressEl = null;
     let voiceEnabled = localStorage.getItem('studio_voice') === '1';
     let currentAudio = null;
+    let currentMode = localStorage.getItem('studio_mode') || 'executar';
+    let currentProvider = localStorage.getItem('studio_provider') || 'auto';
+
+    function setMode(mode) {
+      currentMode = mode === 'planejar' ? 'planejar' : 'executar';
+      localStorage.setItem('studio_mode', currentMode);
+      const execBtn = document.getElementById('modeExecBtn');
+      const planBtn = document.getElementById('modePlanBtn');
+      if (execBtn && planBtn) {
+        execBtn.style.background = currentMode === 'executar' ? 'var(--brand-dark)' : 'var(--surface)';
+        execBtn.style.color = currentMode === 'executar' ? '#fff' : 'var(--text)';
+        planBtn.style.background = currentMode === 'planejar' ? '#0f766e' : 'var(--surface)';
+        planBtn.style.color = currentMode === 'planejar' ? '#fff' : 'var(--text)';
+      }
+      const inp = document.getElementById('msgInput');
+      if (inp) inp.placeholder = currentMode === 'planejar' ? 'Descreva o que quer planejar (sem editar arquivos)...' : 'Como posso ajudar?';
+    }
+
+    function setProvider(prov) {
+      currentProvider = prov || 'auto';
+      localStorage.setItem('studio_provider', currentProvider);
+    }
 
     function updateVoiceBtn() {
       const btn = document.getElementById('voiceBtn');
@@ -476,6 +511,10 @@
         name: 'GPT',
         svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#10A37F" stroke-width="2.2"/><path d="M12 3.5v17M4.6 7.8l14.8 8.4M19.4 7.8 4.6 16.2" stroke="#10A37F" stroke-width="1.8" stroke-linecap="round"/></svg>`
       },
+      antigravity: {
+        name: 'Antigravity',
+        svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 3 4 20h4.2l1.6-3.6h4.4L15.8 20H20L12 3Zm-1 10.2 1-2.4 1 2.4h-2Z" fill="#0F766E"/></svg>`
+      },
       flux: {
         name: 'Flux Pro',
         svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="3" stroke="#6366F1" stroke-width="2"/><circle cx="9" cy="10" r="2" fill="#6366F1"/><path d="M4 18l5-5 4 4 3-3 4 4" stroke="#6366F1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
@@ -507,19 +546,32 @@
       programador: { label: 'Sênior (Chefe)', short: 'Sênior',     icon: '💻', x: 625, y: 278, skin: '#d8a47f', hair: '#111827', jacket: '#065f46', shirt: '#a7f3d0', glasses: true,  headset: true,  accent: '#10b981', state: 'idle', bubble: '' },
     };
 
+    const AGENT_SVGS = {
+      arquiteto: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+      seletor: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
+      guardiao: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+      mentalista: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9333ea" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 0-7 7c0 2.5 1.3 4.7 3.3 6L9 19h6l.7-4c2-1.3 3.3-3.5 3.3-6a7 7 0 0 0-7-7z"/><line x1="9" y1="22" x2="15" y2="22"/></svg>`,
+      programador: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+      sub: [
+        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 7h7l-5.5 4.5 2 7.5L12 16.5 5.5 21l2-7.5L2 9h7l3-7z"/></svg>`,
+        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
+        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`,
+        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`,
+      ]
+    };
+
     function renderMiniAgents() {
       const row = document.getElementById('miniAgentsRow');
       if (!row) return;
-      const icons = ['⚡', '🔧', '🎨', '🧪', '🚀'];
       const coreHtml = Object.entries(AGENTS).map(([key, a]) => `
         <div class="mini-agent ${a.state}" data-agent="${key}" style="--ag-color:${a.accent}" title="${a.label}">
-          <div class="mini-agent-ico">${a.icon}<span class="mini-agent-dot"></span></div>
+          <div class="mini-agent-ico">${AGENT_SVGS[key] || a.icon}<span class="mini-agent-dot"></span></div>
           <div class="mini-agent-name">${a.short || a.label}</div>
         </div>
       `).join('');
       const subHtml = SUB_AGENTS.map((a, i) => `
         <div class="mini-agent ${a.state}" data-sub="${i}" style="--ag-color:${a.accent}" title="${a.label}">
-          <div class="mini-agent-ico">${icons[i % icons.length]}<span class="mini-agent-dot"></span></div>
+          <div class="mini-agent-ico">${AGENT_SVGS.sub[i % AGENT_SVGS.sub.length]}<span class="mini-agent-dot"></span></div>
           <div class="mini-agent-name">${a.label}</div>
         </div>
       `).join('');
@@ -844,14 +896,16 @@
       const d = await r.json();
       if (quickBar) {
         if (d.app_url) {
+          const appIco = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
           const extra = proj === 'studio-visual-pro'
-            ? `<a href="${d.app_url}showcase" target="_blank" rel="noopener" style="padding:6px 12px;border-radius:999px;background:#111827;color:#fff;font-size:12px;font-weight:700;text-decoration:none;">✨ Showcase ↗</a>`
+            ? `<a href="${d.app_url}showcase" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:#111827;color:#fff;font-size:12px;font-weight:700;text-decoration:none;">Showcase ${appIco}</a>`
             : '';
-          quickBar.innerHTML = `<a href="${d.app_url}" target="_blank" rel="noopener" style="padding:6px 14px;border-radius:999px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;text-decoration:none;box-shadow:var(--shadow-sm);">🚀 Abrir App • ${proj} ↗</a>${extra}`;
+          quickBar.innerHTML = `<a href="${d.app_url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;text-decoration:none;box-shadow:var(--shadow-sm);">App • ${proj} ${appIco}</a>${extra}`;
+          quickBar.style.display = 'flex';
         } else {
-          quickBar.innerHTML = `<button onclick="sendMsg('Suba o app de ${proj} no Tailscale (100.82.176.70) e me dê o link testado')" style="padding:6px 14px;border-radius:999px;background:#111827;color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer;box-shadow:var(--shadow-sm);">▶️ Subir e Abrir App • ${proj}</button>`;
+          quickBar.style.display = 'none';
+          quickBar.innerHTML = '';
         }
-        quickBar.style.display = 'flex';
       }
       const palette = [
         { skin: '#f1c9a5', hair: '#1e293b', jacket: '#0f766e', shirt: '#ccfbf1', glasses: false, headset: true,  accent: '#14b8a6' },
@@ -897,7 +951,7 @@
       if (!r.ok) return;
       const d = await r.json();
       const allStatus = { ...(d.oauth || {}), ...(d.media_ais || {}) };
-      const cards = ['claude', 'gemini', 'gpt', 'flux', 'ideogram', 'imagen3', 'clarity', 'kling'].map(k => {
+      const cards = ['claude', 'gemini', 'gpt', 'antigravity', 'flux', 'ideogram', 'imagen3', 'clarity', 'kling'].map(k => {
         const on = Boolean(allStatus[k]);
         const info = AI_LOGOS[k];
         return `
@@ -1061,6 +1115,8 @@
 
       const metaParts = [];
       if (currentProject) metaParts.push(currentProject);
+      if (currentMode === 'planejar') metaParts.push('🧭 Planejar');
+      if (currentProvider !== 'auto') metaParts.push(`🤖 ${currentProvider}`);
       if (attachLabels) metaParts.push(attachLabels);
       const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       addMsg(finalMsg, 'user', `${metaParts.length ? metaParts.join(' • ') + ' • ' : ''}${nowStr} ✓✓`);
@@ -1076,7 +1132,7 @@
       try {
         const r = await fetch('/api/chat', {
           method: 'POST', headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ message: finalMsg, project: currentProject, attachments })
+          body: JSON.stringify({ message: finalMsg, project: currentProject, attachments, mode: currentMode, provider: currentProvider })
         });
         const d = await r.json();
         if (liveProgressEl) { liveProgressEl.remove(); liveProgressEl = null; }
@@ -1135,6 +1191,9 @@
     }
 
     updateVoiceBtn();
+    setMode(currentMode);
+    const provSel = document.getElementById('providerSelect');
+    if (provSel) provSel.value = currentProvider;
     renderMiniAgents();
     drawPixelOffice();
     checkAuth();

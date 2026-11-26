@@ -246,6 +246,35 @@
     }
     .attach-chip button { background: none; border: none; color: var(--err); cursor: pointer; padding: 0; font-size: 12px; }
 
+    /* Media Cards no Chat (Screenshots & Visuals) */
+    .chat-media-card {
+      margin: 8px 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+      max-width: 100%;
+    }
+    .chat-snap {
+      width: 100%;
+      max-height: 360px;
+      object-fit: cover;
+      display: block;
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+    .chat-snap:hover { opacity: 0.95; }
+    .chat-snap-caption {
+      display: block;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
     /* Floating Pill Composer (flush to safe-area bottom, no bottom nav bar!) */
     .composer-wrap { padding: 6px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); flex-shrink: 0; }
     .composer {
@@ -345,6 +374,7 @@
       <button class="icon-btn" title="Atualizar aplicativo" aria-label="Atualizar aplicativo" onclick="location.reload()" style="padding:0 9px;">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
       </button>
+      <button class="icon-btn" id="notifBtn" title="Alertas sonoros e notificações no celular" onclick="toggleNotifications()">🔔 Alertas</button>
       <button class="icon-btn" id="activityNavBtn" title="Ver IAs e atividade" onclick="toggleActivityView()">Atividade</button>
       <button class="icon-btn" id="voiceBtn" title="Ativar ou silenciar voz dos agentes" onclick="toggleVoice()">🔇 Mudo</button>
       <button class="icon-btn" title="Limpar conversa" onclick="clearChat()">Limpar</button>
@@ -419,7 +449,71 @@
     let pendingAttachments = [];
     let liveProgressEl = null;
     let voiceEnabled = localStorage.getItem('studio_voice') === '1';
+    let notifEnabled = localStorage.getItem('studio_notif') !== '0';
     let currentAudio = null;
+
+    function updateNotifBtn() {
+      const btn = document.getElementById('notifBtn');
+      if (!btn) return;
+      btn.textContent = notifEnabled ? '🔔 Alertas' : '🔕 Silencioso';
+      btn.style.background = notifEnabled ? 'var(--brand-dark)' : 'var(--surface)';
+      btn.style.color = notifEnabled ? '#ffffff' : 'var(--text)';
+    }
+
+    async function toggleNotifications() {
+      if (!notifEnabled) {
+        if ('Notification' in window) {
+          const perm = await Notification.requestPermission();
+          if (perm === 'granted') {
+            notifEnabled = true;
+          } else {
+            alert('Ative as notificações do navegador para receber avisos com tela apagada.');
+            notifEnabled = false;
+          }
+        } else {
+          notifEnabled = true;
+        }
+      } else {
+        notifEnabled = false;
+      }
+      localStorage.setItem('studio_notif', notifEnabled ? '1' : '0');
+      updateNotifBtn();
+    }
+
+    function playChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'sine';
+        const t = ctx.currentTime;
+        osc.frequency.setValueAtTime(587.33, t);
+        osc.frequency.exponentialRampToValueAtTime(880, t + 0.12);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.2, t + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+        osc.start(t);
+        osc.stop(t + 0.45);
+      } catch (e) {}
+    }
+
+    function triggerAlerts(title, body) {
+      if (!notifEnabled) return;
+      playChime();
+      if (navigator.vibrate) navigator.vibrate([100, 50, 150]);
+      if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(title, {
+            body: body.replace(/[*#_•`]/g, '').slice(0, 120),
+            icon: '/static/manifest.json'
+          });
+        } catch (e) {}
+      }
+    }
 
     function updateVoiceBtn() {
       const btn = document.getElementById('voiceBtn');
@@ -851,17 +945,24 @@
       loadTelemetry();
     }
 
+    let projReqSeq = 0;
+
     async function loadProjectOffice(proj) {
+      const reqId = ++projReqSeq;
       const quickBar = document.getElementById('quickAppBar');
+      if (quickBar) {
+        quickBar.style.display = 'none';
+        quickBar.innerHTML = '';
+      }
       if (!proj) {
         SUB_AGENTS = [];
-        if (quickBar) { quickBar.style.display = 'none'; quickBar.innerHTML = ''; }
         renderMiniAgents();
         return;
       }
-      const r = await fetch(`/api/project-agents?project=${encodeURIComponent(proj)}`);
-      if (!r.ok) return;
+      const r = await fetch(`/api/project-agents?project=${encodeURIComponent(proj)}&_t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok || reqId !== projReqSeq || proj !== currentProject) return;
       const d = await r.json();
+      if (reqId !== projReqSeq || proj !== currentProject) return;
       if (quickBar) {
         if (d.app_url) {
           const appIco = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
@@ -991,6 +1092,19 @@
       for (const raw of lines) {
         const line = raw.trim();
         if (!line) continue;
+        // Markdown Image / Screenshot (![Legenda](url))
+        const imgMatch = line.match(/^!\[(.*?)\]\((.*?)\)$/);
+        if (imgMatch) {
+          const cap = escapeHtml(imgMatch[1]);
+          const src = escapeHtml(imgMatch[2]);
+          out.push(`
+            <div class="chat-media-card">
+              <img src="${src}" alt="${cap}" class="chat-snap" onclick="window.open('${src}', '_blank')" />
+              <div class="chat-snap-caption">📷 ${cap}</div>
+            </div>
+          `);
+          continue;
+        }
         // Cabeçalhos de seção coloridos (📌, ✅, ➡️, ⚠️, 💡 ou ###)
         const secMatch = line.match(/^(?:###+\s*)?(📌|✅|➡️|➡|⚠️|⚠|💡|🧪|🧭|🔄|⏳)\s*(.+)$/);
         if (secMatch && (line.length < 75 || line.startsWith('#') || /\*\*/.test(secMatch[2]) || /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ\s/]+$/.test(secMatch[2].replace(/\*/g, '')))) {
@@ -1110,6 +1224,7 @@
           }
           const botTime = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
           addMsg(d.reply, 'bot', `⏱️ ${d.duration || 0}s • ${d.model || 'assessor'} • ${botTime}`);
+          triggerAlerts(`Assessor • ${d.project || 'Connect'}`, d.voice_text || d.reply);
           speakText(d.voice_text || d.reply);
           loadTelemetry();
         } else {
@@ -1157,6 +1272,7 @@
     }
 
     updateVoiceBtn();
+    updateNotifBtn();
     renderMiniAgents();
     drawPixelOffice();
     checkAuth();

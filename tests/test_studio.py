@@ -58,6 +58,26 @@ class TestAssessorStudio(unittest.TestCase):
         self.assertEqual(data2["mode"], "executar")
         self.assertIn("MODO CONSTRUIR DIRETO", captured["prompt"])
 
+    def test_decisoes_executivas_e_screenshot(self):
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        # 1. Registrar decisão de longo prazo
+        r = self.client.post(
+            "/api/decisao",
+            json={"project": "MeuProjeto", "title": "Arquitetura Hexagonal", "summary": "Separar portas e adaptadores"},
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["ok"])
+
+        # 2. Listar decisões
+        r2 = self.client.get("/api/decisoes?project=MeuProjeto")
+        self.assertEqual(r2.status_code, 200)
+        decs = r2.json()["decisoes"]
+        self.assertTrue(any(d["titulo"] == "Arquitetura Hexagonal" for d in decs))
+
+        # 3. Teste validação de URL de screenshot
+        r_err = self.client.get("/api/screenshot?url=ftp://invalido")
+        self.assertEqual(r_err.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

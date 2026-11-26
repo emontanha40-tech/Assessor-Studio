@@ -28,6 +28,8 @@ from assessor import arquiteto, guardiao, mentalista, provedores, regras, seleto
 
 STUDIO_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = STUDIO_ROOT / "static"
+SCREENSHOTS_DIR = STATIC_DIR / "screenshots"
+SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 ENV_FILE = STUDIO_ROOT / ".env"
 HISTORY_DIR = STUDIO_ROOT / "data" / "history"
 HISTORY_DIR.mkdir(parents=True, exist_ok=True)
@@ -500,7 +502,7 @@ def _load_engineer_rules(proj_dir: Path) -> str:
 
 
 def _build_project_context(proj_dir: Path) -> str:
-    """Lê contexto imediato da pasta (arquivos, STATUS_ATUAL.md, MAPA.md) para resposta instantânea."""
+    """Lê contexto imediato da pasta (arquivos, STATUS_ATUAL.md, MAPA.md) e memória executiva de longo prazo."""
     partes: list[str] = []
     try:
         itens = sorted(p.name + ("/" if p.is_dir() else "") for p in proj_dir.iterdir() if not p.name.startswith("."))[:30]
@@ -517,6 +519,12 @@ def _build_project_context(proj_dir: Path) -> str:
                     partes.append(f"--- {fname} ---\n{txt}")
             except Exception:
                 pass
+    try:
+        mem = mentalista.consolidar_memoria_executiva(proj_dir.name)
+        if mem:
+            partes.append(mem)
+    except Exception:
+        pass
     return "\n\n".join(partes)
 
 
@@ -679,6 +687,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     prompt_senior = (
         f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO: {detected_proj or 'Geral'} | PASTA (cwd): {proj_dir} | MODO: {mode.upper()}]\n"
         f"{mode_directive}"
+        f"📷 VISUAL / NAVEGADOR: se o usuário pedir para conferir visualmente ou tirar print de um app/site em teste local (ex.: Pulpito, Studio Visual Pro, etc.), responda incluindo `![Nome do App](/api/screenshot?url=http://127.0.0.1:PORTA/caminho)` para renderizar a foto diretamente no chat.\n"
         f"{regras_vivas}\n\n"
         f"REGRAS OBRIGATÓRIAS DE RESPOSTA (ESTILO TELEGRAM — ZERO ENROLAÇÃO):\n"
         f"1. NUNCA envie código, comandos longos ou logs brutos (só se o usuário pedir).\n"
@@ -831,6 +840,73 @@ async def project_agents(project: str = "", user_id: str = Depends(get_current_u
         "Assessor-Studio": "https://connect-projetos.tail9dcf54.ts.net:8787/",
     }
     return {"project": project, "agents": found[:4], "app_url": project_urls.get(project, "")}
+
+
+def _capture_screenshot_sync(url: str, wait_ms: int = 1500) -> Path | None:
+    """Captura screenshot de uma URL via Playwright headless de forma segura."""
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch(args=["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"])
+            page = browser.new_page(viewport={"width": 1280, "height": 800})
+            page.goto(url, timeout=15000, wait_until="load")
+            if wait_ms > 0:
+                page.wait_for_timeout(min(wait_ms, 5000))
+            clean_host = (
+                url.replace("https://", "").replace("http://", "").replace("/", "_").replace(":", "_").replace("?", "_")[:30]
+            )
+            fname = f"{int(time.time())}_{clean_host}.png"
+            dest = SCREENSHOTS_DIR / fname
+            page.screenshot(path=str(dest), full_page=False)
+            browser.close()
+            return dest
+    except Exception:
+        return None
+
+
+class ScreenshotReq(BaseModel):
+    url: str
+    wait_ms: int = 1500
+
+
+@app.get("/api/screenshot")
+async def get_screenshot(url: str, wait_ms: int = 1500) -> FileResponse:
+    if not url.startswith("http://") and not url.startswith("https://"):
+        raise HTTPException(status_code=400, detail="URL inválida")
+    fp = await asyncio.to_thread(_capture_screenshot_sync, url, wait_ms)
+    if not fp or not fp.is_file():
+        raise HTTPException(status_code=500, detail="Falha ao capturar screenshot")
+    return FileResponse(fp, media_type="image/png")
+
+
+@app.post("/api/screenshot")
+async def post_screenshot(req: ScreenshotReq) -> dict:
+    if not req.url.startswith("http://") and not req.url.startswith("https://"):
+        raise HTTPException(status_code=400, detail="URL inválida")
+    fp = await asyncio.to_thread(_capture_screenshot_sync, req.url, req.wait_ms)
+    if not fp or not fp.is_file():
+        raise HTTPException(status_code=500, detail="Falha ao capturar screenshot")
+    return {"ok": True, "url": f"/static/screenshots/{fp.name}", "name": fp.name}
+
+
+class DecisaoReq(BaseModel):
+    project: str
+    title: str
+    summary: str
+    impact: str = "alto"
+
+
+@app.post("/api/decisao")
+async def registrar_decisao(req: DecisaoReq, user_id: str = Depends(get_current_user)) -> dict:
+    did = mentalista.registrar_decisao(req.project, req.title, req.summary, req.impact)
+    return {"ok": True, "id": did}
+
+
+@app.get("/api/decisoes")
+async def listar_decisoes(project: str = "", user_id: str = Depends(get_current_user)) -> dict:
+    decs = mentalista.obter_decisoes_projeto(project, limite=15)
+    return {"project": project, "decisoes": decs}
 
 
 @app.get("/")

@@ -24,7 +24,7 @@ ASSESSOR_ROOT = Path("/home/ubuntu/workspaces/Projetos/Assessor-Programacao")
 if str(ASSESSOR_ROOT) not in sys.path:
     sys.path.insert(0, str(ASSESSOR_ROOT))
 
-from assessor import arquiteto, guardiao, mentalista, provedores, seletor  # noqa: E402
+from assessor import arquiteto, guardiao, mentalista, provedores, regras, seletor  # noqa: E402
 
 STUDIO_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = STUDIO_ROOT / "static"
@@ -177,7 +177,7 @@ class OfficeHub:
 
 
 hub = OfficeHub()
-app = FastAPI(title="Assessor-Studio")
+app = FastAPI(title="Connect — Soluções Tecnológicas")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
@@ -471,6 +471,27 @@ async def transcribe_audio(
         tmp_path.unlink(missing_ok=True)
 
 
+def _load_engineer_rules(proj_dir: Path) -> str:
+    """Carrega dinamicamente as regras oficiais do Assessor-Programacao + habilidades locais do projeto (fonte única)."""
+    blocos: list[str] = []
+    regras_base = ASSESSOR_ROOT / "docs" / "REGRAS_ENGENHEIRO.md"
+    if regras_base.is_file():
+        try:
+            blocos.append("[REGRAS OFICIAIS — ASSESSOR DE PROGRAMAÇÃO]\n" + regras_base.read_text(encoding="utf-8", errors="ignore").strip()[:3500])
+        except Exception:
+            pass
+    for fname in ("CLAUDE.md", "AGENTS.md"):
+        fpath = proj_dir / fname
+        if fpath.is_file() and fpath.resolve() != (ASSESSOR_ROOT / "CLAUDE.md").resolve():
+            try:
+                txt = fpath.read_text(encoding="utf-8", errors="ignore").strip()[:1200]
+                if txt:
+                    blocos.append(f"[HABILIDADES DO PROJETO — {fname}]\n{txt}")
+            except Exception:
+                pass
+    return "\n\n".join(blocos)
+
+
 def _build_project_context(proj_dir: Path) -> str:
     """Lê contexto imediato da pasta (arquivos, STATUS_ATUAL.md, MAPA.md) para resposta instantânea."""
     partes: list[str] = []
@@ -568,10 +589,11 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     camada = sel.tier or "oauth-pro"
     await hub.emit(user_id, "seletor", "done", f"Camada: {camada}")
 
-    # 4. Programador Sênior (OAuth Pro com acesso total à pasta, histórico ampliado e regras reais de ambiente)
+    # 4. Programador Sênior (carrega 100% das regras oficiais do Assessor-Programacao + habilidades do projeto)
     await hub.emit(user_id, "programador", "working", f"Trabalhando em {detected_proj or 'Projetos'}...")
     await hub.emit_progress(user_id, f"⚙️ Sênior executando em {detected_proj or 'Projetos'}...")
     ctx_projeto = _build_project_context(proj_dir)
+    regras_vivas = _load_engineer_rules(proj_dir)
     hist_recente = _load_history(user_id, detected_proj)[-12:]
     hist_txt = ""
     if hist_recente:
@@ -581,12 +603,8 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     if req.attachments:
         anexos_txt = "\n\n[ANEXOS ENVIADOS PELO USUÁRIO — leia/analise diretamente no disco]\n" + "\n".join(f"- {p}" for p in req.attachments)
     prompt_senior = (
-        f"[PROJETO: {detected_proj or 'Geral'} | PASTA DE TRABALHO (cwd): {proj_dir}]\n"
-        f"Você tem acesso total de leitura, edição, git e execução nesta pasta (100% autônomo).\n"
-        f"AMBIENTE REAL E GATE DE QUALIDADE (OBRIGATÓRIO):\n"
-        f"- O usuário acessa pelo iPhone via Tailscale (IP privado deste servidor: 100.82.176.70 / host: connect-projetos.tail9dcf54.ts.net).\n"
-        f"- PROIBIDO entregar link http://127.0.0.1 ou http://localhost para o usuário abrir no iPhone. Sempre suba/configure bind em 100.82.176.70 (ou 0.0.0.0) e entregue o link real testado.\n"
-        f"- SMOKE TEST OBRIGATÓRIO: antes de dizer que algo está pronto ou funcionando, execute validação real (testes automatizados + curl real na URL/porta entregue) e reporte o HTTP/resultado real.\n"
+        f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO: {detected_proj or 'Geral'} | PASTA (cwd): {proj_dir}]\n"
+        f"{regras_vivas}\n\n"
         f"REGRAS OBRIGATÓRIAS DE RESPOSTA (ESTILO TELEGRAM — ZERO ENROLAÇÃO):\n"
         f"1. NUNCA envie código, comandos longos ou logs brutos (só se o usuário pedir).\n"
         f"2. Divida sua resposta em EXATAMENTE duas partes separadas pela linha ---VOZ---:\n"
@@ -598,8 +616,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         f"     ➡️ **PRÓXIMOS PASSOS**\n"
         f"     • ...\n"
         f"   - DEPOIS de ---VOZ--- (RESUMO FALADO): escreva APENAS 2 a 3 frases curtas em tom natural de parceiro no WhatsApp resumindo o resultado e o próximo passo (sem ler listas nem código).\n"
-        f"- Regras de Engenheiro Sênior: dúvida = responda sem mexer no código; pedido = execute tudo, valide e entregue pronto.\n"
-        f"- [AUDITORIA OBRIGATÓRIA ao final] Confirme sintaxe, testes e ausência de segredos; responda só com o resultado resumido.\n\n"
+        f"- {regras.regras_texto(extras=True)}\n\n"
         f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
         f"[PEDIDO DO USUÁRIO]\n{texto}"
     )

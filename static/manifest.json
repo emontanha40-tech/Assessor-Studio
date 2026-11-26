@@ -1,10 +1,8 @@
 {
-  "name": "Assessor Studio — Escritório Vivo",
-  "short_name": "Assessor",
+  "name": "Connect — Soluções Tecnológicas",
+  "short_name": "Connect",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b1020",
-  "theme_color": "#0b1020",
-  "orientation": "portrait",
-  "icons": []
+  "background_color": "#f6f5f2",
+  "theme_color": "#0f766e"
 }

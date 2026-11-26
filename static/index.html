@@ -864,11 +864,10 @@
             ? `<a href="${d.app_url}showcase" target="_blank" rel="noopener" style="padding:6px 12px;border-radius:999px;background:#111827;color:#fff;font-size:12px;font-weight:700;text-decoration:none;">✨ Showcase ↗</a>`
             : '';
           quickBar.innerHTML = `<a href="${d.app_url}" target="_blank" rel="noopener" style="padding:6px 14px;border-radius:999px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;text-decoration:none;box-shadow:var(--shadow-sm);">🚀 Abrir App • ${proj} ↗</a>${extra}`;
-          quickBar.style.display = 'flex';
         } else {
-          quickBar.style.display = 'none';
-          quickBar.innerHTML = '';
+          quickBar.innerHTML = `<button onclick="sendMsg('Suba o app de ${proj} no Tailscale (100.82.176.70) e me dê o link testado')" style="padding:6px 14px;border-radius:999px;background:#111827;color:#fff;border:none;font-size:12px;font-weight:700;cursor:pointer;box-shadow:var(--shadow-sm);">▶️ Subir e Abrir App • ${proj}</button>`;
         }
+        quickBar.style.display = 'flex';
       }
       const palette = [
         { skin: '#f1c9a5', hair: '#1e293b', jacket: '#0f766e', shirt: '#ccfbf1', glasses: false, headset: true,  accent: '#14b8a6' },

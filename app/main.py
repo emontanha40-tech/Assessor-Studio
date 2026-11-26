@@ -812,7 +812,7 @@ def _run_llm_sync(
         provider=pref,
         cwd=cwd,
         agy_mode=agy_mode,
-        timeout=420,
+        timeout=150,
         allow_local=allow_local,
     )
     if res.sucesso and res.texto:
@@ -962,9 +962,9 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         await hub.emit(user_id, "programador", "working", f"Planejando e construindo {detected_proj or 'Projetos'}...")
         await hub.emit_progress(user_id, f"⚡ Ciclo completo em andamento: planejando e construindo de ponta a ponta em {detected_proj or 'Projetos'}...", job_id)
         mode_directive = (
-            "\n[MODO PLANO + CONSTRUIR AUTOMÁTICO (CICLO COMPLETO SÊNIOR)]\n"
-            "O Arquiteto identificou uma tarefa complexa. Conduza o ciclo completo com autonomia total:\n"
-            "Trace o plano internamente, construa todas as implementações necessárias de ponta a ponta, valide e audite sem parar no meio pedindo confirmações intermediárias.\n"
+            "\n[MODO PLANO + CONSTRUIR AUTOMÁTICO (CICLO COMPLETO SÊNIOR — MICRO-FATIAS RÁPIDAS)]\n"
+            "O Arquiteto identificou uma tarefa complexa. Conduza em micro-fatias rápidas (~60–90s) sem varreduras desnecessárias:\n"
+            "Trace o plano internamente, construa a entrega validada de ponta a ponta, rode testes direcionados e audite sem travar.\n"
         )
     elif mode == "orientar":
         await hub.emit(user_id, "programador", "working", f"Analisando para orientar em {detected_proj or 'Projetos'}...")
@@ -977,8 +977,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         await hub.emit(user_id, "programador", "working", f"Construindo em {detected_proj or 'Projetos'}...")
         await hub.emit_progress(user_id, f"⚙️ Sênior executando em {detected_proj or 'Projetos'}...", job_id)
         mode_directive = (
-            "\n[MODO CONSTRUIR DIRETO]\n"
-            "Execute a tarefa solicitada com maestria até o fim, valide pelo fluxo real (sintaxe/testes) e garanta integridade antes de responder.\n"
+            "\n[MODO CONSTRUIR DIRETO — EXECUÇÃO RÁPIDA E FOCADA]\n"
+            "Execute a tarefa solicitada com foco cirúrgico (alvo ~60–90s), valide pelo fluxo real (sintaxe/testes) e garanta integridade antes de responder.\n"
         )
 
     ctx_projeto = _build_project_context(proj_dir)

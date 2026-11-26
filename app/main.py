@@ -190,7 +190,7 @@ class ChatReq(BaseModel):
     message: str
     project: str = ""
     attachments: list[str] = []
-    mode: str = "executar"
+    mode: str = "auto"
     provider: str = "auto"
 
 
@@ -611,19 +611,60 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     camada = sel.tier or "oauth-pro"
     await hub.emit(user_id, "seletor", "done", f"Camada: {camada}")
 
-    # 4. Programador Sênior (carrega 100% das regras oficiais do Assessor-Programacao + habilidades do projeto)
-    mode = "planejar" if (req.mode or "").strip().lower() in ("planejar", "plan") else "executar"
+    # 4. Programador Sênior (autonomia total: agentes planejam, constroem e corrigem sozinhos)
+    req_mode_raw = (req.mode or "auto").strip().lower()
+    if req_mode_raw in ("planejar", "plan"):
+        mode = "planejar"
+    elif req_mode_raw in ("executar", "build", "construir"):
+        mode = "executar"
+    else:
+        # Decisão 100% automática orientada pelo Arquiteto Matrix:
+        if route.mode == arquiteto.MODE_PLAN or intencao == "planejamento":
+            mode = "planejar"
+        elif route.mode == arquiteto.MODE_PLAN_BUILD or intencao == "construir_complexo":
+            mode = "plano+construir"
+        elif intencao in ("construir", "alteracao_simples", "configuracao") or route.audit:
+            mode = "executar"
+        elif intencao in ("consulta", "conversa"):
+            mode = "orientar"
+        else:
+            mode = "executar"
+
     provider = (req.provider or "auto").strip().lower()
     if provider not in ("auto", "claude", "gemini", "gpt", "antigravity"):
         provider = "auto"
 
-    await hub.emit(user_id, "programador", "working", f"{'Planejando' if mode == 'planejar' else 'Trabalhando'} em {detected_proj or 'Projetos'}...")
-    await hub.emit_progress(
-        user_id,
-        f"🧭 Modo Planejamento ativo — analisando {detected_proj or 'Projetos'} sem alterar arquivos..."
-        if mode == "planejar"
-        else f"⚙️ Sênior executando em {detected_proj or 'Projetos'}...",
-    )
+    if mode == "planejar":
+        await hub.emit(user_id, "programador", "working", f"Planejando arquitetura em {detected_proj or 'Projetos'}...")
+        await hub.emit_progress(user_id, f"🧭 Arquiteto e Sênior planejando {detected_proj or 'Projetos'} sem alterar arquivos...")
+        mode_directive = (
+            "\n[MODO PLANEJAMENTO AUTOMÁTICO — NÃO edite nem crie arquivos]\n"
+            "O Arquiteto identificou intenção de planejamento/alinhamento.\n"
+            "Entregue: objetivo, passos numerados, arquivos/serviços tocados, riscos e validação (máximo 8 bullets objetivos). Não altere arquivos.\n"
+        )
+    elif mode == "plano+construir":
+        await hub.emit(user_id, "programador", "working", f"Planejando e construindo {detected_proj or 'Projetos'}...")
+        await hub.emit_progress(user_id, f"⚡ Ciclo completo em andamento: planejando e construindo de ponta a ponta em {detected_proj or 'Projetos'}...")
+        mode_directive = (
+            "\n[MODO PLANO + CONSTRUIR AUTOMÁTICO (CICLO COMPLETO SÊNIOR)]\n"
+            "O Arquiteto identificou uma tarefa complexa. Conduza o ciclo completo com autonomia total:\n"
+            "Trace o plano internamente, construa todas as implementações necessárias de ponta a ponta, valide e audite sem parar no meio pedindo confirmações intermediárias.\n"
+        )
+    elif mode == "orientar":
+        await hub.emit(user_id, "programador", "working", f"Analisando para orientar em {detected_proj or 'Projetos'}...")
+        await hub.emit_progress(user_id, "💡 Consultando contexto para tirar dúvidas e orientar você...")
+        mode_directive = (
+            "\n[MODO ORIENTAÇÃO / CONSULTA — NÃO edite arquivos]\n"
+            "O Arquiteto identificou uma dúvida, pergunta ou pedido de orientação. Responda diretamente com maestria técnica sem modificar arquivos.\n"
+        )
+    else:
+        await hub.emit(user_id, "programador", "working", f"Construindo em {detected_proj or 'Projetos'}...")
+        await hub.emit_progress(user_id, f"⚙️ Sênior executando em {detected_proj or 'Projetos'}...")
+        mode_directive = (
+            "\n[MODO CONSTRUIR DIRETO]\n"
+            "Execute a tarefa solicitada com maestria até o fim, valide pelo fluxo real (sintaxe/testes) e garanta integridade antes de responder.\n"
+        )
+
     ctx_projeto = _build_project_context(proj_dir)
     regras_vivas = _load_engineer_rules(proj_dir)
     hist_recente = _load_history(user_id, detected_proj)[-12:]
@@ -634,12 +675,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     anexos_txt = ""
     if req.attachments:
         anexos_txt = "\n\n[ANEXOS ENVIADOS PELO USUÁRIO — leia/analise diretamente no disco]\n" + "\n".join(f"- {p}" for p in req.attachments)
-    mode_directive = (
-        "\n[MODO PLANEJAMENTO — NÃO edite nem crie arquivos]\n"
-        "Entregue: objetivo, passos numerados, arquivos/serviços que serão tocados, riscos e como validar (máximo 8 bullets objetivos). Não execute alterações ainda.\n"
-        if mode == "planejar"
-        else ""
-    )
+
     prompt_senior = (
         f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO: {detected_proj or 'Geral'} | PASTA (cwd): {proj_dir} | MODO: {mode.upper()}]\n"
         f"{mode_directive}"
@@ -659,14 +695,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
         f"[PEDIDO DO USUÁRIO]\n{texto}"
     )
-    user_meta_parts = []
-    if detected_proj:
-        user_meta_parts.append(f"📁 {detected_proj}")
-    if mode == "planejar":
-        user_meta_parts.append("🧭 Planejar")
-    if provider != "auto":
-        user_meta_parts.append(f"🤖 {provider}")
-    user_meta = " • ".join(user_meta_parts)
+    user_meta = f"📁 {detected_proj}" if detected_proj else ""
     _append_history(user_id, detected_proj, "user", texto, user_meta)
     t0 = time.time()
 
@@ -697,12 +726,12 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     await hub.emit(user_id, "programador", "done", f"Concluído ({used_model}, {dur}s)", {"model": used_model})
 
     # 5. Guardião Pós-Edição + QA Independente + Auto-Correção em Sandbox (nunca entregar erro)
-    await hub.emit(user_id, "guardiao", "working", "Auditando sintaxe e raiz...")
+    await hub.emit(user_id, "guardiao", "working", "Auditando sintaxe e integridade...")
     await hub.emit_progress(user_id, "🛡️ Guardião e QA Independente validando em sandbox...")
     alerta_guardiao = ""
     qa_badge = ""
-    if mode == "planejar":
-        await hub.emit(user_id, "guardiao", "done", "Modo Planejamento OK ✅")
+    if mode in ("planejar", "orientar"):
+        await hub.emit(user_id, "guardiao", "done", "Orientação/Plano seguro OK ✅")
     elif detected_proj and proj_dir.is_dir():
         val = guardiao.validar_projeto_pos_edicao(proj_dir, auto_rollback=True)
         if not val.get("ok"):

@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from app.main import STUDIO_ENV, app
@@ -23,6 +24,39 @@ class TestAssessorStudio(unittest.TestCase):
         t = self.client.get("/api/telemetry")
         self.assertEqual(t.status_code, 200)
         self.assertIn("oauth", t.json())
+        self.assertIn("antigravity", t.json()["oauth"])
+
+    def test_chat_auto_routing_plan_and_build(self):
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        captured = {}
+
+        def fake_llm(prompt, cwd, provider="auto", mode="executar"):
+            captured["prompt"] = prompt
+            captured["provider"] = provider
+            captured["mode"] = mode
+            return "📌 **DIAGNÓSTICO**\n• Análise concluída\n---VOZ---\nTudo certo.", "claude-oauth"
+
+        # 1. Pergunta / Planejamento -> Arquiteto roteia automaticamente para planejar
+        with patch("app.main._run_llm_sync", side_effect=fake_llm):
+            r = self.client.post(
+                "/api/chat",
+                json={"message": "Planeje a arquitetura do novo módulo", "project": ""},
+            )
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertEqual(data["mode"], "planejar")
+        self.assertIn("MODO PLANEJAMENTO AUTOMÁTICO", captured["prompt"])
+
+        # 2. Execução direta -> Arquiteto roteia automaticamente para executar
+        with patch("app.main._run_llm_sync", side_effect=fake_llm):
+            r2 = self.client.post(
+                "/api/chat",
+                json={"message": "Execute a criação do arquivo utils.py", "project": ""},
+            )
+        self.assertEqual(r2.status_code, 200)
+        data2 = r2.json()
+        self.assertEqual(data2["mode"], "executar")
+        self.assertIn("MODO CONSTRUIR DIRETO", captured["prompt"])
 
 
 if __name__ == "__main__":

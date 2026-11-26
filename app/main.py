@@ -1,0 +1,713 @@
+"""Assessor-Studio: Backend FastAPI + WebSocket do Escritório Vivo dos Agentes."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+from fastapi import Cookie, Depends, FastAPI, File, HTTPException, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+ASSESSOR_ROOT = Path("/home/ubuntu/workspaces/Projetos/Assessor-Programacao")
+if str(ASSESSOR_ROOT) not in sys.path:
+    sys.path.insert(0, str(ASSESSOR_ROOT))
+
+from assessor import arquiteto, guardiao, mentalista, provedores, seletor  # noqa: E402
+
+STUDIO_ROOT = Path(__file__).resolve().parent.parent
+STATIC_DIR = STUDIO_ROOT / "static"
+ENV_FILE = STUDIO_ROOT / ".env"
+HISTORY_DIR = STUDIO_ROOT / "data" / "history"
+HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _history_file(user_id: str, project: str) -> Path:
+    slug = "".join(c if c.isalnum() or c in "-_" else "_" for c in (project or "geral"))
+    return HISTORY_DIR / f"{user_id}__{slug}.json"
+
+
+def _load_history(user_id: str, project: str) -> list[dict[str, Any]]:
+    fp = _history_file(user_id, project)
+    if not fp.is_file():
+        return []
+    try:
+        data = json.loads(fp.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def _append_history(user_id: str, project: str, who: str, text: str, meta: str = "") -> None:
+    msgs = _load_history(user_id, project)
+    msgs.append({"who": who, "text": text, "meta": meta, "ts": time.time()})
+    msgs = msgs[-60:]
+    _history_file(user_id, project).write_text(json.dumps(msgs, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _load_env_file(path: Path) -> dict[str, str]:
+    data: dict[str, str] = {}
+    if not path.exists():
+        return data
+    for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        data[k.strip()] = v.strip().strip('"').strip("'")
+    return data
+
+
+def _ensure_studio_env() -> dict[str, str]:
+    env = _load_env_file(ENV_FILE)
+    changed = False
+    if "STUDIO_SECRET" not in env:
+        env["STUDIO_SECRET"] = secrets.token_hex(24)
+        changed = True
+    if "PIN_ADMIN" not in env:
+        env["PIN_ADMIN"] = "2026"
+        changed = True
+    if "PIN_ESPOSA" not in env:
+        env["PIN_ESPOSA"] = "2027"
+        changed = True
+    if changed:
+        ENV_FILE.write_text("\n".join(f"{k}={v}" for k, v in env.items()) + "\n", encoding="utf-8")
+        os.chmod(ENV_FILE, 0o600)
+    return env
+
+
+STUDIO_ENV = _ensure_studio_env()
+BOT_ENV = _load_env_file(Path("/srv/antigravity-telegram-bot/.env"))
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY") or STUDIO_ENV.get("OPENAI_API_KEY") or BOT_ENV.get("OPENAI_API_KEY", "")
+
+USERS: dict[str, dict[str, Any]] = {
+    "admin": {
+        "name": "Você",
+        "pin": STUDIO_ENV["PIN_ADMIN"],
+        "workspace": Path("/home/ubuntu/workspaces/Projetos"),
+    },
+    "esposa": {
+        "name": "Esposa",
+        "pin": STUDIO_ENV["PIN_ESPOSA"],
+        "workspace": Path("/home/ubuntu/workspaces/Projetos-Esposa"),
+    },
+}
+USERS["esposa"]["workspace"].mkdir(parents=True, exist_ok=True)
+
+
+def _sign_session(user_id: str) -> str:
+    sig = hmac.new(STUDIO_ENV["STUDIO_SECRET"].encode(), user_id.encode(), hashlib.sha256).hexdigest()[:24]
+    return f"{user_id}.{sig}"
+
+
+def _verify_session(token: str | None) -> str | None:
+    if not token or "." not in token:
+        return None
+    user_id, sig = token.split(".", 1)
+    if user_id not in USERS:
+        return None
+    expected = hmac.new(STUDIO_ENV["STUDIO_SECRET"].encode(), user_id.encode(), hashlib.sha256).hexdigest()[:24]
+    return user_id if hmac.compare_digest(sig, expected) else None
+
+
+def get_current_user(studio_session: str | None = Cookie(default=None)) -> str:
+    uid = _verify_session(studio_session)
+    if not uid:
+        raise HTTPException(status_code=401, detail="Não autenticado")
+    return uid
+
+
+class OfficeHub:
+    """Gerencia conexões WebSocket por usuário e transmite eventos do Escritório Vivo."""
+
+    def __init__(self) -> None:
+        self._conns: dict[str, set[WebSocket]] = {}
+
+    async def connect(self, user_id: str, ws: WebSocket) -> None:
+        await ws.accept()
+        self._conns.setdefault(user_id, set()).add(ws)
+
+    def disconnect(self, user_id: str, ws: WebSocket) -> None:
+        if user_id in self._conns:
+            self._conns[user_id].discard(ws)
+
+    async def emit(self, user_id: str, agent: str, state: str, bubble: str = "", meta: dict | None = None) -> None:
+        payload = {
+            "type": "agent_event",
+            "agent": agent,
+            "state": state,
+            "bubble": bubble,
+            "meta": meta or {},
+            "ts": time.time(),
+        }
+        dead: list[WebSocket] = []
+        for ws in list(self._conns.get(user_id, set())):
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(user_id, ws)
+
+    async def reset_all(self, user_id: str) -> None:
+        for agent in ("arquiteto", "seletor", "programador", "guardiao", "mentalista"):
+            await self.emit(user_id, agent, "idle", "")
+
+    async def emit_progress(self, user_id: str, text: str) -> None:
+        payload = {"type": "progress", "text": text, "ts": time.time()}
+        dead: list[WebSocket] = []
+        for ws in list(self._conns.get(user_id, set())):
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(user_id, ws)
+
+
+hub = OfficeHub()
+app = FastAPI(title="Assessor-Studio")
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+class LoginReq(BaseModel):
+    user_id: str
+    pin: str
+
+
+class ChatReq(BaseModel):
+    message: str
+    project: str = ""
+    attachments: list[str] = []
+
+
+class ClearReq(BaseModel):
+    project: str = ""
+
+
+class CommitReq(BaseModel):
+    project: str
+    message: str = ""
+
+
+class TtsReq(BaseModel):
+    text: str
+    voice: str = "nova"
+
+
+@app.get("/api/health")
+async def health() -> dict:
+    return {"status": "ok", "app": "Assessor-Studio"}
+
+
+@app.post("/api/login")
+async def login(req: LoginReq, response: Response) -> dict:
+    u = USERS.get(req.user_id)
+    if not u or not hmac.compare_digest(req.pin.strip(), u["pin"]):
+        raise HTTPException(status_code=401, detail="PIN inválido")
+    token = _sign_session(req.user_id)
+    response.set_cookie("studio_session", token, httponly=True, samesite="lax", max_age=60 * 60 * 24 * 30)
+    return {"ok": True, "user_id": req.user_id, "name": u["name"]}
+
+
+@app.post("/api/logout")
+async def logout(response: Response) -> dict:
+    response.delete_cookie("studio_session")
+    return {"ok": True}
+
+
+@app.get("/api/me")
+async def me(user_id: str = Depends(get_current_user)) -> dict:
+    return {"user_id": user_id, "name": USERS[user_id]["name"]}
+
+
+@app.get("/api/history")
+async def get_history(project: str = "", user_id: str = Depends(get_current_user)) -> dict:
+    return {"project": project, "messages": _load_history(user_id, project)}
+
+
+def _auto_checkpoint(proj_dir: Path, project: str) -> str:
+    """Salva checkpoint em STATUS_ATUAL.md e faz commit local (sem push) antes de limpar contexto."""
+    if not project or not proj_dir.is_dir() or not (proj_dir / ".git").exists():
+        return ""
+    try:
+        st = subprocess.run(["git", "-C", str(proj_dir), "status", "--short"], capture_output=True, text=True, timeout=5)
+        if st.returncode != 0 or not st.stdout.strip():
+            return ""
+        st_file = proj_dir / "STATUS_ATUAL.md"
+        stamp = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+        note = f"\n- Checkpoint automático Assessor Studio ({stamp}).\n"
+        if st_file.exists():
+            cur = st_file.read_text(encoding="utf-8", errors="ignore")
+            st_file.write_text(cur.rstrip() + "\n" + note, encoding="utf-8")
+        else:
+            st_file.write_text(f"# STATUS ATUAL — {project}\n{note}", encoding="utf-8")
+        subprocess.run(["git", "-C", str(proj_dir), "add", "-A"], capture_output=True, text=True, timeout=10)
+        # Garante que segredos (.env, chaves) nunca entrem no checkpoint automático
+        subprocess.run(["git", "-C", str(proj_dir), "reset", "HEAD", "--", "*.env", ".env", "*.pem", "*.key"], capture_output=True, text=True, timeout=5)
+        cm = subprocess.run(
+            ["git", "-C", str(proj_dir), "commit", "-m", f"chore(studio): auto-checkpoint {project}"],
+            capture_output=True, text=True, timeout=15,
+        )
+        if cm.returncode == 0:
+            return "Checkpoint local + commit salvos automaticamente."
+    except Exception:
+        pass
+    return ""
+
+
+def _run_independent_qa(proj_dir: Path) -> str:
+    """Revisor independente pós-edição (0 tokens): roda check/sintaxe real se houve alteração."""
+    if not proj_dir.is_dir() or not (proj_dir / ".git").exists():
+        return ""
+    try:
+        st = subprocess.run(["git", "-C", str(proj_dir), "status", "--short"], capture_output=True, text=True, timeout=5)
+        changed = [ln[3:].strip() for ln in st.stdout.splitlines() if len(ln) > 3]
+        if not changed:
+            return ""
+        pkg = proj_dir / "package.json"
+        if pkg.is_file():
+            try:
+                scripts = (json.loads(pkg.read_text(encoding="utf-8")).get("scripts") or {})
+                if "check" in scripts:
+                    r = subprocess.run(["npm", "run", "check"], cwd=str(proj_dir), capture_output=True, text=True, timeout=45)
+                    return "\n\n🧪 **QA Independente:** `npm run check` aprovado." if r.returncode == 0 else f"\n\n⚠️ **QA Independente:** `npm run check` falhou ({(r.stderr or r.stdout).strip()[:180]})."
+            except Exception:
+                pass
+        py_files = [proj_dir / f for f in changed if f.endswith(".py") and (proj_dir / f).is_file()]
+        if py_files:
+            r = subprocess.run([sys.executable, "-m", "py_compile", *[str(p) for p in py_files[:10]]], capture_output=True, text=True, timeout=20)
+            return "\n\n🧪 **QA Independente:** sintaxe Python validada." if r.returncode == 0 else f"\n\n⚠️ **QA Independente:** erro Python ({(r.stderr or r.stdout).strip()[:180]})."
+    except Exception:
+        pass
+    return ""
+
+
+@app.post("/api/clear")
+async def clear_history(req: ClearReq, user_id: str = Depends(get_current_user)) -> dict:
+    cp_msg = ""
+    if req.project:
+        cp_msg = await asyncio.to_thread(_auto_checkpoint, USERS[user_id]["workspace"] / req.project, req.project)
+    fp = _history_file(user_id, req.project)
+    fp.unlink(missing_ok=True)
+    await hub.reset_all(user_id)
+    return {"ok": True, "project": req.project, "checkpoint": cp_msg}
+
+
+@app.get("/api/projects")
+async def list_projects(user_id: str = Depends(get_current_user)) -> dict:
+    ws = USERS[user_id]["workspace"]
+    ws.mkdir(parents=True, exist_ok=True)
+    repos = sorted(
+        p.name for p in ws.iterdir()
+        if p.is_dir() and not p.name.startswith(".") and ((p / ".git").exists() or p.name == "Assessor-Studio")
+    )
+    if not repos:
+        repos = sorted(p.name for p in ws.iterdir() if p.is_dir() and not p.name.startswith("."))
+    return {"projects": repos, "workspace": str(ws)}
+
+
+@app.get("/api/telemetry")
+async def telemetry(project: str = "", user_id: str = Depends(get_current_user)) -> dict:
+    oauth: dict[str, bool] = {}
+    for prov in ("claude", "gemini", "gpt"):
+        try:
+            _inst, authed, _det = provedores.detectar_cli_oauth(prov)
+            oauth[prov] = bool(authed)
+        except Exception:
+            oauth[prov] = False
+
+    svp_env = _load_env_file(USERS[user_id]["workspace"] / "studio-visual-pro" / ".env")
+    fal_active = bool(
+        os.getenv("FAL_KEY")
+        or STUDIO_ENV.get("FAL_KEY")
+        or BOT_ENV.get("FAL_KEY")
+        or svp_env.get("FAL_KEY")
+    )
+    media_ais: dict[str, bool] = {
+        "flux": fal_active,
+        "ideogram": fal_active,
+        "imagen3": fal_active,
+        "clarity": fal_active,
+        "kling": fal_active,
+    }
+    custos_path = ASSESSOR_ROOT / "dados" / "custos.json"
+    custos: dict = {}
+    if custos_path.exists():
+        try:
+            custos = json.loads(custos_path.read_text(encoding="utf-8"))
+        except Exception:
+            custos = {}
+
+    ws = USERS[user_id]["workspace"]
+    proj_status = ""
+    git_changes: list[str] = []
+    git_diff = ""
+    if project:
+        pdir = ws / project
+        st_file = pdir / "STATUS_ATUAL.md"
+        if st_file.exists():
+            proj_status = st_file.read_text(encoding="utf-8", errors="ignore")[:2500]
+        if (pdir / ".git").exists():
+            g = subprocess.run(["git", "-C", str(pdir), "status", "--short"], capture_output=True, text=True, timeout=5)
+            if g.returncode == 0:
+                git_changes = [ln for ln in g.stdout.splitlines() if ln.strip()][:25]
+            gd = subprocess.run(["git", "-C", str(pdir), "diff", "--no-color"], capture_output=True, text=True, timeout=5)
+            if gd.returncode == 0:
+                git_diff = gd.stdout[:5000]
+
+    return {
+        "oauth": oauth,
+        "media_ais": media_ais,
+        "custos": custos,
+        "project": project,
+        "status_atual": proj_status,
+        "git_changes": git_changes,
+        "git_diff": git_diff,
+    }
+
+
+@app.post("/api/git/commit")
+async def git_commit(req: CommitReq, user_id: str = Depends(get_current_user)) -> dict:
+    if not req.project:
+        raise HTTPException(status_code=400, detail="Selecione um projeto")
+    pdir = USERS[user_id]["workspace"] / req.project
+    if not (pdir / ".git").exists():
+        raise HTTPException(status_code=400, detail="Pasta não é um repositório Git")
+    msg = req.message.strip() or f"chore(studio): checkpoint {req.project}"
+    subprocess.run(["git", "-C", str(pdir), "add", "-A"], capture_output=True, text=True, timeout=10)
+    res = subprocess.run(["git", "-C", str(pdir), "commit", "-m", msg], capture_output=True, text=True, timeout=15)
+    out = (res.stdout or res.stderr or "").strip()
+    if res.returncode != 0 and "nothing to commit" not in out.lower():
+        raise HTTPException(status_code=400, detail=out[:300] or "Erro no commit")
+    return {"ok": True, "output": out[:400]}
+
+
+@app.websocket("/ws")
+async def ws_endpoint(ws: WebSocket) -> None:
+    uid = _verify_session(ws.cookies.get("studio_session"))
+    if not uid:
+        await ws.close(code=4401)
+        return
+    await hub.connect(uid, ws)
+    try:
+        await hub.reset_all(uid)
+        while True:
+            await ws.receive_text()
+    except WebSocketDisconnect:
+        hub.disconnect(uid, ws)
+
+
+@app.post("/api/upload")
+async def upload_file(
+    file: UploadFile = File(...),
+    project: str = "",
+    user_id: str = Depends(get_current_user),
+) -> dict:
+    ws_root = USERS[user_id]["workspace"]
+    proj_dir = (ws_root / project) if project else ws_root
+    if not proj_dir.exists():
+        proj_dir = ws_root
+    up_dir = proj_dir / ".studio_uploads"
+    up_dir.mkdir(parents=True, exist_ok=True)
+    orig = Path(file.filename or "anexo.bin").name
+    safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in orig)
+    dest = up_dir / f"{int(time.time())}_{safe}"
+    data = await file.read()
+    dest.write_bytes(data)
+    is_img = dest.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+    return {"ok": True, "path": str(dest), "name": orig, "is_image": is_img, "size": len(data)}
+
+
+@app.post("/api/tts")
+async def text_to_speech(req: TtsReq, user_id: str = Depends(get_current_user)) -> Response:
+    clean = req.text.strip()[:900]
+    if not clean:
+        raise HTTPException(status_code=400, detail="Texto vazio")
+    if not OPENAI_API_KEY:
+        raise HTTPException(status_code=503, detail="OPENAI_API_KEY não configurada")
+    from openai import OpenAI
+
+    def _gen() -> bytes:
+        client = OpenAI(api_key=OPENAI_API_KEY)
+        resp = client.audio.speech.create(model="gpt-4o-mini-tts", voice=req.voice or "ash", input=clean, speed=1.2)
+        return resp.read()
+
+    audio_bytes = await asyncio.to_thread(_gen)
+    return Response(content=audio_bytes, media_type="audio/mpeg")
+
+
+@app.post("/api/transcribe")
+async def transcribe_audio(
+    file: UploadFile = File(...),
+    user_id: str = Depends(get_current_user),
+) -> dict:
+    if not OPENAI_API_KEY:
+        raise HTTPException(status_code=503, detail="OPENAI_API_KEY não configurada")
+    from openai import OpenAI
+
+    client = OpenAI(api_key=OPENAI_API_KEY)
+    suffix = Path(file.filename or "audio.webm").suffix or ".webm"
+    data = await file.read()
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        tmp.write(data)
+        tmp_path = Path(tmp.name)
+    try:
+        with tmp_path.open("rb") as f:
+            tr = client.audio.transcriptions.create(model="whisper-1", file=f, language="pt")
+        return {"text": (tr.text or "").strip()}
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def _build_project_context(proj_dir: Path) -> str:
+    """Lê contexto imediato da pasta (arquivos, STATUS_ATUAL.md, MAPA.md) para resposta instantânea."""
+    partes: list[str] = []
+    try:
+        itens = sorted(p.name + ("/" if p.is_dir() else "") for p in proj_dir.iterdir() if not p.name.startswith("."))[:30]
+        if itens:
+            partes.append("Arquivos/Pastas: " + ", ".join(itens))
+    except Exception:
+        pass
+    for fname in ("STATUS_ATUAL.md", "MAPA.md"):
+        fpath = proj_dir / fname
+        if fpath.is_file():
+            try:
+                txt = fpath.read_text(encoding="utf-8", errors="ignore").strip()[:1600]
+                if txt:
+                    partes.append(f"--- {fname} ---\n{txt}")
+            except Exception:
+                pass
+    return "\n\n".join(partes)
+
+
+_QUOTA_PATTERNS = ("rate limit", "quota", "429", "credit balance", "overloaded", "exhausted", "limit exceeded")
+
+
+def _is_quota_error(text: str) -> bool:
+    low = (text or "").lower()
+    return any(p in low for p in _QUOTA_PATTERNS)
+
+
+def _run_llm_sync(prompt: str, cwd: Path) -> tuple[str, str]:
+    """Executa usando CLIs OAuth Pro em cascata (pula automaticamente se houver erro de cota) com fallback para MotorMultiLLM."""
+    for prov in ("claude", "gemini", "gpt"):
+        try:
+            _inst, authed, _det = provedores.detectar_cli_oauth(prov)
+            if authed:
+                res = provedores.chamar_cli_oauth(prov, prompt, timeout=420, cwd=cwd)
+                if res.sucesso and res.texto and not _is_quota_error(res.texto):
+                    return res.texto.strip(), f"{prov}-oauth"
+        except Exception:
+            continue
+    motor = provedores.MotorMultiLLM()
+    res = motor.executar_com_fallback(prompt)
+    if res.sucesso and res.texto:
+        return res.texto.strip(), res.modelo or res.provedor
+    return f"Não consegui resposta dos provedores ({res.erro_detalhe or 'sem detalhe'}).", "erro"
+
+
+def _auto_detect_project(texto: str, ws_root: Path, current: str) -> str:
+    """Detecta automaticamente o projeto citado no áudio/texto para o usuário não precisar clicar."""
+    if current:
+        return current
+    low = texto.lower()
+    repos = sorted(
+        (p.name for p in ws_root.iterdir() if p.is_dir() and not p.name.startswith(".") and ((p / ".git").exists() or p.name == "Assessor-Studio")),
+        key=len,
+        reverse=True,
+    )
+    for name in repos:
+        norm = name.lower()
+        variants = {norm, norm.replace("-", " "), norm.replace("_", " ")}
+        if any(v in low for v in variants):
+            return name
+    return ""
+
+
+@app.post("/api/chat")
+async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
+    texto = req.message.strip()
+    if not texto:
+        raise HTTPException(status_code=400, detail="Mensagem vazia")
+
+    ws_root = USERS[user_id]["workspace"]
+    detected_proj = _auto_detect_project(texto, ws_root, req.project)
+    proj_dir = (ws_root / detected_proj) if detected_proj else ws_root
+    if not proj_dir.exists():
+        proj_dir = ws_root
+        detected_proj = ""
+
+    # 1. Guardião pré-cheque (0 tokens)
+    ver_pre = guardiao.verificar_pedido(texto)
+    if ver_pre.nivel == "bloqueado":
+        await hub.emit(user_id, "guardiao", "alert", f"Bloqueado: {', '.join(ver_pre.motivos)}")
+        return {"reply": f"🛡️ Bloqueado pelo Guardião Matrix: {', '.join(ver_pre.motivos)}", "model": "guardiao"}
+
+    # 2. Arquiteto Matrix (0 tokens)
+    await hub.emit(user_id, "arquiteto", "working", "Analisando seu pedido...")
+    await hub.emit_progress(user_id, f"⏳ Recebido! Analisando pedido em {detected_proj or 'Projetos'}...")
+    route = arquiteto.classify(texto)
+    intencao = route.intent
+    await hub.emit(user_id, "arquiteto", "done", f"Intenção: {intencao}")
+
+    # 3. AI Selector (0 tokens)
+    await hub.emit(user_id, "seletor", "working", "Escolhendo melhor IA...")
+    sel = seletor.escolher(route.tier, route.complexity, risco="baixo", intent=intencao)
+    camada = sel.tier or "oauth-pro"
+    await hub.emit(user_id, "seletor", "done", f"Camada: {camada}")
+
+    # 4. Programador Sênior (OAuth Pro com acesso total à pasta, histórico ampliado e regras reais de ambiente)
+    await hub.emit(user_id, "programador", "working", f"Trabalhando em {detected_proj or 'Projetos'}...")
+    await hub.emit_progress(user_id, f"⚙️ Sênior executando em {detected_proj or 'Projetos'}...")
+    ctx_projeto = _build_project_context(proj_dir)
+    hist_recente = _load_history(user_id, detected_proj)[-12:]
+    hist_txt = ""
+    if hist_recente:
+        linhas_h = [f"{'Usuário' if m.get('who') == 'user' else 'Assessor'}: {str(m.get('text', ''))[:800]}" for m in hist_recente]
+        hist_txt = "\n\n[HISTÓRICO RECENTE DESTE PROJETO]\n" + "\n".join(linhas_h)
+    anexos_txt = ""
+    if req.attachments:
+        anexos_txt = "\n\n[ANEXOS ENVIADOS PELO USUÁRIO — leia/analise diretamente no disco]\n" + "\n".join(f"- {p}" for p in req.attachments)
+    prompt_senior = (
+        f"[PROJETO: {detected_proj or 'Geral'} | PASTA DE TRABALHO (cwd): {proj_dir}]\n"
+        f"Você tem acesso total de leitura, edição, git e execução nesta pasta (100% autônomo).\n"
+        f"AMBIENTE REAL E GATE DE QUALIDADE (OBRIGATÓRIO):\n"
+        f"- O usuário acessa pelo iPhone via Tailscale (IP privado deste servidor: 100.82.176.70 / host: connect-projetos.tail9dcf54.ts.net).\n"
+        f"- PROIBIDO entregar link http://127.0.0.1 ou http://localhost para o usuário abrir no iPhone. Sempre suba/configure bind em 100.82.176.70 (ou 0.0.0.0) e entregue o link real testado.\n"
+        f"- SMOKE TEST OBRIGATÓRIO: antes de dizer que algo está pronto ou funcionando, execute validação real (testes automatizados + curl real na URL/porta entregue) e reporte o HTTP/resultado real.\n"
+        f"REGRAS RÍGIDAS DE COMUNICAÇÃO (ZERO ENROLAÇÃO — ULTRA-RESUMIDO E PRÁTICO):\n"
+        f"- PROIBIDO textão, parágrafos longos, explicações teóricas ou colar código/logs no chat.\n"
+        f"- Seja direto, inteligente e prático: máximo 1 frase curta por tópico.\n"
+        f"- Use SEMPRE a divisão visual por blocos com ícone + TÍTULO EM CAIXA ALTA + bullets `• **Rótulo:** texto curto`:\n"
+        f"  📌 **DIAGNÓSTICO / STATUS**\n"
+        f"  • **Resumo:** estado real em 1 linha.\n"
+        f"  ✅ **O QUE FOI FEITO**\n"
+        f"  • **Ação:** o que foi executado/validado em 1 linha (2 a 3 bullets no máximo).\n"
+        f"  ➡️ **PRÓXIMOS PASSOS**\n"
+        f"  • Ação seguinte em 1 linha (só se houver).\n"
+        f"- Para perguntas simples/rápidas: responda em 2 a 4 linhas diretas com bullets em negrito.\n"
+        f"- Regras de Engenheiro Sênior: dúvida = responda sem mexer no código; pedido = execute tudo, valide e entregue pronto.\n"
+        f"- [AUDITORIA OBRIGATÓRIA ao final] Confirme sintaxe, testes e ausência de segredos; responda só com o resultado resumido.\n\n"
+        f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
+        f"[PEDIDO DO USUÁRIO]\n{texto}"
+    )
+    user_meta = f"📁 {detected_proj}" if detected_proj else ""
+    _append_history(user_id, detected_proj, "user", texto, user_meta)
+    t0 = time.time()
+    reply, used_model = await asyncio.to_thread(_run_llm_sync, prompt_senior, proj_dir)
+    dur = round(time.time() - t0, 1)
+    await hub.emit(user_id, "programador", "done", f"Concluído ({used_model}, {dur}s)", {"model": used_model})
+
+    # 5. Guardião Pós-Edição + QA Independente + Auto-Correção em Sandbox (nunca entregar erro)
+    await hub.emit(user_id, "guardiao", "working", "Auditando sintaxe e raiz...")
+    await hub.emit_progress(user_id, "🛡️ Guardião e QA Independente validando em sandbox...")
+    alerta_guardiao = ""
+    qa_badge = ""
+    if detected_proj and proj_dir.is_dir():
+        val = guardiao.validar_projeto_pos_edicao(proj_dir, auto_rollback=True)
+        if not val.get("ok"):
+            rb = ", ".join(val.get("rolled_back") or []) or "nenhum"
+            alerta_guardiao = f"\n\n⚠️ [Guardião Sênior] Erro de sintaxe revertido automaticamente ({rb})."
+            await hub.emit(user_id, "guardiao", "alert", f"Rollback em {rb}!")
+        else:
+            qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
+            if "⚠️" in qa_badge:
+                await hub.emit(user_id, "programador", "working", "Corrigindo erro em sandbox...")
+                await hub.emit_progress(user_id, "🔄 QA detectou falha — corrigindo automaticamente em sandbox antes de entregar...")
+                fix_prompt = (
+                    f"{prompt_senior}\n\n"
+                    f"[AUTO-CORREÇÃO OBRIGATÓRIA EM SANDBOX]\n"
+                    f"A validação independente falhou com:\n{qa_badge}\n"
+                    f"Corrija o erro agora, valide novamente e entregue apenas o resultado 100% funcional."
+                )
+                reply, used_model = await asyncio.to_thread(_run_llm_sync, fix_prompt, proj_dir)
+                qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
+                await hub.emit(user_id, "programador", "done", "Auto-correção concluída")
+            await hub.emit(user_id, "guardiao", "done", "Sintaxe e QA OK ✅")
+    else:
+        await hub.emit(user_id, "guardiao", "done", "Verificação OK ✅")
+
+    # 6. Mentalista (telemetria)
+    await hub.emit(user_id, "mentalista", "working", "Registrando aprendizado...")
+    try:
+        mentalista.registrar_execucao(intencao, str(camada), used_model, used_model != "erro", 1, dur)
+    except Exception:
+        pass
+    await hub.emit(user_id, "mentalista", "done", "Memória atualizada!")
+
+    final_reply = reply + alerta_guardiao + qa_badge
+    hist_atual = _load_history(user_id, detected_proj)
+    if len(hist_atual) >= 40:
+        cp_note = await asyncio.to_thread(_auto_checkpoint, proj_dir, detected_proj) if detected_proj else ""
+        _history_file(user_id, detected_proj).unlink(missing_ok=True)
+        extra = f" {cp_note}" if cp_note else ""
+        final_reply += f"\n\n🧹 *Limpeza automática de contexto aplicada (20 turnos).{extra}*"
+    _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
+    asyncio.create_task(_delayed_idle(user_id))
+    return {"reply": final_reply, "model": used_model, "intent": intencao, "duration": dur, "project": detected_proj}
+
+
+async def _delayed_idle(user_id: str) -> None:
+    await asyncio.sleep(5)
+    await hub.reset_all(user_id)
+
+
+@app.get("/api/project-agents")
+async def project_agents(project: str = "", user_id: str = Depends(get_current_user)) -> dict:
+    """Retorna o time de agentes do projeto selecionado (subordinado à Direção Geral)."""
+    if not project:
+        return {"project": "", "agents": []}
+    pdir = USERS[user_id]["workspace"] / project
+    found: list[dict[str, str]] = []
+    # Detecta agentes/módulos reais se existirem na pasta do projeto (.py, .ts, .mjs, .js)
+    friendly_names = {
+        "artDirectorAgent": "Diretor Arte",
+        "mediaProducerAgent": "Produtor IA",
+        "qaReviewerAgent": "QA Visual",
+        "showcaseBuilderAgent": "Showcase Web",
+    }
+    for sub in ("agentes", "agents", "src/agents", "src/agentes", "assessor"):
+        sdir = pdir / sub
+        if sdir.is_dir():
+            files = sorted(
+                f for f in sdir.iterdir()
+                if f.is_file() and f.suffix in {".py", ".ts", ".mjs", ".js"}
+                and not f.stem.startswith("_") and f.stem != "index"
+            )
+            for f in files:
+                label = friendly_names.get(f.stem) or f.stem.replace("_", " ").replace("-", " ").title()[:14]
+                found.append({"name": label, "role": "Especialista"})
+            if found:
+                break
+    if not found:
+        found = [
+            {"name": "Dev Squad", "role": "Execução"},
+            {"name": "UI / Produto", "role": "Interface"},
+            {"name": "QA / Testes", "role": "Validação"},
+        ]
+    project_urls = {
+        "studio-visual-pro": "http://100.82.176.70:4173/",
+        "Pulpito-IASD": "http://100.82.176.70:4185/",
+        "Assessor-Studio": "https://connect-projetos.tail9dcf54.ts.net:8787/",
+    }
+    return {"project": project, "agents": found[:4], "app_url": project_urls.get(project, "")}
+
+
+@app.get("/")
+async def index() -> FileResponse:
+    return FileResponse(
+        STATIC_DIR / "index.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )

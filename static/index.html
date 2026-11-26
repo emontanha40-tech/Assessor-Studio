@@ -189,22 +189,25 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
-    /* Executive Chat */
+    /* Telegram-Inspired Chat Theme */
     .chat {
-      flex: 1; overflow-y: auto; padding: 6px 14px 12px;
+      flex: 1; overflow-y: auto; padding: 10px 14px 14px;
       display: flex; flex-direction: column; gap: 10px;
+      background: linear-gradient(160deg, #dbe9d8 0%, #c8dfc6 52%, #d8e7d2 100%);
     }
     .msg {
-      max-width: 88%; padding: 12px 15px; border-radius: 18px; font-size: 14px; line-height: 1.55;
+      max-width: 88%; padding: 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.5;
       white-space: pre-wrap; word-break: break-word; letter-spacing: -0.008em;
     }
     .msg.user {
-      align-self: flex-end; background: var(--brand-dark); color: #ffffff;
-      border-bottom-right-radius: 5px; box-shadow: 0 4px 12px rgba(17, 24, 39, 0.14);
+      align-self: flex-end; background: #e2ffc7; color: #142615;
+      border: 1px solid #cdeeb0; border-bottom-right-radius: 5px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
     }
     .msg.bot {
-      align-self: flex-start; background: var(--surface); color: var(--text);
-      border: 1px solid var(--border); border-bottom-left-radius: 5px; box-shadow: var(--shadow-sm);
+      align-self: flex-start; background: #ffffff; color: #18181b;
+      border: 1px solid rgba(15, 23, 42, 0.06); border-bottom-left-radius: 5px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.07);
       white-space: normal;
     }
     .msg.bot .sec-head {
@@ -230,8 +233,8 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
       background: #f4f4f5; color: #0f766e; padding: 1px 5px; border-radius: 5px;
     }
-    .msg .meta { font-size: 10px; color: var(--muted); margin-top: 6px; font-weight: 500; }
-    .msg.user .meta { color: rgba(255,255,255,.7); }
+    .msg .meta { font-size: 10px; color: #64748b; margin-top: 6px; font-weight: 500; text-align: right; }
+    .msg.user .meta { color: #3f7a44; }
 
     /* Attachments */
     .attach-preview { display: none; flex-wrap: wrap; gap: 6px; padding: 4px 16px 4px; }
@@ -1079,12 +1082,13 @@
       const metaParts = [];
       if (currentProject) metaParts.push(currentProject);
       if (attachLabels) metaParts.push(attachLabels);
-      addMsg(finalMsg, 'user', metaParts.join(' • '));
+      const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      addMsg(finalMsg, 'user', `${metaParts.length ? metaParts.join(' • ') + ' • ' : ''}${nowStr} ✓✓`);
 
       if (liveProgressEl) liveProgressEl.remove();
       liveProgressEl = document.createElement('div');
       liveProgressEl.className = 'msg bot';
-      liveProgressEl.innerHTML = formatBotHtml('⏳ Recebido! Iniciando equipe...');
+      liveProgressEl.innerHTML = formatBotHtml(`⏳ **Recebido!** Estimativa: 10 a 40 segundos.\n*${finalMsg.slice(0, 140)}*`);
       const chatBox = document.getElementById('chat');
       chatBox.appendChild(liveProgressEl);
       chatBox.scrollTop = chatBox.scrollHeight;
@@ -1102,8 +1106,9 @@
             document.querySelectorAll('.proj-chip').forEach(el => el.classList.toggle('active', el.dataset.proj === currentProject));
             loadProjectOffice(currentProject);
           }
-          addMsg(d.reply, 'bot', `⏱️ ${d.duration || 0}s • ${d.model || 'assessor'}`);
-          speakText(d.reply);
+          const botTime = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          addMsg(d.reply, 'bot', `⏱️ ${d.duration || 0}s • ${d.model || 'assessor'} • ${botTime}`);
+          speakText(d.voice_text || d.reply);
           loadTelemetry();
         } else {
           addMsg(d.detail || 'Erro ao processar pedido', 'bot');

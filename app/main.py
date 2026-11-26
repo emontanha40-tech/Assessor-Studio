@@ -587,17 +587,17 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         f"- O usuário acessa pelo iPhone via Tailscale (IP privado deste servidor: 100.82.176.70 / host: connect-projetos.tail9dcf54.ts.net).\n"
         f"- PROIBIDO entregar link http://127.0.0.1 ou http://localhost para o usuário abrir no iPhone. Sempre suba/configure bind em 100.82.176.70 (ou 0.0.0.0) e entregue o link real testado.\n"
         f"- SMOKE TEST OBRIGATÓRIO: antes de dizer que algo está pronto ou funcionando, execute validação real (testes automatizados + curl real na URL/porta entregue) e reporte o HTTP/resultado real.\n"
-        f"REGRAS RÍGIDAS DE COMUNICAÇÃO (ZERO ENROLAÇÃO — ULTRA-RESUMIDO E PRÁTICO):\n"
-        f"- PROIBIDO textão, parágrafos longos, explicações teóricas ou colar código/logs no chat.\n"
-        f"- Seja direto, inteligente e prático: máximo 1 frase curta por tópico.\n"
-        f"- Use SEMPRE a divisão visual por blocos com ícone + TÍTULO EM CAIXA ALTA + bullets `• **Rótulo:** texto curto`:\n"
-        f"  📌 **DIAGNÓSTICO / STATUS**\n"
-        f"  • **Resumo:** estado real em 1 linha.\n"
-        f"  ✅ **O QUE FOI FEITO**\n"
-        f"  • **Ação:** o que foi executado/validado em 1 linha (2 a 3 bullets no máximo).\n"
-        f"  ➡️ **PRÓXIMOS PASSOS**\n"
-        f"  • Ação seguinte em 1 linha (só se houver).\n"
-        f"- Para perguntas simples/rápidas: responda em 2 a 4 linhas diretas com bullets em negrito.\n"
+        f"REGRAS OBRIGATÓRIAS DE RESPOSTA (ESTILO TELEGRAM — ZERO ENROLAÇÃO):\n"
+        f"1. NUNCA envie código, comandos longos ou logs brutos (só se o usuário pedir).\n"
+        f"2. Divida sua resposta em EXATAMENTE duas partes separadas pela linha ---VOZ---:\n"
+        f"   - ANTES de ---VOZ--- (TEXTO NA TELA): organize em blocos limpos com ícone + título em **negrito** e bullets curtos `• **Rótulo:** texto curto`:\n"
+        f"     📌 **DIAGNÓSTICO / STATUS**\n"
+        f"     • ...\n"
+        f"     ✅ **O QUE FOI FEITO**\n"
+        f"     • ...\n"
+        f"     ➡️ **PRÓXIMOS PASSOS**\n"
+        f"     • ...\n"
+        f"   - DEPOIS de ---VOZ--- (RESUMO FALADO): escreva APENAS 2 a 3 frases curtas em tom natural de parceiro no WhatsApp resumindo o resultado e o próximo passo (sem ler listas nem código).\n"
         f"- Regras de Engenheiro Sênior: dúvida = responda sem mexer no código; pedido = execute tudo, valide e entregue pronto.\n"
         f"- [AUDITORIA OBRIGATÓRIA ao final] Confirme sintaxe, testes e ausência de segredos; responda só com o resultado resumido.\n\n"
         f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
@@ -606,7 +606,30 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     user_meta = f"📁 {detected_proj}" if detected_proj else ""
     _append_history(user_id, detected_proj, "user", texto, user_meta)
     t0 = time.time()
-    reply, used_model = await asyncio.to_thread(_run_llm_sync, prompt_senior, proj_dir)
+
+    async def _heartbeat(stop_ev: asyncio.Event) -> None:
+        steps = [
+            (12, "⚙️ Ainda trabalhando na missão, validando os arquivos..."),
+            (30, "🚀 Missão longa em andamento — executando etapas e testes..."),
+            (60, "🧪 Conferindo resultados e preparando entrega final..."),
+        ]
+        elapsed = 0
+        for wait_s, msg in steps:
+            delta = wait_s - elapsed
+            try:
+                await asyncio.wait_for(stop_ev.wait(), timeout=delta)
+                return
+            except asyncio.TimeoutError:
+                elapsed = wait_s
+                await hub.emit_progress(user_id, msg)
+
+    stop_hb = asyncio.Event()
+    hb_task = asyncio.create_task(_heartbeat(stop_hb))
+    try:
+        reply, used_model = await asyncio.to_thread(_run_llm_sync, prompt_senior, proj_dir)
+    finally:
+        stop_hb.set()
+        hb_task.cancel()
     dur = round(time.time() - t0, 1)
     await hub.emit(user_id, "programador", "done", f"Concluído ({used_model}, {dur}s)", {"model": used_model})
 
@@ -647,6 +670,12 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         pass
     await hub.emit(user_id, "mentalista", "done", "Memória atualizada!")
 
+    voice_summary = ""
+    if "---VOZ---" in reply:
+        text_part, voice_part = reply.split("---VOZ---", 1)
+        reply = text_part.strip()
+        voice_summary = voice_part.strip()
+
     final_reply = reply + alerta_guardiao + qa_badge
     hist_atual = _load_history(user_id, detected_proj)
     if len(hist_atual) >= 40:
@@ -656,7 +685,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         final_reply += f"\n\n🧹 *Limpeza automática de contexto aplicada (20 turnos).{extra}*"
     _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
     asyncio.create_task(_delayed_idle(user_id))
-    return {"reply": final_reply, "model": used_model, "intent": intencao, "duration": dur, "project": detected_proj}
+    return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "intent": intencao, "duration": dur, "project": detected_proj}
 
 
 async def _delayed_idle(user_id: str) -> None:

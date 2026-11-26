@@ -348,6 +348,7 @@
   <div class="proj-bar" id="projBar">
     <button class="proj-chip active" onclick="selectProject('')">Geral</button>
   </div>
+  <div id="quickAppBar" style="display:none;padding:0 16px 8px;gap:8px;align-items:center;flex-wrap:wrap;flex-shrink:0;"></div>
 
   <div class="main-grid">
     <!-- TAB 1: Início (Escritório + Chat) -->
@@ -837,9 +838,11 @@
 
     async function loadProjectOffice(proj) {
       const bar = document.getElementById('projOfficeBar');
+      const quickBar = document.getElementById('quickAppBar');
       if (!proj) {
         SUB_AGENTS = [];
         bar.classList.remove('visible');
+        if (quickBar) { quickBar.style.display = 'none'; quickBar.innerHTML = ''; }
         return;
       }
       const r = await fetch(`/api/project-agents?project=${encodeURIComponent(proj)}`);
@@ -853,6 +856,18 @@
           appLink.style.display = 'inline-flex';
         } else {
           appLink.style.display = 'none';
+        }
+      }
+      if (quickBar) {
+        if (d.app_url) {
+          const extra = proj === 'studio-visual-pro'
+            ? `<a href="${d.app_url}showcase" target="_blank" rel="noopener" style="padding:6px 12px;border-radius:999px;background:#111827;color:#fff;font-size:12px;font-weight:700;text-decoration:none;">✨ Showcase ↗</a>`
+            : '';
+          quickBar.innerHTML = `<a href="${d.app_url}" target="_blank" rel="noopener" style="padding:6px 14px;border-radius:999px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;text-decoration:none;box-shadow:var(--shadow-sm);">🚀 Abrir App • ${proj} ↗</a>${extra}`;
+          quickBar.style.display = 'flex';
+        } else {
+          quickBar.style.display = 'none';
+          quickBar.innerHTML = '';
         }
       }
       const palette = [

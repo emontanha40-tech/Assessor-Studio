@@ -1115,27 +1115,31 @@
     </div>
   </div>
 
-    <!-- TAB CEO: Chat limpo e direto com o CEO Executivo -->
-    <div class="view" id="view-ceo" style="padding:12px 14px 18px;overflow-y:auto;">
-      <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto;min-height:calc(100vh - 110px);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+    <!-- TAB CEO: Chat fixo e harmonizado pixel-a-pixel com o chat de programação -->
+    <div class="view" id="view-ceo" style="padding:0;overflow:hidden;">
+      <div style="display:flex;flex-direction:column;height:100%;width:100%;max-width:860px;margin:0 auto;overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;">
           <div>
-            <div style="font-size:15px;font-weight:800;color:var(--text);">CEO Executivo</div>
-            <div style="font-size:12px;color:var(--muted);">Comando estratégico, reuniões e despacho direto para os departamentos.</div>
+            <div style="font-size:14px;font-weight:800;color:var(--text);">CEO Executivo</div>
+            <div style="font-size:11.5px;color:var(--muted);">Comando estratégico, reuniões e despacho para o time.</div>
           </div>
-          <span style="font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#ecfdf5;color:#059669;">● Online</span>
+          <span style="font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#ecfdf5;color:#059669;flex-shrink:0;">● Online</span>
         </div>
-        <div id="ceoMsgs" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;">
-          <div style="align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface-soft);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);">Olá, Eduardo. Sou o <strong>CEO Executivo da Connect</strong>. Pode falar suas ideias, pedir balanço ou me dizer o que quer construir que eu organizo e despacho para o time.</div>
+        <div id="ceoMsgs" style="flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch;">
+          <div style="align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);">Olá, Eduardo. Sou o <strong>CEO Executivo da Connect</strong>. Pode falar suas ideias, pedir balanço ou me dizer o que quer construir que eu organizo e despacho para o time.</div>
         </div>
-        <div style="display:flex;gap:6px;align-items:flex-end;">
-          <button type="button" id="ceoMicBtn" onclick="dictateCeoMsg()" title="Falar com o CEO" style="width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);cursor:pointer;display:grid;place-items:center;flex-shrink:0;">🎙️</button>
-          <textarea id="ceoInput" rows="1" placeholder="Fale com o CEO..." style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);font-family:inherit;font-size:16px;resize:none;max-height:110px;overflow-y:auto;" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,110)+'px'"></textarea>
-          <button type="button" onclick="openVoiceLive()" title="Voz ao vivo em tempo real" style="width:40px;height:40px;border-radius:12px;border:none;background:#0f172a;color:#fff;cursor:pointer;display:grid;place-items:center;flex-shrink:0;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="6" x2="8" y2="18"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
+        <footer class="composer" style="flex-shrink:0;">
+          <button type="button" class="btn-ico" id="ceoMicBtn" onclick="dictateCeoMsg()" title="Falar com o CEO">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
           </button>
-          <button type="button" onpointerdown="event.preventDefault(); sendCeoMsg();" style="height:40px;padding:0 15px;border-radius:12px;border:none;background:var(--brand-dark);color:#fff;font-weight:800;font-size:13px;cursor:pointer;flex-shrink:0;">Enviar ▶</button>
-        </div>
+          <textarea id="ceoInput" rows="1" enterkeyhint="send" autocomplete="off" placeholder="Fale com o CEO..." style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-family:inherit;font-size:16px;line-height:1.38;max-height:110px;overflow-y:auto;resize:none;padding:6px 4px;color:inherit;" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,110)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendCeoMsg();}"></textarea>
+          <button type="button" class="btn-ico btn-voice-live" onclick="openVoiceLive()" title="Voz ao vivo em tempo real">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="6" x2="8" y2="18"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
+          </button>
+          <button type="button" class="btn-ico btn-send" onpointerdown="event.preventDefault(); sendCeoMsg();">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          </button>
+        </footer>
       </div>
     </div>
 

@@ -924,7 +924,7 @@
 
   <header>
     <div class="greeting">
-      <div class="tg-avatar">A</div>
+      <div class="tg-avatar" id="headerAvatar" onclick="openProfileModal()" title="Perfil da Conta" style="cursor:pointer;overflow:hidden;">A</div>
       <div class="tg-meta">
         <div style="display:flex;align-items:center;gap:6px;">
           <span class="brand-title">Connect</span>
@@ -1363,6 +1363,29 @@
           <button type="button" id="agDirectMicBtn" onclick="dictateToAgent()" title="Ditar por voz" style="width:38px;height:38px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;display:grid;place-items:center;flex-shrink:0;">🎙️</button>
           <button type="button" onclick="sendDirectToAgent()" title="Enviar comando supervisionado" style="height:38px;padding:0 14px;border-radius:11px;border:none;background:var(--brand-dark);color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;">Enviar ▶</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Perfil da Conta (Avatar clicável) -->
+  <div id="profileModal" onclick="if(event.target===this) closeProfileModal()" style="display:none;position:fixed;inset:0;z-index:1250;background:rgba(15,23,42,0.55);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
+    <div style="width:100%;max-width:380px;background:var(--surface);border-radius:20px;border:1px solid var(--border);box-shadow:0 24px 48px rgba(15,23,42,0.28);padding:18px;display:flex;flex-direction:column;gap:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div style="font-size:15px;font-weight:800;color:var(--text);">Perfil da Conta</div>
+        <button type="button" onclick="closeProfileModal()" style="width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--surface-soft);cursor:pointer;">✕</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div id="profAvatarPrev" style="width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#0284c7,#0f172a);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;overflow:hidden;flex-shrink:0;">E</div>
+        <label style="font-size:12px;font-weight:700;color:#0284c7;cursor:pointer;padding:7px 12px;border-radius:999px;border:1px solid rgba(2,132,199,.35);">
+          📷 Escolher Foto
+          <input type="file" id="profPhotoIn" accept="image/*" style="display:none" onchange="onProfilePhotoChange(this)" />
+        </label>
+      </div>
+      <input id="profNameIn" type="text" placeholder="Seu nome (ex: Eduardo Extraordinário)" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:14px;" />
+      <input id="profEmailIn" type="email" placeholder="E-mail GitHub (ex: emontanha40@gmail.com)" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:14px;" />
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <button type="button" onclick="saveProfileModal()" style="flex:1;padding:10px;border:0;border-radius:11px;background:var(--brand-dark);color:#fff;font-weight:800;font-size:13px;cursor:pointer;">Salvar Perfil</button>
+        <button type="button" onclick="if(typeof doLogout==='function'){doLogout();}else{document.getElementById('loginOverlay').style.display='flex';closeProfileModal();}" style="padding:10px 14px;border:1px solid #fecaca;border-radius:11px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:13px;cursor:pointer;">Sair</button>
       </div>
     </div>
   </div>
@@ -2082,6 +2105,61 @@
       rec.onend = () => { if (btn) btn.textContent = '🎙️'; };
       rec.start();
     }
+
+    function loadSavedProfile() {
+      try {
+        const p = JSON.parse(localStorage.getItem('connect_user_profile') || '{}');
+        const av = document.getElementById('headerAvatar');
+        const pv = document.getElementById('profAvatarPrev');
+        const initials = (p.name || 'Eduardo').trim().slice(0, 1).toUpperCase() || 'E';
+        if (p.photo) {
+          const img = `<img src="${p.photo}" alt="Perfil" style="width:100%;height:100%;object-fit:cover;display:block;">`;
+          if (av) av.innerHTML = img;
+          if (pv) pv.innerHTML = img;
+        } else {
+          if (av) av.textContent = initials;
+          if (pv) pv.textContent = initials;
+        }
+        const ni = document.getElementById('profNameIn');
+        const ei = document.getElementById('profEmailIn');
+        if (ni) ni.value = p.name || 'Eduardo Extraordinário';
+        if (ei) ei.value = p.email || 'emontanha40-tech@github.com';
+      } catch {}
+    }
+    function openProfileModal() {
+      loadSavedProfile();
+      const m = document.getElementById('profileModal');
+      if (m) m.style.display = 'flex';
+    }
+    function closeProfileModal() {
+      const m = document.getElementById('profileModal');
+      if (m) m.style.display = 'none';
+    }
+    function onProfilePhotoChange(inp) {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const p = JSON.parse(localStorage.getItem('connect_user_profile') || '{}');
+          p.photo = rd.result;
+          localStorage.setItem('connect_user_profile', JSON.stringify(p));
+          loadSavedProfile();
+        } catch {}
+      };
+      rd.readAsDataURL(f);
+    }
+    function saveProfileModal() {
+      try {
+        const p = JSON.parse(localStorage.getItem('connect_user_profile') || '{}');
+        p.name = (document.getElementById('profNameIn')?.value || '').trim();
+        p.email = (document.getElementById('profEmailIn')?.value || '').trim();
+        localStorage.setItem('connect_user_profile', JSON.stringify(p));
+        loadSavedProfile();
+      } catch {}
+      closeProfileModal();
+    }
+    setTimeout(loadSavedProfile, 120);
 
     function showReposView() {
       document.getElementById('view-ceo')?.classList.remove('active');

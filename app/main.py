@@ -2850,6 +2850,20 @@ async def backoffice_disparo(request: Request, user_id: str = Depends(get_curren
     return await asyncio.to_thread(agendar_disparo, await request.json())
 
 
+@app.get("/api/system/can-restart")
+async def system_can_restart() -> dict:
+    """Trava de Restart Seguro (Graceful Drain): informa se há jobs ativos antes de reiniciar."""
+    running_mem = [jid for jid, j in CHAT_JOBS.items() if j.get("status") == "running"]
+    return {"can_restart": len(running_mem) == 0, "running_jobs": len(running_mem), "job_ids": running_mem}
+
+
+@app.post("/api/missions/plan")
+async def create_mission_plan(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    """Agente Gerente de Missões & Produto (PM IA): gera plano completo de missão com squad, custo e blocos."""
+    from app.missions import plan_mission
+    return await asyncio.to_thread(plan_mission, await request.json())
+
+
 @app.get("/")
 async def index() -> FileResponse:
     return FileResponse(

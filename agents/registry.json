@@ -1035,5 +1035,31 @@
       "Assessor-Programacao"
     ],
     "status": "ativo"
+  },
+  {
+    "id": "gerente_missoes",
+    "name": "Gerente de Missões (PM IA)",
+    "role": "Gestão de Produto, Squads, Custos & Missões Contínuas",
+    "department": "Engenharia & Produto",
+    "section": "Gestão de Produto & Missões",
+    "level": "Principal",
+    "level_score": 98,
+    "avatar_bg": "linear-gradient(135deg,#0f172a,#10b981)",
+    "avatar_initials": "PM",
+    "summary": "Transforma ideias de novos produtos (sites, apps, SaaS, automações ou cursos) em planos completos com squad, estimativa de custo/horas, execução contínua em blocos e teste real apenas no final.",
+    "skills": [
+      "Planejamento de Produto",
+      "Estimativa FinOps & Prazo",
+      "Orquestração de Squads",
+      "Missões Contínuas"
+    ],
+    "tools_models": [
+      "POST /api/missions/plan",
+      "Fila Automática de Blocos"
+    ],
+    "projects": [
+      "Todos os Projetos (QG Global)"
+    ],
+    "status": "ativo"
   }
 ]

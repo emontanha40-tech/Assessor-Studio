@@ -400,7 +400,31 @@ async def me(user_id: str = Depends(get_current_user)) -> dict:
 
 @app.get("/api/history")
 async def get_history(project: str = "", user_id: str = Depends(get_current_user)) -> dict:
-    return {"project": project, "messages": _load_history(user_id, project)}
+    msgs = _load_history(user_id, project)
+    if not msgs and project:
+        ws = Path("/home/ubuntu/workspaces/Projetos")
+        candidates = [
+            ws / project / "STATUS_ATUAL.md",
+            ws / "maquina-edicao-ia" / project / "STATUS_ATUAL.md",
+        ]
+        st_file = next((c for c in candidates if c.is_file()), None)
+        if st_file:
+            raw = st_file.read_text(encoding="utf-8", errors="ignore").strip()
+            tail_lines = [ln for ln in raw.splitlines() if ln.strip()][-10:]
+            resumo = "\n".join(tail_lines)
+            msgs = [{
+                "who": "assistant",
+                "meta": f"📍 Retomada Automática · {project}",
+                "text": (
+                    f"📌 **DE ONDE PARAMOS ({project})**\n"
+                    f"{resumo}\n\n"
+                    f"➡️ **PRÓXIMO PASSO**\n"
+                    f"1. **⭐ (Recomendado pelo time)** Diga **\"continuar daqui\"** para eu executar a próxima pendência acima com segurança.\n"
+                    f"2. Ou me diga uma nova ideia/ajuste que eu te guio com opções prontas."
+                ),
+                "ts": time.time(),
+            }]
+    return {"project": project, "messages": msgs}
 
 
 def _auto_checkpoint(proj_dir: Path, project: str) -> str:

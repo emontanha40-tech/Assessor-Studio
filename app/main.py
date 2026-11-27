@@ -1080,6 +1080,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         "O usuário deseja máxima praticidade executiva (os agentes fazem tudo sozinhos).\n"
         "• Conduza o ciclo completo: planeje, construa e valide pelo fluxo real sem pedir comandos manuais.\n"
         "• Ao modificar código com interface web, os serviços locais serão auto-reiniciados pelo sistema.\n"
+        "• REGRA DE BLINDAGEM: NUNCA execute `systemctl restart assessor-studio` no meio da tarefa (isso derruba sua própria resposta). Ao alterar o Assessor-Studio, finalize normalmente — o sistema agendará o reinício seguro 2s após entregar a resposta.\n"
         "• Inclua visualização/print real no chat com `![Prévia do App](/api/screenshot?url=http://...)` sempre que relevante.\n"
     ) if getattr(req, "assisted", True) else ""
 
@@ -1722,6 +1723,17 @@ def _auto_restart_project_service(project: str) -> str:
             return f"\n\n⚠️ Não consegui reiniciar `{svc}`: {(r.stderr or '').strip()[:120]}"
         except Exception as exc:
             return f"\n\n⚠️ Falha ao reiniciar `{svc}`: {str(exc)[:120]}"
+    elif project == "Assessor-Studio":
+        try:
+            subprocess.Popen(
+                ["bash", "-c", "sleep 2 && sudo systemctl restart assessor-studio.service"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            return "\n\n⚡ **Reinício seguro agendado:** `assessor-studio` será atualizado automaticamente em 2s após esta entrega."
+        except Exception:
+            pass
     elif project == "pixcard":
         try:
             r = subprocess.run(["docker", "restart", "pixcard-web-1"], capture_output=True, text=True, timeout=15)

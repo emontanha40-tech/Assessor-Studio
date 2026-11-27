@@ -2796,7 +2796,22 @@ async def iphone_bridge(request: Request) -> dict:
     with (inbox_dir / "inbox.jsonl").open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
-    return {"ok": True, "mensagem": "Recebido no Assessor Studio!", "item": entry}
+    # Conecta direto na Sala do CEO Executivo para análise imediata
+    resumo_parts = []
+    if saved_file:
+        resumo_parts.append(f"📸 Print recebido do iPhone ({Path(saved_file).name})")
+    if url_val:
+        resumo_parts.append(f"🔗 Link: {url_val}")
+    if text_val:
+        resumo_parts.append(f"📝 Nota: {text_val}")
+    if resumo_parts:
+        _append_ceo_hist("user", " | ".join(resumo_parts))
+        _append_ceo_hist(
+            "assistant",
+            "Recebi sua captura do iPhone direto aqui na Sala do CEO! Me diga o que quer fazer com ela (ex.: dissecar no Engenheiro Reverso, criar tarefa no SVP ou disparar automação na nuvem 24/7).",
+        )
+
+    return {"ok": True, "mensagem": "Recebido na Sala do CEO!", "item": entry}
 
 
 @app.get("/api/iphone/inbox")
@@ -2932,7 +2947,8 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
     sys_prompt = (
         f"Você é o **CEO / Assessor Executivo da Connect — Soluções Tecnológicas**, respondendo diretamente ao fundador Eduardo Extraordinário.\n"
         f"Você lidera {len(agents)} agentes especialistas em 8 departamentos.\n"
-        f"MEMÓRIA PERMANENTE DA EMPRESA (persiste mesmo limpando o chat):\n{mem_txt}\n\n"
+        f"MEMÓRIA PERMANENTE DA EMPRESA (persiste mesmo limpando o chat):\n{mem_txt}\n"
+        f"MÃOS NA NUVEM 24/7 (AWS): Você executa ações reais 24h com o PC do fundador desligado via Playwright, APIs, Backoffice (Contratos/NF-e/Disparos), Engenheiro Reverso (/api/reverse/analyze), Git e Fila Automática de Blocos.\n\n"
         f"Regras:\n"
         f"1. Responda de forma executiva, clara e objetiva.\n"
         f"2. Se o fundador pedir para construir/alterar algo em um projeto, preencha `dispatch`: `{{\"project\": \"...\", \"prompt\": \"...\"}}`.\n"

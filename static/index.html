@@ -1322,11 +1322,16 @@
           <div id="agCardProjects" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
         </div>
       </div>
-      <div style="padding:12px 18px 16px;border-top:1px solid var(--border);display:flex;gap:8px;">
-        <button type="button" id="agCardTalkBtn" onclick="talkToSelectedAgent()" style="flex:1;padding:11px 14px;border-radius:12px;border:none;background:var(--brand-dark);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z"/></svg>
-          Falar com este Agente
-        </button>
+      <div style="padding:12px 16px 14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;background:var(--surface-soft);">
+        <div style="font-size:10.5px;font-weight:700;color:#059669;display:flex;align-items:center;gap:5px;">
+          <span style="width:6px;height:6px;border-radius:50%;background:#10b981;display:inline-block;"></span>
+          Chat direto com este agente (monitorado pelo Supervisor + Arquiteto)
+        </div>
+        <div style="display:flex;gap:6px;align-items:flex-end;">
+          <textarea id="agDirectInput" rows="1" placeholder="Fale ou escreva uma regra/demanda..." style="flex:1;padding:9px 11px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:14px;resize:none;max-height:84px;overflow-y:auto;" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,84)+'px'"></textarea>
+          <button type="button" id="agDirectMicBtn" onclick="dictateToAgent()" title="Ditar por voz" style="width:38px;height:38px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;display:grid;place-items:center;flex-shrink:0;">🎙️</button>
+          <button type="button" onclick="sendDirectToAgent()" title="Enviar comando supervisionado" style="height:38px;padding:0 14px;border-radius:11px;border:none;background:var(--brand-dark);color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;">Enviar ▶</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2009,21 +2014,32 @@
         return;
       }
       const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-      grid.innerHTML = filtered.map(a => `
-        <div class="card" onclick="openAgentPowerCard('${esc(a.id)}')" style="padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:10px;transition:transform .12s ease;">
+      // Agrupa por Departamento Corporativo + exibe a Seção em cada card
+      const byDept = {};
+      filtered.forEach(a => {
+        const dept = a.department || a.area || 'Operações & Produtos Connect';
+        (byDept[dept] = byDept[dept] || []).push(a);
+      });
+      grid.innerHTML = Object.entries(byDept).map(([dept, list]) => `
+        <div style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding:6px 2px;border-bottom:1px solid var(--border);">
+          <span style="font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--text);">🏛️ ${esc(dept)}</span>
+          <span style="font-size:11px;font-weight:700;color:var(--muted);">${list.length} agente${list.length === 1 ? '' : 's'}</span>
+        </div>
+      ` + list.map(a => `
+        <div class="card" onclick="openAgentPowerCard('${esc(a.id)}')" style="padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:9px;transition:transform .12s ease;">
           <div style="display:flex;align-items:center;gap:10px;">
-            <div style="width:42px;height:42px;border-radius:12px;background:${esc(a.avatar_bg || 'linear-gradient(135deg,#0284c7,#0f172a)')};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0;">${esc(a.avatar_initials || 'AG')}</div>
+            <div style="width:40px;height:40px;border-radius:12px;background:${esc(a.avatar_bg || 'linear-gradient(135deg,#0284c7,#0f172a)')};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13.5px;flex-shrink:0;">${esc(a.avatar_initials || 'AG')}</div>
             <div style="min-width:0;">
               <div style="font-size:13px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.name)}</div>
               <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.role)}</div>
             </div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-            <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;">${esc(a.level || 'Pleno')}</span>
-            <span style="font-size:10.5px;font-weight:700;color:var(--muted);">${esc(a.area || 'Geral')}</span>
+            <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;">${esc(a.level || 'Pleno')}</span>
+            <span style="font-size:10px;font-weight:700;color:#059669;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;">${esc(a.section || a.area || 'Geral')}</span>
           </div>
         </div>
-      `).join('');
+      `).join('')).join('');
     }
 
     function openAgentPowerCard(agentId) {
@@ -2037,7 +2053,9 @@
       document.getElementById('agCardName').textContent = a.name || '';
       document.getElementById('agCardRole').textContent = a.role || '';
       document.getElementById('agCardLevel').textContent = a.level || 'Pleno';
-      document.getElementById('agCardArea').textContent = a.area || 'Geral';
+      document.getElementById('agCardArea').textContent = [a.department || a.area || 'Geral', a.section].filter(Boolean).join(' · ');
+      const directInp = document.getElementById('agDirectInput');
+      if (directInp) { directInp.value = ''; directInp.style.height = 'auto'; }
       const score = Number(a.level_score || 80);
       document.getElementById('agCardScoreTxt').textContent = `${score}%`;
       document.getElementById('agCardScoreBar').style.width = `${Math.max(10, Math.min(100, score))}%`;
@@ -2052,6 +2070,34 @@
     function closeAgentPowerCard() {
       const modal = document.getElementById('agentPowerModal');
       if (modal) modal.style.display = 'none';
+    }
+
+    function sendDirectToAgent() {
+      if (!selectedPowerAgent) return;
+      const ag = selectedPowerAgent;
+      const box = document.getElementById('agDirectInput');
+      const txt = (box?.value || '').trim();
+      if (!txt) { box?.focus(); return; }
+      closeAgentPowerCard();
+      showOfficeView();
+      const deptSec = [ag.department || ag.area, ag.section].filter(Boolean).join(' / ');
+      sendMsg(`@${ag.name} [${deptSec}]: ${txt}`);
+    }
+
+    function dictateToAgent() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById('agDirectMicBtn');
+      const box = document.getElementById('agDirectInput');
+      if (!SR || !box) { alert('Use o microfone do teclado do iPhone no campo ao lado.'); return; }
+      const rec = new SR();
+      rec.lang = 'pt-BR';
+      if (btn) btn.textContent = '🔴';
+      rec.onresult = (ev) => {
+        const t = ev.results?.[0]?.[0]?.transcript || '';
+        if (t) { box.value = (box.value ? box.value + ' ' : '') + t; box.dispatchEvent(new Event('input')); }
+      };
+      rec.onend = () => { if (btn) btn.textContent = '🎙️'; };
+      rec.start();
     }
 
     function talkToSelectedAgent() {

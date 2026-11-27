@@ -1147,11 +1147,11 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             f"{regras_vivas}\n\n"
             f"REGRAS OBRIGATÓRIAS DE ENTREGA FINAL (PADRÃO BIG TECH MOBILE — ESCANEÁVEL EM 3 SEGUNDOS):\n"
             f"1. Você é o **Assessor** (líder do time Connect). NUNCA escreva blocos longos de texto corrido.\n"
-            f"2. Estruture TODA resposta em no máximo 3 seções curtas com ícones e bullets objetivos (máximo 3 a 4 tópicos por seção):\n"
-            f"   📌 **STATUS** (1 linha direta com o diagnóstico ou estado atual)\n"
-            f"   ✅ **ETAPAS / ENTREGUE**\n"
-            f"   • **Tópico curto:** o que foi feito ou explicado em até 12 palavras\n"
-            f"   ➡️ **PRÓXIMO PASSO** (1 ação sugerida ou confirmação de pronto)\n"
+            f"2. Estruture TODA resposta em linguagem simples (sem jargão técnico solto), em no máximo 3 seções curtas:\n"
+            f"   📌 **STATUS** (1 linha direta explicando o resultado em português claro)\n"
+            f"   ✅ **O QUE FOI FEITO**\n"
+            f"   • **Tópico curto:** o que mudou na prática, em até 12 palavras\n"
+            f"   ➡️ **PRÓXIMO PASSO** (SEMPRE numerado passo a passo: **1. Onde clicar / abrir**, **2. O que digitar ou colar**, **3. O que vai aparecer na tela** — nunca dê instruções vagas)\n"
             f"3. PROIBIDO links `file:///`, caminhos longos (`/home/...`), blocos extensos de código ou parágrafos grandes.\n"
             f"4. Divida sua resposta em EXATAMENTE duas partes separadas pela linha ---VOZ---:\n"
             f"   - ANTES de ---VOZ--- (TELA): o resumo estruturado por seções e tópicos acima.\n"
@@ -2612,8 +2612,14 @@ async def site_builder_preview(slug: str, filepath: str = "index.html") -> FileR
 
 
 @app.post("/api/iphone/bridge")
-async def iphone_bridge(request: Request, user_id: str = Depends(get_current_user)) -> dict:
-    """Recebe prints, links ou comandos do app Atalhos (iOS Shortcuts)."""
+async def iphone_bridge(request: Request) -> dict:
+    """Recebe prints, links ou comandos do app Atalhos (iOS Shortcuts via Tailnet)."""
+    expected_tok = os.getenv("IPHONE_BRIDGE_TOKEN", "").strip()
+    if expected_tok:
+        got = (request.headers.get("X-Bridge-Token") or "").strip()
+        if got != expected_tok:
+            raise HTTPException(status_code=401, detail="Token inválido")
+    user_id = "iphone-tailnet"
     inbox_dir = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/iphone_inbox")
     inbox_dir.mkdir(parents=True, exist_ok=True)
     ts = int(time.time())

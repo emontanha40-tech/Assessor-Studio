@@ -928,8 +928,9 @@
     </div>
 
     <div class="header-right">
-      <!-- Cápsula Dinâmica do App do Projeto -->
-      <div id="headerAppCapsule" class="app-capsule" style="display:none;">
+      <!-- Cápsula Dinâmica do App do Projeto (oculta no header para manter layout limpo; já existe na barra inferior) -->
+      <style>#headerAppCapsule{display:none!important}</style>
+      <div id="headerAppCapsule" class="app-capsule" style="display:none!important;" hidden>
         <a id="headerAppLink" href="#" target="_blank" rel="noopener" class="app-pill-link">
           <span class="app-live-dot" id="headerAppDot"></span>
           <span id="headerAppTitle">App</span>

@@ -1287,8 +1287,39 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 else:
                     reply, used_model = await asyncio.to_thread(_invoke_llm_sync, prompt_senior, exec_cwd, provider, mode, camada)
             else:
-                # Executa em worktree isolado quando ativo, ou em ws_root com camada real do Seletor
-                reply, used_model = await asyncio.to_thread(_invoke_llm_sync, prompt_senior, exec_cwd, provider, mode, camada)
+                # Fila Automática de Blocos (Plan-and-Execute Queue): divide mega-prompts em blocos seguros
+                from app.block_queue import split_into_blocks
+                q_blocks = split_into_blocks(texto) if mode not in ("orientar", "planejar") else []
+                if len(q_blocks) >= 2:
+                    for qb in q_blocks:
+                        await hub.emit_step(user_id, job_id, f"Bloco {qb['index']}/{qb['total']}", f"{qb['title']} — Na fila", "working")
+                    block_outputs: list[str] = []
+                    used_model = "auto"
+                    for qb in q_blocks:
+                        b_label = f"Bloco {qb['index']}/{qb['total']}"
+                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Executando...", "working")
+                        bt0 = time.time()
+                        prev_ctx = ("\n\n[BLOCOS ANTERIORES CONCLUÍDOS]\n" + "\n".join(block_outputs[-2:])) if block_outputs else ""
+                        b_prompt = prompt_senior.replace(f"[PEDIDO DO USUÁRIO]\n{texto}", f"[PEDIDO DO USUÁRIO]\n{qb['prompt']}{prev_ctx}")
+                        b_reply, b_model = await asyncio.to_thread(_invoke_llm_sync, b_prompt, exec_cwd, provider, mode, camada)
+                        bdur = round(time.time() - bt0, 1)
+                        used_model = b_model
+                        if b_model == "erro":
+                            await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Pausado por segurança ({bdur}s)", "alert")
+                            block_outputs.append(f"⚠️ **{b_label} ({qb['title']}):** pausado por segurança — {b_reply[:240]}")
+                            break
+                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — OK ({bdur}s)", "done")
+                        clean_b = b_reply.split("---VOZ---")[0].strip()
+                        block_outputs.append(f"✅ **{b_label} ({qb['title']} · {bdur}s):**\n{clean_b[:700]}")
+                    reply = (
+                        f"📌 **STATUS**\nFila automática executada ({len(block_outputs)}/{len(q_blocks)} blocos processados em {detected_proj or 'Projetos'}).\n\n"
+                        f"✅ **O QUE FOI FEITO**\n" + "\n\n".join(block_outputs) + "\n\n"
+                        f"➡️ **PRÓXIMO PASSO**\n1. Confira os blocos concluídos acima.\n2. Se algum bloco pausou, diga **\"retomar bloco\"** para continuar exatamente dele.\n"
+                        f"---VOZ---\nFila automática concluída com {len(block_outputs)} de {len(q_blocks)} blocos executados."
+                    )
+                else:
+                    # Executa em worktree isolado quando ativo, ou em ws_root com camada real do Seletor
+                    reply, used_model = await asyncio.to_thread(_invoke_llm_sync, prompt_senior, exec_cwd, provider, mode, camada)
 
             # Blindagem anti-resposta-incompleta: se o agente encerrou o turno esperando timer/notificação,
             # dispara 1 passe automático de consolidação síncrona para entregar resultado + próximo passo.

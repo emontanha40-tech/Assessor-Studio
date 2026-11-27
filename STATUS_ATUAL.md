@@ -29,3 +29,5 @@
 - Falta: reiniciar bot/studio e smoke test em produção.
 
 - **Motor Criador de Websites (`bd17861`):** `site_builder/engine.py`, rotas `/api/site-builder/*`, UI `/site-builder` (`static/site-builder.html`) com preview Desktop/iPhone e `site-connect-oficial/` gerado e auditado. Próximo passo: Galeria de Modelos + botão de Agentes IA (Briefing + Estúdio Visual Pro) + botão Publicar no `/site-builder`.
+
+- **Sessão 2026-11-27 (`f9e5384` no GitHub):** Modo Turbo (`max_heal=1`, fast-path, timeout 300s), Retomada Automática via `STATUS_ATUAL.md`, Agentes `Supervisor ao Vivo` (bolinha verde pro QG), `Organizador de Pastas` (confirmação 1-toque), `Agente de Commit & Git` (push seguro), UX estilo WhatsApp no iPhone (`textarea` expansível, envio 1-toque, ícone minimalista de copiar). Próximo passo: **Implementar Fila Automática de Blocos (Plan-and-Execute Queue + Card ao Vivo multi-bloco)**.

@@ -1001,9 +1001,17 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         _low_txt.endswith("?") or any(_low_txt.startswith(q) for q in _question_starts)
     ) and not any(t in _low_txt for t in _approval_triggers)
 
+    _followup_action_triggers = (
+        "não funciona", "nao funciona", "http://", "https://", "link", "url",
+        "erro", "falha", "quebrou", "parou", "porta", "consert", "arrum",
+        "verific", "testa", "teste", "continua", "rodar", "subir", "abrir",
+    )
     if _is_pure_question and intencao in ("construir", "construir_complexo", "alteracao_simples", "configuracao"):
         intencao = "consulta"
-    elif intencao in ("conversa", "consulta") and any(t in _low_txt for t in _approval_triggers):
+    elif intencao in ("conversa", "consulta") and (
+        any(t in _low_txt for t in _approval_triggers)
+        or any(t in _low_txt for t in _followup_action_triggers)
+    ):
         intencao = "construir"
     await hub.emit(user_id, "arquiteto", "done", f"Intenção: {intencao}")
     await hub.emit_step(user_id, job_id, "Arquiteto", f"Estratégia definida ({intencao})", "done")
@@ -1118,7 +1126,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         "• Inclua visualização/print real no chat com `![Prévia do App](/api/screenshot?url=http://...)` sempre que relevante.\n"
     ) if getattr(req, "assisted", True) else ""
 
-    is_express_voice = bool(getattr(req, "voice_live", False)) or (intencao == "conversa" and len(texto) <= 90)
+    # Via expressa de voz APENAS quando o modo voz ao vivo estiver explicitamente ativo (nunca sequestrar chat de texto!)
+    is_express_voice = bool(getattr(req, "voice_live", False))
     if is_express_voice and mode in ("orientar", "planejar"):
         prompt_senior = (
             f"[MODO CONVERSA AO VIVO — ASSESSOR NATIVO]\n"
@@ -2543,6 +2552,40 @@ async def registrar_decisao(req: DecisaoReq, user_id: str = Depends(get_current_
 async def listar_decisoes(project: str = "", user_id: str = Depends(get_current_user)) -> dict:
     decs = mentalista.obter_decisoes_projeto(project, limite=15)
     return {"project": project, "decisoes": decs}
+
+
+@app.get("/api/site-builder/presets")
+async def site_builder_presets(user_id: str = Depends(get_current_user)) -> dict:
+    from site_builder.engine import SCROLL_PRESETS, DEFAULT_MODULES
+    return {"presets": SCROLL_PRESETS, "modulos": DEFAULT_MODULES}
+
+
+@app.post("/api/site-builder/build")
+async def site_builder_build(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    from site_builder.engine import SiteBriefing, build_site
+    body = await request.json()
+    briefing = SiteBriefing.from_dict(body if isinstance(body, dict) else {})
+    safe_slug = "".join(c for c in briefing.slug if c.isalnum() or c in ("-", "_")) or "site-gerado"
+    out_dir = Path("/home/ubuntu/workspaces/Projetos") / f"site-{safe_slug}"
+    return await asyncio.to_thread(build_site, briefing, out_dir)
+
+
+@app.get("/site-builder")
+async def site_builder_ui() -> FileResponse:
+    return FileResponse(
+        STATIC_DIR / "site-builder.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
+
+
+@app.get("/api/site-builder/preview/{slug}/{filepath:path}")
+async def site_builder_preview(slug: str, filepath: str = "index.html") -> FileResponse:
+    safe_slug = "".join(c for c in slug if c.isalnum() or c in ("-", "_")) or "connect-oficial"
+    base = (Path("/home/ubuntu/workspaces/Projetos") / f"site-{safe_slug}").resolve()
+    target = (base / (filepath or "index.html")).resolve()
+    if not str(target).startswith(str(base)) or not target.is_file():
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado")
+    return FileResponse(target, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/")

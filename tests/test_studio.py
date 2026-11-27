@@ -299,6 +299,19 @@ class TestAssessorStudio(unittest.TestCase):
         self.assertIn("PRÓXIMO PASSO", r.json()["reply"])
         self.assertNotIn("Já há um timer ativo", r.json()["reply"])
 
+    def test_agents_registry_endpoint(self):
+        self.assertEqual(self.client.get("/api/agents/registry").status_code, 401)
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        r = self.client.get("/api/agents/registry")
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertTrue(data["ok"])
+        self.assertGreaterEqual(data["count"], 6)
+        names = [a["name"] for a in data["agents"]]
+        self.assertIn("Assessor Sênior", names)
+        self.assertIn("Guardião QA", names)
+        self.assertIn("Mentalista", names)
+
 
 if __name__ == "__main__":
     unittest.main()

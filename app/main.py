@@ -1793,6 +1793,58 @@ def _auto_restart_project_service(project: str) -> str:
     return ""
 
 
+@app.get("/api/agents/registry")
+async def get_agents_registry(user_id: str = Depends(get_current_user)) -> dict:
+    """Retorna o catálogo oficial de todos os agentes (Direção Geral + Projetos) a partir de agents/registry.json."""
+    reg_path = Path(__file__).resolve().parent.parent / "agents" / "registry.json"
+    agents: list[dict[str, Any]] = []
+    if reg_path.is_file():
+        try:
+            agents = json.loads(reg_path.read_text(encoding="utf-8"))
+        except Exception:
+            agents = []
+
+    known_ids = {str(a.get("id", "")).lower() for a in agents}
+    ws = USERS[user_id]["workspace"]
+    if ws.is_dir():
+        for pdir in sorted(ws.iterdir()):
+            if not pdir.is_dir() or pdir.name.startswith("."):
+                continue
+            for sub in ("agentes", "agents", "src/agents", "src/agentes"):
+                sdir = pdir / sub
+                if not sdir.is_dir():
+                    continue
+                for f in sorted(sdir.iterdir()):
+                    if not f.is_file() or f.suffix not in {".py", ".ts", ".mjs", ".js"} or f.stem.startswith("_") or f.stem == "index":
+                        continue
+                    aid = f"{pdir.name.lower()}-{f.stem.lower()}"
+                    if aid in known_ids:
+                        continue
+                    known_ids.add(aid)
+                    label = f.stem.replace("_", " ").replace("-", " ").title()
+                    initials = "".join(w[0] for w in label.split()[:2]).upper() or "AG"
+                    agents.append(
+                        {
+                            "id": aid,
+                            "name": label,
+                            "role": f"Especialista ({pdir.name})",
+                            "area": pdir.name,
+                            "level": "Pleno",
+                            "level_score": 78,
+                            "avatar_bg": "linear-gradient(135deg,#334155,#0f172a)",
+                            "avatar_initials": initials,
+                            "summary": f"Agente especialista detectado automaticamente no repositório {pdir.name} ({sub}/{f.name}).",
+                            "skills": ["Execução Especializada", f"Domínio {pdir.name}"],
+                            "tools_models": ["Workspace Local", f.name],
+                            "projects": [pdir.name],
+                            "status": "ativo",
+                        }
+                    )
+                break
+
+    return {"ok": True, "count": len(agents), "registry_path": str(reg_path), "agents": agents}
+
+
 @app.get("/api/project-agents")
 async def project_agents(project: str = "", user_id: str = Depends(get_current_user)) -> dict:
     """Retorna o time de agentes do projeto selecionado (subordinado à Direção Geral)."""

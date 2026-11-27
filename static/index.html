@@ -954,7 +954,15 @@
         <button class="hdr-nav-btn" id="navProfBtn" onclick="showProfView()" title="Prof. de Programação (Dicionário)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
         </button>
+        <button class="hdr-nav-btn" id="navAgentsBtn" onclick="showAgentsView()" title="QG dos Agentes">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </button>
       </div>
+
+      <!-- Botão Atualizar Página (PWA / Mobile) -->
+      <button class="menu-btn" id="refreshPageBtn" onclick="window.location.reload()" title="Atualizar Página" aria-label="Atualizar Página">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+      </button>
 
       <!-- Botão Menu Minimalista (apenas o essencial) -->
       <div style="position:relative;">
@@ -1177,6 +1185,80 @@
           <input id="profSearchInput" type="text" placeholder="Buscar termo, pasta ou conceito (ex: Docker, commit, API)..." oninput="renderProfDictionary(this.value)" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
         </div>
         <div id="profDictContainer" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+    </div>
+
+    <!-- TAB 5: QG dos Agentes (Direção Geral + Projetos + Card de Poderes) -->
+    <div class="view" id="view-agents">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;">
+        <button class="icon-btn" onclick="showOfficeView()" style="background:var(--brand-dark);color:#ffffff;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Voltar ao Chat
+        </button>
+        <span style="font-size:13px;font-weight:800;color:var(--text);">QG dos Agentes</span>
+      </div>
+      <div class="scroll-pane">
+        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="proj-chip active" id="agFilterAll" onclick="setAgentsFilter('all')">Todos</button>
+              <button type="button" class="proj-chip" id="agFilterDir" onclick="setAgentsFilter('dir')">Direção Geral</button>
+              <button type="button" class="proj-chip" id="agFilterProj" onclick="setAgentsFilter('proj')">Projetos</button>
+            </div>
+            <span id="agentsTotalBadge" style="font-size:11.5px;font-weight:700;color:var(--muted);">0 agentes</span>
+          </div>
+          <input id="agentsSearchInput" type="text" placeholder="Buscar agente, habilidade, cargo ou projeto..." oninput="renderAgentsGrid()" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
+        </div>
+        <div id="agentsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Card de Poderes do Agente -->
+  <div id="agentPowerModal" onclick="if(event.target===this) closeAgentPowerCard()" style="display:none;position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,0.55);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
+    <div style="width:100%;max-width:420px;background:var(--surface);border-radius:20px;border:1px solid var(--border);box-shadow:0 24px 48px rgba(15,23,42,0.28);overflow:hidden;max-height:88vh;display:flex;flex-direction:column;">
+      <div id="agCardHeader" style="padding:18px 18px 16px;color:#fff;position:relative;display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#0284c7,#0f172a);">
+        <button onclick="closeAgentPowerCard()" aria-label="Fechar" style="position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);color:#fff;font-size:15px;cursor:pointer;">✕</button>
+        <div id="agCardAvatar" style="width:58px;height:58px;border-radius:16px;background:rgba(255,255,255,0.18);border:2px solid rgba(255,255,255,0.38);display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:800;letter-spacing:0.5px;flex-shrink:0;">AS</div>
+        <div style="min-width:0;padding-right:26px;">
+          <div id="agCardName" style="font-size:16.5px;font-weight:800;line-height:1.2;">Assessor Sênior</div>
+          <div id="agCardRole" style="font-size:12px;opacity:0.9;margin-top:2px;">Tech Lead</div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap;">
+            <span id="agCardLevel" style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,0.22);text-transform:uppercase;">Principal</span>
+            <span id="agCardArea" style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(15,23,42,0.35);">Direção Geral</span>
+          </div>
+        </div>
+      </div>
+      <div style="padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:13px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:5px;">
+            <span>Nível de Poder & Entrega</span>
+            <span id="agCardScoreTxt" style="color:var(--text);">96%</span>
+          </div>
+          <div class="pipe-prog-track" style="height:7px;"><div id="agCardScoreBar" class="pipe-prog-fill" style="width:96%;"></div></div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;color:var(--muted);margin-bottom:4px;">Quem é & O que faz</div>
+          <div id="agCardSummary" style="font-size:13px;line-height:1.5;color:var(--text);"></div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;color:var(--muted);margin-bottom:6px;">Habilidades</div>
+          <div id="agCardSkills" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;color:var(--muted);margin-bottom:6px;">Ferramentas & Modelos que usa</div>
+          <div id="agCardTools" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.4px;color:var(--muted);margin-bottom:6px;">Onde trabalha</div>
+          <div id="agCardProjects" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        </div>
+      </div>
+      <div style="padding:12px 18px 16px;border-top:1px solid var(--border);display:flex;gap:8px;">
+        <button type="button" id="agCardTalkBtn" onclick="talkToSelectedAgent()" style="flex:1;padding:11px 14px;border-radius:12px;border:none;background:var(--brand-dark);color:#fff;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z"/></svg>
+          Falar com este Agente
+        </button>
       </div>
     </div>
   </div>
@@ -1722,14 +1804,17 @@
       const repos = document.getElementById('view-repos');
       const brain = document.getElementById('view-brain');
       const prof = document.getElementById('view-prof');
+      const agents = document.getElementById('view-agents');
       if (office) office.classList.add('active');
       if (repos) repos.classList.remove('active');
       if (brain) brain.classList.remove('active');
       if (prof) prof.classList.remove('active');
+      if (agents) agents.classList.remove('active');
       document.getElementById('navOfficeBtn')?.classList.add('active');
       document.getElementById('navReposBtn')?.classList.remove('active');
       document.getElementById('navBrainBtn')?.classList.remove('active');
       document.getElementById('navProfBtn')?.classList.remove('active');
+      document.getElementById('navAgentsBtn')?.classList.remove('active');
       document.body.classList.add('split-desktop');
       closeExecMenu();
     }
@@ -1739,14 +1824,17 @@
       const repos = document.getElementById('view-repos');
       const brain = document.getElementById('view-brain');
       const prof = document.getElementById('view-prof');
+      const agents = document.getElementById('view-agents');
       if (office) office.classList.remove('active');
       if (repos) repos.classList.add('active');
       if (brain) brain.classList.remove('active');
       if (prof) prof.classList.remove('active');
+      if (agents) agents.classList.remove('active');
       document.getElementById('navOfficeBtn')?.classList.remove('active');
       document.getElementById('navReposBtn')?.classList.add('active');
       document.getElementById('navBrainBtn')?.classList.remove('active');
       document.getElementById('navProfBtn')?.classList.remove('active');
+      document.getElementById('navAgentsBtn')?.classList.remove('active');
       document.body.classList.remove('split-desktop');
       loadGitRepos();
       closeExecMenu();
@@ -1757,14 +1845,17 @@
       const repos = document.getElementById('view-repos');
       const brain = document.getElementById('view-brain');
       const prof = document.getElementById('view-prof');
+      const agents = document.getElementById('view-agents');
       if (office) office.classList.remove('active');
       if (repos) repos.classList.remove('active');
       if (brain) brain.classList.add('active');
       if (prof) prof.classList.remove('active');
+      if (agents) agents.classList.remove('active');
       document.getElementById('navOfficeBtn')?.classList.remove('active');
       document.getElementById('navReposBtn')?.classList.remove('active');
       document.getElementById('navBrainBtn')?.classList.add('active');
       document.getElementById('navProfBtn')?.classList.remove('active');
+      document.getElementById('navAgentsBtn')?.classList.remove('active');
       document.body.classList.remove('split-desktop');
       loadTelemetry();
       closeExecMenu();
@@ -1775,13 +1866,139 @@
       document.getElementById('view-repos')?.classList.remove('active');
       document.getElementById('view-brain')?.classList.remove('active');
       document.getElementById('view-prof')?.classList.add('active');
+      document.getElementById('view-agents')?.classList.remove('active');
       document.getElementById('navOfficeBtn')?.classList.remove('active');
       document.getElementById('navReposBtn')?.classList.remove('active');
       document.getElementById('navBrainBtn')?.classList.remove('active');
       document.getElementById('navProfBtn')?.classList.add('active');
+      document.getElementById('navAgentsBtn')?.classList.remove('active');
       document.body.classList.remove('split-desktop');
       renderProfDictionary(document.getElementById('profSearchInput')?.value || '');
       closeExecMenu();
+    }
+
+    let agentsRegistryCache = [];
+    let agentsFilterMode = 'all';
+    let selectedPowerAgent = null;
+
+    function showAgentsView() {
+      document.getElementById('view-office')?.classList.remove('active');
+      document.getElementById('view-repos')?.classList.remove('active');
+      document.getElementById('view-brain')?.classList.remove('active');
+      document.getElementById('view-prof')?.classList.remove('active');
+      document.getElementById('view-agents')?.classList.add('active');
+      document.getElementById('navOfficeBtn')?.classList.remove('active');
+      document.getElementById('navReposBtn')?.classList.remove('active');
+      document.getElementById('navBrainBtn')?.classList.remove('active');
+      document.getElementById('navProfBtn')?.classList.remove('active');
+      document.getElementById('navAgentsBtn')?.classList.add('active');
+      document.body.classList.remove('split-desktop');
+      loadAgentsRegistry();
+      closeExecMenu();
+    }
+
+    function setAgentsFilter(mode) {
+      agentsFilterMode = mode;
+      document.getElementById('agFilterAll')?.classList.toggle('active', mode === 'all');
+      document.getElementById('agFilterDir')?.classList.toggle('active', mode === 'dir');
+      document.getElementById('agFilterProj')?.classList.toggle('active', mode === 'proj');
+      renderAgentsGrid();
+    }
+
+    async function loadAgentsRegistry() {
+      const grid = document.getElementById('agentsGrid');
+      if (grid && !agentsRegistryCache.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--muted);font-size:13px;">Carregando QG dos Agentes...</div>';
+      }
+      try {
+        const r = await fetch(`/api/agents/registry?_t=${Date.now()}`, { cache: 'no-store' });
+        if (!r.ok) return;
+        const d = await r.json();
+        agentsRegistryCache = d.agents || [];
+        renderAgentsGrid();
+      } catch (e) {
+        if (grid) grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--err);font-size:13px;">Erro ao carregar catálogo de agentes.</div>';
+      }
+    }
+
+    function renderAgentsGrid() {
+      const grid = document.getElementById('agentsGrid');
+      const badge = document.getElementById('agentsTotalBadge');
+      if (!grid) return;
+      const q = (document.getElementById('agentsSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = agentsRegistryCache.filter(a => {
+        if (agentsFilterMode === 'dir' && (a.area || '') !== 'Direção Geral') return false;
+        if (agentsFilterMode === 'proj' && (a.area || '') === 'Direção Geral') return false;
+        if (q) {
+          const hay = [a.name, a.role, a.area, a.level, a.summary, ...(a.skills || []), ...(a.projects || [])].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      if (badge) badge.textContent = `${filtered.length} agente${filtered.length === 1 ? '' : 's'}`;
+      if (!filtered.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--muted);font-size:13px;">Nenhum agente encontrado para este filtro.</div>';
+        return;
+      }
+      const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      grid.innerHTML = filtered.map(a => `
+        <div class="card" onclick="openAgentPowerCard('${esc(a.id)}')" style="padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:10px;transition:transform .12s ease;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="width:42px;height:42px;border-radius:12px;background:${esc(a.avatar_bg || 'linear-gradient(135deg,#0284c7,#0f172a)')};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0;">${esc(a.avatar_initials || 'AG')}</div>
+            <div style="min-width:0;">
+              <div style="font-size:13px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.name)}</div>
+              <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.role)}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;">${esc(a.level || 'Pleno')}</span>
+            <span style="font-size:10.5px;font-weight:700;color:var(--muted);">${esc(a.area || 'Geral')}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openAgentPowerCard(agentId) {
+      const a = agentsRegistryCache.find(x => x.id === agentId);
+      if (!a) return;
+      selectedPowerAgent = a;
+      const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const chip = (txt, bg, fg) => `<span style="font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;background:${bg};color:${fg};">${esc(txt)}</span>`;
+      document.getElementById('agCardHeader').style.background = a.avatar_bg || 'linear-gradient(135deg,#0284c7,#0f172a)';
+      document.getElementById('agCardAvatar').textContent = a.avatar_initials || 'AG';
+      document.getElementById('agCardName').textContent = a.name || '';
+      document.getElementById('agCardRole').textContent = a.role || '';
+      document.getElementById('agCardLevel').textContent = a.level || 'Pleno';
+      document.getElementById('agCardArea').textContent = a.area || 'Geral';
+      const score = Number(a.level_score || 80);
+      document.getElementById('agCardScoreTxt').textContent = `${score}%`;
+      document.getElementById('agCardScoreBar').style.width = `${Math.max(10, Math.min(100, score))}%`;
+      document.getElementById('agCardSummary').textContent = a.summary || '';
+      document.getElementById('agCardSkills').innerHTML = (a.skills || []).map(s => chip(s, '#e0f2fe', '#0369a1')).join('');
+      document.getElementById('agCardTools').innerHTML = (a.tools_models || []).map(t => chip(t, '#f1f5f9', '#334155')).join('');
+      document.getElementById('agCardProjects').innerHTML = (a.projects || []).map(p => chip(p, '#ecfdf5', '#047857')).join('');
+      const modal = document.getElementById('agentPowerModal');
+      if (modal) modal.style.display = 'flex';
+    }
+
+    function closeAgentPowerCard() {
+      const modal = document.getElementById('agentPowerModal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function talkToSelectedAgent() {
+      if (!selectedPowerAgent) return;
+      const ag = selectedPowerAgent;
+      closeAgentPowerCard();
+      showOfficeView();
+      if (ag.area && ag.area !== 'Direção Geral' && typeof selectProject === 'function') {
+        selectProject(ag.area);
+      }
+      const inp = document.getElementById('msgInput');
+      if (inp) {
+        inp.value = `@${ag.name}: `;
+        inp.focus();
+      }
     }
 
     function toggleActivityView() {

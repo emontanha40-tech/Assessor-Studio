@@ -1128,12 +1128,16 @@
         <div id="ceoMsgs" style="flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch;">
           <div style="align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);">Olá, Eduardo. Sou o <strong>CEO Executivo da Connect</strong>. Pode falar suas ideias, pedir balanço ou me dizer o que quer construir que eu organizo e despacho para o time.</div>
         </div>
-        <footer class="composer" style="flex-shrink:0;">
-          <button type="button" class="btn-ico" id="ceoMicBtn" onclick="dictateCeoMsg()" title="Falar com o CEO">
+        <footer class="composer" style="flex-shrink:0;margin:8px 12px calc(env(safe-area-inset-bottom) + 10px);">
+          <input type="file" id="ceoFileInput" style="display:none" accept="image/*,.pdf,.txt,.md,.json" onchange="onCeoFilePick(this)" />
+          <button type="button" class="btn-ico" onclick="document.getElementById('ceoFileInput').click()" title="Anexar foto ou arquivo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <button type="button" class="btn-ico" id="ceoMicBtn" onclick="dictateCeoMsg()" title="Enviar áudio para o CEO">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
           </button>
           <textarea id="ceoInput" rows="1" enterkeyhint="send" autocomplete="off" placeholder="Fale com o CEO..." style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-family:inherit;font-size:16px;line-height:1.38;max-height:110px;overflow-y:auto;resize:none;padding:6px 4px;color:inherit;" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,110)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendCeoMsg();}"></textarea>
-          <button type="button" class="btn-ico btn-voice-live" onclick="openVoiceLive()" title="Voz ao vivo em tempo real">
+          <button type="button" class="btn-ico btn-voice-live" onclick="openVoiceLive()" title="Modo conversacional em tempo real">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="6" x2="8" y2="18"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
           </button>
           <button type="button" class="btn-ico btn-send" onpointerdown="event.preventDefault(); sendCeoMsg();">
@@ -1998,7 +2002,7 @@
       if (btn) btn.textContent = '🔴';
       rec.onresult = (ev) => {
         const t = ev.results?.[0]?.[0]?.transcript || '';
-        if (t) { box.value = (box.value ? box.value + ' ' : '') + t; box.dispatchEvent(new Event('input')); }
+        if (t) { ceoFromAudio = true; box.value = (box.value ? box.value + ' ' : '') + t; box.dispatchEvent(new Event('input')); }
       };
       rec.onend = () => { if (btn) btn.textContent = '🎙️'; };
       rec.start();
@@ -2027,27 +2031,69 @@
         }
       } catch {}
     }
+    let ceoFromAudio = false;
+    function onCeoFilePick(inp) {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const box = document.getElementById('ceoInput');
+      if (box) { box.value = (box.value ? box.value + ' ' : '') + `[Anexo: ${f.name}]`; box.dispatchEvent(new Event('input')); }
+      inp.value = '';
+    }
+    function playCeoAudio(text) {
+      if (!window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(text || '').slice(0, 600));
+      u.lang = 'pt-BR'; u.rate = 1.08;
+      window.speechSynthesis.speak(u);
+    }
     async function sendCeoMsg() {
       const inp = document.getElementById('ceoInput');
       const box = document.getElementById('ceoMsgs');
       const txt = (inp?.value || '').trim();
       if (!txt || !box) return;
+      const wasAudio = ceoFromAudio;
+      ceoFromAudio = false;
       inp.value = ''; inp.style.height = 'auto';
       const u = document.createElement('div');
       u.style.cssText = 'align-self:flex-end;max-width:86%;padding:10px 13px;border-radius:14px;background:#0284c7;color:#fff;font-size:13.5px;white-space:pre-wrap;';
-      u.textContent = txt;
+      u.textContent = (wasAudio ? '🎙️ ' : '') + txt;
       box.appendChild(u);
       box.scrollTop = box.scrollHeight;
       ceoChatHist.push({ role: 'user', content: txt });
       try {
         const r = await fetch('/api/ceo/chat', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: txt, history: ceoChatHist })
+          body: JSON.stringify({ message: txt, history: ceoChatHist, from_audio: wasAudio })
         });
         const d = await r.json();
         const b = document.createElement('div');
-        b.style.cssText = 'align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface-soft);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);white-space:pre-wrap;';
+        b.style.cssText = 'align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);white-space:pre-wrap;';
         b.textContent = d.reply || 'Entendido!';
+        // Regra: se você mandou por áudio, entrega texto + botão de ouvir áudio abaixo
+        if (wasAudio && d.reply) {
+          const ab = document.createElement('button');
+          ab.type = 'button';
+          ab.textContent = '🔊 Ouvir áudio do CEO';
+          ab.style.cssText = 'margin-top:8px;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface-soft);color:#0284c7;font-weight:700;font-size:11.5px;cursor:pointer;';
+          ab.onclick = () => playCeoAudio(d.reply);
+          b.appendChild(document.createElement('br'));
+          b.appendChild(ab);
+        }
+        // Card de Decisão Sensível (anti-impulso)
+        if (d.decision_card && Array.isArray(d.decision_card.options) && d.decision_card.options.length) {
+          const dc = document.createElement('div');
+          dc.style.cssText = 'margin-top:10px;padding:10px;border-radius:12px;background:#fffbeb;border:1px solid #fcd34d;display:flex;flex-direction:column;gap:6px;';
+          dc.innerHTML = `<div style="font-size:11.5px;font-weight:800;color:#92400e;">🛡️ ${escapeHtml(d.decision_card.title || 'Confirme sua decisão')}</div>`;
+          d.decision_card.options.forEach(opt => {
+            const ob = document.createElement('button');
+            ob.type = 'button';
+            ob.textContent = opt;
+            ob.style.cssText = 'text-align:left;padding:7px 10px;border-radius:8px;border:1px solid #fde68a;background:#fff;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;';
+            ob.onclick = () => { inp.value = opt; sendCeoMsg(); };
+            dc.appendChild(ob);
+          });
+          b.appendChild(dc);
+        }
         if (d.dispatch && d.dispatch.prompt) {
           const btn = document.createElement('button');
           btn.type = 'button';
@@ -2109,7 +2155,7 @@
       if (btn) btn.textContent = '🔴';
       rec.onresult = (ev) => {
         const t = ev.results?.[0]?.[0]?.transcript || '';
-        if (t) { box.value = (box.value ? box.value + ' ' : '') + t; box.dispatchEvent(new Event('input')); }
+        if (t) { ceoFromAudio = true; box.value = (box.value ? box.value + ' ' : '') + t; box.dispatchEvent(new Event('input')); }
       };
       rec.onend = () => { if (btn) btn.textContent = '🎙️'; };
       rec.start();
@@ -2415,7 +2461,7 @@
       if (btn) btn.textContent = '🔴';
       rec.onresult = (ev) => {
         const t = ev.results?.[0]?.[0]?.transcript || '';
-        if (t) { box.value = (box.value ? box.value + ' ' : '') + t; box.dispatchEvent(new Event('input')); }
+        if (t) { ceoFromAudio = true; box.value = (box.value ? box.value + ' ' : '') + t; box.dispatchEvent(new Event('input')); }
       };
       rec.onend = () => { if (btn) btn.textContent = '🎙️'; };
       rec.start();

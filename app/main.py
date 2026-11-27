@@ -2865,6 +2865,32 @@ async def create_mission_plan(request: Request, user_id: str = Depends(get_curre
 
 
 CEO_HIST_FILE = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/ceo_history.json")
+CEO_MEM_FILE = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/ceo_memory.json")
+
+
+def _load_ceo_mem() -> list[str]:
+    if not CEO_MEM_FILE.is_file():
+        return [
+            "Fundador: Eduardo Extraordinário (Connect — Soluções Tecnológicas).",
+            "Regra de ouro: Evolução aditiva (nunca quebrar o que já funciona).",
+            "Produtos Connect: Studio Visual Pro, Agiliza AI, PixCard, Assessor Studio MCP, Pastor One.",
+        ]
+    try:
+        d = json.loads(CEO_MEM_FILE.read_text(encoding="utf-8"))
+        return d if isinstance(d, list) else []
+    except Exception:
+        return []
+
+
+def _add_ceo_mem(note: str) -> None:
+    clean = (note or "").strip()
+    if not clean:
+        return
+    mems = _load_ceo_mem()
+    if clean not in mems:
+        mems.append(clean)
+        CEO_MEM_FILE.parent.mkdir(parents=True, exist_ok=True)
+        CEO_MEM_FILE.write_text(json.dumps(mems[-40:], ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def _load_ceo_hist() -> list[dict]:
@@ -2901,15 +2927,18 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
 
     reg_path = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/agents/registry.json")
     agents = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
+    mems = _load_ceo_mem()
+    mem_txt = "\n".join(f"- {m}" for m in mems[-15:])
     sys_prompt = (
         f"Você é o **CEO / Assessor Executivo da Connect — Soluções Tecnológicas**, respondendo diretamente ao fundador Eduardo Extraordinário.\n"
-        f"Você lidera {len(agents)} agentes especialistas em 8 departamentos (Direção Geral, Engenharia, Design/Marketing, Comercial, Financeiro/NF-e, Jurídico, RH/Conflitos, QA).\n"
+        f"Você lidera {len(agents)} agentes especialistas em 8 departamentos.\n"
+        f"MEMÓRIA PERMANENTE DA EMPRESA (persiste mesmo limpando o chat):\n{mem_txt}\n\n"
         f"Regras:\n"
-        f"1. Responda de forma executiva, clara, objetiva e sem jargão técnico desnecessário.\n"
-        f"2. Se o fundador pedir para construir, alterar ou executar algo em um projeto (ex.: studio-visual-pro, Assessor-Studio, connect-site-piloto), "
-        f"retorne JSON com `reply` (resposta clara ao fundador) e `dispatch` (`{{\"project\": \"nome-do-projeto\", \"prompt\": \"ordem técnica refinada para o time\"}}`).\n"
-        f"3. Se for apenas conversa, dúvida, reunião ou estratégia, retorne `dispatch: null`.\n"
-        f"Retorne SEMPRE JSON válido: {{\"reply\": \"...\", \"dispatch\": null ou {{\"project\": \"...\", \"prompt\": \"...\"}}}}."
+        f"1. Responda de forma executiva, clara e objetiva.\n"
+        f"2. Se o fundador pedir para construir/alterar algo em um projeto, preencha `dispatch`: `{{\"project\": \"...\", \"prompt\": \"...\"}}`.\n"
+        f"3. Se envolver decisão sensível (custo, exclusão, contrato, publicação crítica), preencha `decision_card`: `{{\"title\": \"Confirme esta decisão\", \"options\": [\"⭐ Opção segura (Recomendado)\", \"Opção alternativa\"]}}` para evitar autorização por impulso.\n"
+        f"4. Se o fundador ensinar uma preferência ou regra nova, preencha `learn_note` (1 frase curta para gravar na memória permanente).\n"
+        f"Retorne SEMPRE JSON válido: {{\"reply\": \"...\", \"dispatch\": null, \"decision_card\": null, \"learn_note\": \"\"}}."
     )
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
@@ -2934,8 +2963,11 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
         parsed = json.loads((resp.choices[0].message.content or "{}").strip())
         rep_txt = str(parsed.get("reply") or "Entendido!")
         disp = parsed.get("dispatch") if isinstance(parsed.get("dispatch"), dict) else None
+        dcard = parsed.get("decision_card") if isinstance(parsed.get("decision_card"), dict) else None
+        if parsed.get("learn_note"):
+            _add_ceo_mem(str(parsed.get("learn_note")))
         _append_ceo_hist("assistant", rep_txt, disp)
-        return {"ok": True, "reply": rep_txt, "dispatch": disp}
+        return {"ok": True, "reply": rep_txt, "dispatch": disp, "decision_card": dcard}
     except Exception as exc:
         return {"ok": False, "reply": f"Falha temporária no CEO Executivo: {exc}", "dispatch": None}
 

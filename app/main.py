@@ -303,11 +303,40 @@ async def prof_ask(req: ProfAskReq, user_id: str = Depends(get_current_user)) ->
     q = (req.question or "").strip()
     if not q:
         raise HTTPException(status_code=400, detail="Pergunta vazia")
+    # Garante tabela de memória oculta do Professor no SQLite
+    past_ctx = ""
+    total_mem = 0
+    try:
+        with _jobs_db_conn() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS prof_memory (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL,
+                    question TEXT NOT NULL,
+                    answer TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                )
+                """
+            )
+            rows = conn.execute(
+                "SELECT question, answer FROM prof_memory WHERE user_id = ? ORDER BY id DESC LIMIT 8",
+                (user_id,),
+            ).fetchall()
+            total_mem = int(conn.execute("SELECT COUNT(*) FROM prof_memory WHERE user_id = ?", (user_id,)).fetchone()[0] or 0)
+            if rows:
+                past_ctx = "\n".join(f"- Aluno perguntou: {r['question'][:140]} | Explicado: {r['answer'][:160]}" for r in reversed(rows))
+    except Exception:
+        pass
+
     sys_prompt = (
-        "Você é o Prof. de Programação da Connect — um mentor paciente, didático e objetivo em português do Brasil. "
-        "Explique qualquer dúvida de programação, arquitetura ou tecnologia em no máximo 3 frases curtas e claras, "
-        "incluindo 1 analogia simples da vida real. Sem código complexo, sem jargão desnecessário."
+        "Você é o Prof. de Programação da Connect — mentor particular em português do Brasil que leva o aluno do básico ao nível Sênior. "
+        "Explique em no máximo 3 frases curtas, claras e naturais (estilo conversa de WhatsApp), com 1 analogia simples da vida real. "
+        "Sem código complexo. Use a memória oculta abaixo apenas para saber o que o aluno já domina e evoluir o nível sem repetir o básico."
     )
+    if past_ctx:
+        sys_prompt += f"\n\n[MEMÓRIA OCULTA DO ALUNO — {total_mem} dúvidas já registradas]\n{past_ctx}"
+
     if OPENAI_API_KEY:
         try:
             from openai import OpenAI
@@ -316,7 +345,7 @@ async def prof_ask(req: ProfAskReq, user_id: str = Depends(get_current_user)) ->
                 client = OpenAI(api_key=OPENAI_API_KEY)
                 c = client.chat.completions.create(
                     model="gpt-4o-mini",
-                    max_tokens=180,
+                    max_tokens=190,
                     temperature=0.4,
                     messages=[
                         {"role": "system", "content": sys_prompt},
@@ -327,7 +356,16 @@ async def prof_ask(req: ProfAskReq, user_id: str = Depends(get_current_user)) ->
 
             ans = await asyncio.to_thread(_ask)
             if ans:
-                return {"ok": True, "answer": ans}
+                try:
+                    with _jobs_db_conn() as conn:
+                        conn.execute(
+                            "INSERT INTO prof_memory (user_id, question, answer, created_at) VALUES (?,?,?,?)",
+                            (user_id, q[:800], ans[:1500], time.time()),
+                        )
+                        total_mem += 1
+                except Exception:
+                    pass
+                return {"ok": True, "answer": ans, "total_learned": total_mem}
         except Exception as exc:
             raise HTTPException(status_code=503, detail=f"Professor temporariamente indisponível: {str(exc)[:120]}") from exc
     raise HTTPException(status_code=503, detail="Motor de resposta rápida não configurado")

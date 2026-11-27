@@ -28,7 +28,9 @@
       "Assessor-Programacao",
       "Pulpito-IASD"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "section": "Tech Lead & Engenheiro Principal",
+    "department": "Operações & Produtos Connect"
   },
   {
     "id": "arquiteto-matrix",
@@ -55,7 +57,9 @@
       "Assessor-Programacao",
       "Todos os Projetos"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "section": "Estrategista de Rotas & Arquitetura",
+    "department": "Operações & Produtos Connect"
   },
   {
     "id": "guardiao-qa",
@@ -84,7 +88,9 @@
       "Assessor-Programacao",
       "Todos os Projetos"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "section": "Segurança, Auditoria & Sandbox",
+    "department": "Operações & Produtos Connect"
   },
   {
     "id": "mentalista",
@@ -112,7 +118,9 @@
       "Assessor-Programacao",
       "Todos os Projetos"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Direção Geral & Estratégia",
+    "section": "Memória & Contexto"
   },
   {
     "id": "finops-custos",
@@ -140,7 +148,9 @@
       "Assessor-Programacao",
       "Assessor-Studio"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "section": "Controladoria de Custos & MCP",
+    "department": "Operações & Produtos Connect"
   },
   {
     "id": "seletor-ia",
@@ -148,7 +158,7 @@
     "role": "Roteador Multi-Modelo & Circuit Breaker",
     "area": "Direção Geral",
     "level": "Principal",
-    "level_score": 98,
+    "level_score": 100,
     "avatar_bg": "linear-gradient(135deg,#d97706,#78350f)",
     "avatar_initials": "AI",
     "summary": "Escolhe o melhor motor de IA (Local, Flash, Neon ou Pro) equilibrando velocidade, qualidade e custo com circuit breaker persistente.",
@@ -169,15 +179,17 @@
       "Direção Geral",
       "Assessor-Studio"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "section": "Roteador Multi-Modelo & Circuit Brea",
+    "department": "Operações & Produtos Connect"
   },
   {
     "id": "publicador",
     "name": "Publicador / Atualizador",
     "role": "DevOps & Release Manager",
     "area": "Direção Geral",
-    "level": "Sênior",
-    "level_score": 93,
+    "level": "Principal",
+    "level_score": 99,
     "avatar_bg": "linear-gradient(135deg,#0891b2,#164e63)",
     "avatar_initials": "PB",
     "summary": "Reinicia serviços com segurança, executa smoke tests reais em produção e notifica o app quando uma nova versão entra no ar.",
@@ -199,7 +211,9 @@
       "studio-visual-pro",
       "pixcard"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "section": "DevOps & Release Manager",
+    "department": "Operações & Produtos Connect"
   },
   {
     "id": "rh-agentes",
@@ -228,7 +242,9 @@
       "Direção Geral",
       "Todos os Projetos"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "section": "Arquiteto de Talentos & Fluxo da Emp",
+    "department": "Operações & Produtos Connect"
   },
   {
     "id": "diretor-arte",
@@ -256,7 +272,9 @@
       "studio-visual-pro",
       "maquina-edicao-ia"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Design, Mídia & Marketing",
+    "section": "Criação Visual & Identidade"
   },
   {
     "id": "produtor-ia",
@@ -284,7 +302,9 @@
       "studio-visual-pro",
       "maquina-edicao-ia"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Design, Mídia & Marketing",
+    "section": "Geração de Imagens, Vídeo & Voz"
   },
   {
     "id": "qa-visual-svp",
@@ -310,7 +330,9 @@
       "studio-visual-pro",
       "maquina-edicao-ia"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Design, Mídia & Marketing",
+    "section": "Revisor de Qualidade Visual"
   },
   {
     "id": "showcase-builder",
@@ -335,7 +357,9 @@
     "projects": [
       "studio-visual-pro"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Design, Mídia & Marketing",
+    "section": "Construtor de Vitrine & Preview"
   },
   {
     "id": "especialista-pastor-one",
@@ -364,7 +388,9 @@
       "Pastor-One-CRM-Web",
       "Pastor-One-Integra"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Operações & Produtos Connect",
+    "section": "Especialista Pastor One"
   },
   {
     "id": "especialista-meu-assessor",
@@ -393,7 +419,9 @@
       "meu-assessor-crm-web",
       "meu-assessor-site"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Operações & Produtos Connect",
+    "section": "Especialista Meu Assessor"
   },
   {
     "id": "especialista-agiliza",
@@ -418,7 +446,9 @@
     "projects": [
       "Agiliza-AI"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Operações & Produtos Connect",
+    "section": "Especialista Agiliza AI"
   },
   {
     "id": "especialista-pulpito",
@@ -443,7 +473,9 @@
     "projects": [
       "Pulpito-IASD"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Operações & Produtos Connect",
+    "section": "Especialista Púlpito IASD"
   },
   {
     "id": "especialista-pixcard",
@@ -468,7 +500,9 @@
     "projects": [
       "pixcard"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Operações & Produtos Connect",
+    "section": "Especialista PixCard"
   },
   {
     "id": "agente-preflight",
@@ -493,7 +527,9 @@
     "projects": [
       "dev-manager"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "section": "Preparação & Diagnóstico de Ambiente",
+    "department": "Operações & Produtos Connect"
   },
   {
     "id": "diretor-motion-web",
@@ -521,7 +557,9 @@
     "projects": [
       "studio-visual-pro"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "section": "Especialista em Web Cinematográfica ",
+    "department": "Operações & Produtos Connect"
   },
   {
     "id": "especialista-briefing-inteligente",
@@ -545,7 +583,9 @@
     "projects": [
       "Desenvolvimento de Briefing Inteligente"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Design, Mídia & Marketing",
+    "section": "Agente de Briefing"
   },
   {
     "id": "especialista-conteudo-cinematografico",
@@ -569,7 +609,9 @@
     "projects": [
       "Website Cinematográfico"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Operações & Produtos Connect",
+    "section": "Especialista em Conteúdo Cinematográfico"
   },
   {
     "id": "especialista-briefing-visual",
@@ -593,13 +635,15 @@
     "projects": [
       "Desenvolvimento de Briefings Visuais"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "department": "Design, Mídia & Marketing",
+    "section": "Agente de Briefing"
   },
   {
     "id": "supervisor_vivo",
     "name": "Supervisor ao Vivo",
     "role": "Observabilidade & Qualidade em Tempo Real",
-    "department": "Governança & QA",
+    "department": "Qualidade & Governança (QA)",
     "level": "Principal",
     "level_score": 98,
     "avatar_bg": "linear-gradient(135deg,#059669,#10b981)",
@@ -618,36 +662,83 @@
     "projects": [
       "Todos os Projetos (QG Global)"
     ],
-    "status": "ativo"
+    "status": "ativo",
+    "section": "Observabilidade ao Vivo"
   },
   {
     "id": "organizador_pastas",
     "name": "Organizador de Pastas",
     "role": "Roteamento Inteligente de Projetos",
-    "department": "Orquestração",
+    "department": "Direção Geral & Estratégia",
     "level": "Sênior",
     "level_score": 95,
     "avatar_bg": "linear-gradient(135deg,#0284c7,#2563eb)",
     "avatar_initials": "OP",
     "summary": "Identifica automaticamente a pasta/repositório Git exato para cada pedido do usuário e confirma a seleção antes da execução, evitando trabalho na pasta errada.",
-    "skills": ["Roteamento de Projetos", "Detecção de Contexto", "Prevenção de Erros de Pasta"],
-    "tools_models": ["POST /api/chat/route-project"],
-    "projects": ["Todos os Projetos (QG Global)"],
-    "status": "ativo"
+    "skills": [
+      "Roteamento de Projetos",
+      "Detecção de Contexto",
+      "Prevenção de Erros de Pasta"
+    ],
+    "tools_models": [
+      "POST /api/chat/route-project"
+    ],
+    "projects": [
+      "Todos os Projetos (QG Global)"
+    ],
+    "status": "ativo",
+    "section": "Roteamento de Projetos"
   },
   {
     "id": "agente_commit_git",
     "name": "Agente de Commit & Git",
     "role": "Sincronização e Push Seguro",
-    "department": "DevOps & Release",
+    "department": "Engenharia & Produto",
     "level": "Sênior",
     "level_score": 94,
     "avatar_bg": "linear-gradient(135deg,#7c3aed,#4f46e5)",
     "avatar_initials": "CG",
     "summary": "Garante commits limpos sem segredos (.env bloqueado) e push automático confiável na aba de Repositórios Git com 1 toque.",
-    "skills": ["Git Commit Seguro", "Git Push Automático", "Proteção de Segredos"],
-    "tools_models": ["POST /api/git/push", "GET /api/git/repos"],
-    "projects": ["Todos os Projetos (QG Global)"],
+    "skills": [
+      "Git Commit Seguro",
+      "Git Push Automático",
+      "Proteção de Segredos"
+    ],
+    "tools_models": [
+      "POST /api/git/push",
+      "GET /api/git/repos"
+    ],
+    "projects": [
+      "Todos os Projetos (QG Global)"
+    ],
+    "status": "ativo",
+    "section": "DevOps & Git"
+  },
+  {
+    "id": "engenheiro_reverso",
+    "name": "Engenheiro Reverso Digital",
+    "role": "Engenharia Reversa de Sites, Mídia e Sistemas",
+    "department": "Direção Geral & Estratégia",
+    "section": "Inteligência & Engenharia Reversa",
+    "level": "Principal",
+    "level_score": 99,
+    "avatar_bg": "linear-gradient(135deg,#0f172a,#00e5ff)",
+    "avatar_initials": "ER",
+    "summary": "Disseca websites, imagens, vídeos e sistemas de referência (stack, paleta hex, fontes, metadados EXIF/Canva/Figma, ritmo de cortes FFmpeg) gerando Blueprints e Design Tokens prontos para inovação na Connect.",
+    "skills": [
+      "Engenharia Reversa Web",
+      "Análise de Metadados EXIF/FFprobe",
+      "Extração de Design Tokens",
+      "Arquitetura Competitiva"
+    ],
+    "tools_models": [
+      "POST /api/reverse/analyze",
+      "FFprobe",
+      "DOM/CSS Parser"
+    ],
+    "projects": [
+      "Todos os Projetos (QG Global)"
+    ],
     "status": "ativo"
   }
 ]

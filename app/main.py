@@ -2808,6 +2808,29 @@ async def iphone_inbox(limit: int = 20, user_id: str = Depends(get_current_user)
     return {"ok": True, "items": list(reversed(items))}
 
 
+@app.post("/api/reverse/analyze")
+async def reverse_analyze(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    """Agente Engenheiro Reverso Digital: disseca URLs, imagens ou vídeos."""
+    from app.reverse_engineer import analyze_url, analyze_media_file
+    ctype = (request.headers.get("content-type") or "").lower()
+    if "multipart/form-data" in ctype:
+        form = await request.form()
+        up = form.get("file")
+        if up is None or not hasattr(up, "read"):
+            raise HTTPException(status_code=400, detail="Envie um arquivo em 'file' ou uma 'url' em JSON")
+        up_dir = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/reverse_uploads")
+        up_dir.mkdir(parents=True, exist_ok=True)
+        safe = "".join(c for c in (getattr(up, "filename", "") or "ref.bin") if c.isalnum() or c in (".", "-", "_")) or "ref.bin"
+        dest = up_dir / f"{int(time.time())}_{safe}"
+        dest.write_bytes(await up.read())
+        return await asyncio.to_thread(analyze_media_file, dest)
+    body = await request.json()
+    url = str(body.get("url") or "").strip()
+    if not url:
+        raise HTTPException(status_code=400, detail="Informe 'url' para engenharia reversa")
+    return await asyncio.to_thread(analyze_url, url)
+
+
 @app.get("/")
 async def index() -> FileResponse:
     return FileResponse(

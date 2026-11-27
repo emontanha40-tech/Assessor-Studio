@@ -2905,7 +2905,11 @@
           startPipeClock('~2–4 min', 160);
           if (d.created_at) pipeStartMs = Math.round(d.created_at * 1000);
           if (d.step_label) pipeStageLabel = d.step_label;
-          upsertPipelineStep('Engenheiro Sênior', d.step_label || 'Tarefa ativa em andamento...', 'working');
+          if (Array.isArray(d.steps) && d.steps.length) {
+            d.steps.forEach(s => upsertPipelineStep(s.agent, s.summary, s.status || 'working'));
+          } else {
+            upsertPipelineStep('Engenheiro Sênior', d.step_label || 'Tarefa ativa em andamento...', 'working');
+          }
           startJobPolling(d.job_id);
           chatBox.scrollTop = chatBox.scrollHeight;
         }

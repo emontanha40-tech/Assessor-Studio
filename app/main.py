@@ -198,6 +198,19 @@ class OfficeHub:
             "status": status,
             "ts": time.time(),
         }
+        # Persiste o histórico de blocos/etapas no job ativo para sobreviver à troca de app no iPhone
+        if job_id and job_id in CHAT_JOBS:
+            steps = CHAT_JOBS[job_id].setdefault("steps", [])
+            updated = False
+            for s in steps:
+                if s.get("agent") == agent:
+                    s["summary"] = summary
+                    s["status"] = status
+                    updated = True
+                    break
+            if not updated:
+                steps.append({"agent": agent, "summary": summary, "status": status})
+            CHAT_JOBS[job_id]["step_label"] = f"{agent}: {summary}"
         dead: list[WebSocket] = []
         for ws in list(self._conns.get(user_id, set())):
             try:
@@ -1717,7 +1730,7 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
 async def get_active_chat_job(user_id: str = Depends(get_current_user)) -> dict:
     for jid, j in reversed(list(CHAT_JOBS.items())):
         if j.get("user_id") == user_id and j.get("status") == "running":
-            return {"active": True, "job_id": jid, "project": j.get("project", ""), "step_label": j.get("step_label", "Executando..."), "created_at": j.get("created_at", time.time())}
+            return {"active": True, "job_id": jid, "project": j.get("project", ""), "step_label": j.get("step_label", "Executando..."), "created_at": j.get("created_at", time.time()), "steps": j.get("steps", [])}
     db_active = _job_db_active(user_id)
     if db_active:
         return {"active": True, **db_active}

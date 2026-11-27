@@ -1,0 +1,59 @@
+{
+  "ok": true,
+  "mission_id": "connectsaas_1795806626",
+  "nome": "Connect SaaS",
+  "tipo": "saas",
+  "descricao": "Criação completa de Connect SaaS",
+  "squad": [
+    "Arquiteto Matrix",
+    "Engenheiro Backend & APIs",
+    "Engenheiro Frontend & Motion",
+    "Contador & Emissor NF-e",
+    "Advogado Corporativo IA",
+    "Guardião QA"
+  ],
+  "total_agentes": 6,
+  "estimativa": {
+    "horas_est": 14,
+    "custo_ia_usd": 2.4,
+    "precisa_humano": "Revisão de contrato/preço + chaves fiscais/pagamento"
+  },
+  "missoes": [
+    {
+      "id": "M1",
+      "titulo": "Arquitetura, Tokens & Estrutura Base",
+      "responsavel": "Arquiteto Matrix",
+      "modo": "autonomo_sandbox",
+      "status": "pendente"
+    },
+    {
+      "id": "M2",
+      "titulo": "Construção Principal (Core + Visual/Copy)",
+      "responsavel": "Engenheiro Backend & APIs",
+      "modo": "autonomo_sandbox",
+      "status": "pendente"
+    },
+    {
+      "id": "M3",
+      "titulo": "Integrações & Automação Contínua",
+      "responsavel": "Engenheiro Frontend & Motion",
+      "modo": "autonomo_sandbox",
+      "status": "pendente"
+    },
+    {
+      "id": "M4",
+      "titulo": "QA Automatizado (Playwright + Testes) — Poupa Tempo Humano",
+      "responsavel": "Guardião QA",
+      "modo": "autonomo_qa",
+      "status": "pendente"
+    },
+    {
+      "id": "M5",
+      "titulo": "Homologação Real Final com Eduardo & Publicação",
+      "responsavel": "Eduardo + Assessor Sênior",
+      "modo": "gate_humano_final",
+      "status": "pendente"
+    }
+  ],
+  "criado_em": 1795806626
+}

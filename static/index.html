@@ -1221,10 +1221,17 @@
 
         <div id="agentsCatalogPane" style="display:flex;flex-direction:column;gap:10px;">
           <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px;">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="proj-chip active" id="agFilterAll" onclick="setAgentsFilter('all')">Todos</button>
-              <button type="button" class="proj-chip" id="agFilterDir" onclick="setAgentsFilter('dir')">Direção Geral</button>
-              <button type="button" class="proj-chip" id="agFilterProj" onclick="setAgentsFilter('proj')">Projetos</button>
+            <div id="agDeptBar" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:none;">
+              <button type="button" class="proj-chip active" data-dept="all" onclick="setAgentsFilter('all')">Todos</button>
+              <button type="button" class="proj-chip" data-dept="Direção Geral & Estratégia" onclick="setAgentsFilter('Direção Geral & Estratégia')">Direção Geral</button>
+              <button type="button" class="proj-chip" data-dept="Engenharia & Produto" onclick="setAgentsFilter('Engenharia & Produto')">Engenharia</button>
+              <button type="button" class="proj-chip" data-dept="Design, Mídia & Marketing" onclick="setAgentsFilter('Design, Mídia & Marketing')">Design &amp; Mkt</button>
+              <button type="button" class="proj-chip" data-dept="Comercial & Atendimento" onclick="setAgentsFilter('Comercial & Atendimento')">Comercial</button>
+              <button type="button" class="proj-chip" data-dept="Financeiro, Contabilidade & Investimentos" onclick="setAgentsFilter('Financeiro, Contabilidade & Investimentos')">Financeiro</button>
+              <button type="button" class="proj-chip" data-dept="Jurídico & Compliance" onclick="setAgentsFilter('Jurídico & Compliance')">Jurídico</button>
+              <button type="button" class="proj-chip" data-dept="Pessoas, RH & Conflitos" onclick="setAgentsFilter('Pessoas, RH & Conflitos')">RH &amp; Conflitos</button>
+              <button type="button" class="proj-chip" data-dept="Qualidade & Governança (QA)" onclick="setAgentsFilter('Qualidade & Governança (QA)')">QA &amp; Gov</button>
+              <button type="button" class="proj-chip" data-dept="Operações & Produtos Connect" onclick="setAgentsFilter('Operações & Produtos Connect')">Operações</button>
             </div>
             <input id="agentsSearchInput" type="text" placeholder="Buscar agente, habilidade, cargo ou projeto..." oninput="renderAgentsGrid()" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
           </div>
@@ -1971,10 +1978,10 @@
     }
 
     function setAgentsFilter(mode) {
-      agentsFilterMode = mode;
-      document.getElementById('agFilterAll')?.classList.toggle('active', mode === 'all');
-      document.getElementById('agFilterDir')?.classList.toggle('active', mode === 'dir');
-      document.getElementById('agFilterProj')?.classList.toggle('active', mode === 'proj');
+      agentsFilterMode = mode || 'all';
+      document.querySelectorAll('#agDeptBar .proj-chip').forEach(b => {
+        b.classList.toggle('active', b.dataset.dept === agentsFilterMode);
+      });
       renderAgentsGrid();
     }
 
@@ -2000,10 +2007,10 @@
       if (!grid) return;
       const q = (document.getElementById('agentsSearchInput')?.value || '').trim().toLowerCase();
       const filtered = agentsRegistryCache.filter(a => {
-        if (agentsFilterMode === 'dir' && (a.area || '') !== 'Direção Geral') return false;
-        if (agentsFilterMode === 'proj' && (a.area || '') === 'Direção Geral') return false;
+        const dept = a.department || a.area || 'Operações & Produtos Connect';
+        if (agentsFilterMode !== 'all' && dept !== agentsFilterMode) return false;
         if (q) {
-          const hay = [a.name, a.role, a.area, a.level, a.summary, ...(a.skills || []), ...(a.projects || [])].join(' ').toLowerCase();
+          const hay = [a.name, a.role, a.department, a.section, a.area, a.level, a.summary, ...(a.skills || []), ...(a.projects || [])].join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;

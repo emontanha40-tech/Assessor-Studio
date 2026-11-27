@@ -2805,13 +2805,25 @@ async def iphone_bridge(request: Request) -> dict:
     if text_val:
         resumo_parts.append(f"📝 Nota: {text_val}")
     if resumo_parts:
-        _append_ceo_hist("user", " | ".join(resumo_parts))
+        img_url = f"/api/iphone/file/{Path(saved_file).name}" if saved_file else ""
+        _append_ceo_hist("user", " | ".join(resumo_parts), {"image_url": img_url, "file": saved_file})
         _append_ceo_hist(
             "assistant",
-            "Recebi sua captura do iPhone direto aqui na Sala do CEO! Me diga o que quer fazer com ela (ex.: dissecar no Engenheiro Reverso, criar tarefa no SVP ou disparar automação na nuvem 24/7).",
+            "Recebi sua captura do iPhone direto aqui na Sala do CEO! Toque na foto para ampliar ou clique abaixo para o Engenheiro Reverso dissecar a imagem/link e gerar os Design Tokens.",
+            {"reverse_file": saved_file} if saved_file else None,
         )
 
     return {"ok": True, "mensagem": "Recebido na Sala do CEO!", "item": entry}
+
+
+@app.get("/api/iphone/file/{filename}")
+async def iphone_inbox_file(filename: str) -> FileResponse:
+    safe = "".join(c for c in filename if c.isalnum() or c in (".", "-", "_"))
+    base = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/iphone_inbox").resolve()
+    target = (base / safe).resolve()
+    if not str(target).startswith(str(base)) or not target.is_file():
+        raise HTTPException(status_code=404, detail="Arquivo não encontrado")
+    return FileResponse(target, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/iphone/inbox")

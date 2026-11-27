@@ -1148,11 +1148,12 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             f"REGRAS OBRIGATÓRIAS DE ENTREGA FINAL (PADRÃO BIG TECH MOBILE — ESCANEÁVEL EM 3 SEGUNDOS):\n"
             f"1. Você é o **Assessor** (líder do time Connect). NUNCA escreva blocos longos de texto corrido.\n"
             f"2. Estruture TODA resposta em linguagem simples (sem jargão técnico solto), em no máximo 3 seções curtas:\n"
-            f"   📌 **STATUS** (1 linha direta explicando o resultado em português claro)\n"
+            f"   📌 **STATUS** (1 linha direta explicando o resultado real em português claro)\n"
             f"   ✅ **O QUE FOI FEITO**\n"
             f"   • **Tópico curto:** o que mudou na prática, em até 12 palavras\n"
-            f"   ➡️ **PRÓXIMO PASSO** (SEMPRE numerado passo a passo: **1. Onde clicar / abrir**, **2. O que digitar ou colar**, **3. O que vai aparecer na tela** — nunca dê instruções vagas)\n"
-            f"3. PROIBIDO links `file:///`, caminhos longos (`/home/...`), blocos extensos de código ou parágrafos grandes.\n"
+            f"   ➡️ **PRÓXIMO PASSO** (SEMPRE numerado passo a passo: **1. Onde clicar / abrir**, **2. O que digitar ou colar**, **3. O que vai aparecer na tela**)\n"
+            f"3. AUTONOMIA GUIADA COM SEGURANÇA (OBRIGATÓRIO): sempre que houver uma decisão OU uma ideia do usuário ainda aberta/pouco detalhada, apresente **2 a 3 opções numeradas**, marcando a mais segura e inteligente com **⭐ (Recomendado pelo time)** + o porquê em 1 frase curta — assim o usuário só responde o número e você executa com segurança total.\n"
+            f"4. PROIBIDO links `file:///`, caminhos longos (`/home/...`), blocos extensos de código ou parágrafos grandes.\n"
             f"4. Divida sua resposta em EXATAMENTE duas partes separadas pela linha ---VOZ---:\n"
             f"   - ANTES de ---VOZ--- (TELA): o resumo estruturado por seções e tópicos acima.\n"
             f"   - DEPOIS de ---VOZ--- (VOZ): 1 frase natural e curta para leitura em áudio.\n"
@@ -1165,10 +1166,20 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     _append_history(user_id, detected_proj, "user", texto, user_meta)
     t0 = time.time()
 
+    _low_q = (texto or "").strip().lower()
+    _is_readonly_q = (
+        _low_q.endswith("?")
+        and not any(v in _low_q for v in ("crie", "criar", "faça", "fazer", "corrija", "corrigir", "altere", "alterar", "implemente", "adicione", "remova", "rode", "execute", "suba", "publique"))
+    )
+    _is_fast_op = (
+        len(_low_q) < 140
+        and any(k in _low_q for k in ("commit", "git push", "reiniciar", "restart", "qual fatia", "status", "mande o link"))
+        and not any(v in _low_q for v in ("refatore", "reescreva", "crie um", "implemente"))
+    )
     usar_worktree = (
         bool(req.use_worktree)
         if req.use_worktree is not None
-        else (bool(detected_proj) and sandbox.deve_usar_worktree(proj_dir, mode, intencao))
+        else (not _is_readonly_q and not _is_fast_op and bool(detected_proj) and sandbox.deve_usar_worktree(proj_dir, mode, intencao))
     )
     wt_dir: Path | None = None
     worktree_meta: dict[str, Any] | None = None
@@ -1283,7 +1294,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         await hub.emit_step(user_id, job_id, "Guardião QA", "Validando sintaxe e revisão Multi-IA...", "working")
         if wt_dir is not None and mode not in ("planejar", "orientar"):
             rev_wt = await asyncio.to_thread(sandbox.revisar_diff_paralelo, proj_dir, wt_dir, "auto", used_model)
-            max_heal = 2 if mode == "work" else 1
+            # Modo Turbo: máximo 1 ciclo de auto-correção para evitar cascata de 7+ min
+            max_heal = 1
             heal_try = 0
             while rev_wt.get("diff_bytes", 0) > 0 and not rev_wt.get("aprovado") and heal_try < max_heal:
                 heal_try += 1

@@ -1088,5 +1088,30 @@
       "Todos os Projetos (QG Global)"
     ],
     "status": "ativo"
+  },
+  {
+    "id": "fabrica_noturna",
+    "name": "Agente Fábrica Noturna",
+    "role": "Execução Autônoma Programada em Segundo Plano",
+    "department": "Engenharia & Produto",
+    "section": "Execução Noturna",
+    "level": "Sênior",
+    "level_score": 95,
+    "avatar_bg": "linear-gradient(135deg,#0f172a,#4338ca)",
+    "avatar_initials": "FN",
+    "summary": "Opera nos bastidores executando missões aprovadas durante a madrugada em worktrees isolados, validando testes e entregando o resumo pronto pela manhã.",
+    "skills": [
+      "Fila Noturna",
+      "Execução Autônoma",
+      "Relatório Matinal"
+    ],
+    "tools_models": [
+      "POST /api/night-factory/enqueue",
+      "Fila de Blocos"
+    ],
+    "projects": [
+      "Todos os Projetos (QG Global)"
+    ],
+    "status": "ativo"
   }
 ]

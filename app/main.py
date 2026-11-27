@@ -1287,9 +1287,14 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 else:
                     reply, used_model = await asyncio.to_thread(_invoke_llm_sync, prompt_senior, exec_cwd, provider, mode, camada)
             else:
-                # Fila Automática de Blocos (Plan-and-Execute Queue): divide mega-prompts em blocos seguros
-                from app.block_queue import split_into_blocks
+                # Fila Automática de Blocos (Plan-and-Execute Queue): divide mega-prompts numerados OU áudios/ideias livres
+                from app.block_queue import split_into_blocks, split_freeform_with_architect
                 q_blocks = split_into_blocks(texto) if mode not in ("orientar", "planejar") else []
+                if not q_blocks and mode not in ("orientar", "planejar") and len(texto) >= 450:
+                    await hub.emit_step(user_id, job_id, "Arquiteto", "Refinando ideia/áudio em blocos de execução...", "working")
+                    q_blocks = await asyncio.to_thread(split_freeform_with_architect, texto)
+                    if q_blocks:
+                        await hub.emit_step(user_id, job_id, "Arquiteto", f"Ideia organizada em {len(q_blocks)} blocos", "done")
                 if len(q_blocks) >= 2:
                     for qb in q_blocks:
                         await hub.emit_step(user_id, job_id, f"Bloco {qb['index']}/{qb['total']}", f"{qb['title']} — Na fila", "working")

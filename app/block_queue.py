@@ -6,6 +6,8 @@ evitando timeouts de 150-300s e desperdício de cota.
 """
 from __future__ import annotations
 
+import json
+import os
 import re
 from typing import Any
 
@@ -52,3 +54,55 @@ def split_into_blocks(texto: str, max_blocks: int = 4) -> list[dict[str, Any]]:
             "prompt": block_prompt,
         })
     return blocks
+
+
+def split_freeform_with_architect(texto: str, max_blocks: int = 4) -> list[dict[str, Any]]:
+    """Para áudios longos ou ideias abertas (sem numeração), usa o Arquiteto rápido (gpt-4o-mini) para fatiar em blocos."""
+    raw = (texto or "").strip()
+    if len(raw) < 450:
+        return []
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        return []
+    try:
+        from openai import OpenAI
+        client = OpenAI(api_key=api_key, timeout=15)
+        resp = client.chat.completions.create(
+            model="gpt-4o-mini",
+            temperature=0.2,
+            max_tokens=700,
+            response_format={"type": "json_object"},
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Você é o Arquiteto de Software da Connect. Receba um áudio/texto livre do usuário "
+                        "e decida se ele contém 2 a 4 entregas técnicas distintas. "
+                        "Se for apenas 1 tarefa simples, retorne {\"blocks\": []}. "
+                        "Se forem múltiplas entregas, retorne {\"blocks\": [{\"title\": \"Título curto (<=45 chars)\", \"prompt\": \"Instrução técnica clara e refinada para o engenheiro\"}]}"
+                    ),
+                },
+                {"role": "user", "content": raw[:4000]},
+            ],
+        )
+        data = json.loads((resp.choices[0].message.content or "{}").strip())
+        items = data.get("blocks") if isinstance(data, dict) else []
+        if not isinstance(items, list) or len(items) < 2:
+            return []
+        items = items[:max_blocks]
+        total = len(items)
+        out: list[dict[str, Any]] = []
+        for i, it in enumerate(items):
+            title = str(it.get("title") or f"Etapa {i + 1}").strip()[:54]
+            b_prompt = str(it.get("prompt") or "").strip()
+            if not b_prompt:
+                continue
+            out.append({
+                "index": i + 1,
+                "total": total,
+                "title": title,
+                "prompt": f"[EXECUÇÃO EM FILA — BLOCO {i + 1}/{total}: {title}]\n{b_prompt}",
+            })
+        return out if len(out) >= 2 else []
+    except Exception:
+        return []

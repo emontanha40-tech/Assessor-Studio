@@ -1793,6 +1793,180 @@ def _auto_restart_project_service(project: str) -> str:
     return ""
 
 
+def _score_to_level(score: int) -> str:
+    if score >= 95:
+        return "Principal"
+    if score >= 85:
+        return "Sênior"
+    if score >= 70:
+        return "Pleno"
+    return "Básico"
+
+
+def _agents_dir() -> Path:
+    d = Path(__file__).resolve().parent.parent / "agents"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _load_evolution_log() -> list[dict[str, Any]]:
+    fp = _agents_dir() / "evolution_log.json"
+    if not fp.is_file():
+        return []
+    try:
+        data = json.loads(fp.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def _save_evolution_log(items: list[dict[str, Any]]) -> None:
+    fp = _agents_dir() / "evolution_log.json"
+    fp.write_text(json.dumps(items[-60:], ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+@app.get("/api/agents/evolution")
+async def get_agents_evolution(user_id: str = Depends(get_current_user)) -> dict:
+    """Retorna histórico de retrospectivas, propostas entre agentes e métricas reais recentes."""
+    stats = {"total_jobs": 0, "done_jobs": 0, "error_jobs": 0}
+    try:
+        with _jobs_db_conn() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS total, "
+                "SUM(CASE WHEN status='done' THEN 1 ELSE 0 END) AS ok_cnt, "
+                "SUM(CASE WHEN status='error' THEN 1 ELSE 0 END) AS err_cnt "
+                "FROM chat_jobs"
+            ).fetchone()
+            if row:
+                stats["total_jobs"] = int(row["total"] or 0)
+                stats["done_jobs"] = int(row["ok_cnt"] or 0)
+                stats["error_jobs"] = int(row["err_cnt"] or 0)
+    except Exception:
+        pass
+    log = _load_evolution_log()
+    return {"ok": True, "stats": stats, "proposals": list(reversed(log))}
+
+
+@app.post("/api/agents/retrospective")
+async def run_agents_retrospective(user_id: str = Depends(get_current_user)) -> dict:
+    """Executa uma Retrospectiva Controlada entre os agentes usando dados reais recentes e gera propostas de evolução."""
+    reg_path = _agents_dir() / "registry.json"
+    agents: list[dict[str, Any]] = []
+    if reg_path.is_file():
+        try:
+            agents = json.loads(reg_path.read_text(encoding="utf-8"))
+        except Exception:
+            agents = []
+
+    err_jobs = 0
+    done_jobs = 0
+    try:
+        with _jobs_db_conn() as conn:
+            row = conn.execute(
+                "SELECT SUM(CASE WHEN status='done' THEN 1 ELSE 0 END) AS ok_cnt, "
+                "SUM(CASE WHEN status='error' THEN 1 ELSE 0 END) AS err_cnt FROM chat_jobs"
+            ).fetchone()
+            if row:
+                done_jobs = int(row["ok_cnt"] or 0)
+                err_jobs = int(row["err_cnt"] or 0)
+    except Exception:
+        pass
+
+    by_id = {str(a.get("id")): a for a in agents}
+    now_ts = time.time()
+    stamp = time.strftime("%d/%m %H:%M UTC", time.gmtime(now_ts))
+    candidates = [
+        (
+            "guardiao-qa",
+            "assessor-senior",
+            "Execução Síncrona & Validação Direta",
+            f"Baseado em {done_jobs} entregas e {err_jobs} interrupções: reforçar checagem síncrona com smoke test antes de encerrar o turno.",
+            2,
+        ),
+        (
+            "mentalista",
+            "seletor-ia",
+            "Otimização Preditiva de Cota",
+            "Cruzar histórico compactado com tier de modelo para reduzir chamadas desnecessárias em tarefas simples.",
+            3,
+        ),
+        (
+            "assessor-senior",
+            "publicador",
+            "Health-Check Pós-Restart Automático",
+            "Aguardar porta HTTP ativa após reinício de serviço antes de confirmar deploy ao usuário.",
+            3,
+        ),
+    ]
+
+    log = _load_evolution_log()
+    existing_pending = {(p.get("target_id"), p.get("new_skill")) for p in log if p.get("status") == "pendente"}
+    created: list[dict[str, Any]] = []
+
+    for from_id, target_id, new_skill, insight, delta in candidates:
+        if target_id not in by_id or (target_id, new_skill) in existing_pending:
+            continue
+        from_ag = by_id.get(from_id, {"name": from_id})
+        tgt_ag = by_id[target_id]
+        prop = {
+            "id": f"evo-{int(now_ts * 1000)}-{target_id[:6]}",
+            "created_at": stamp,
+            "from_id": from_id,
+            "from_name": from_ag.get("name", from_id),
+            "target_id": target_id,
+            "target_name": tgt_ag.get("name", target_id),
+            "new_skill": new_skill,
+            "insight": insight,
+            "score_delta": delta,
+            "status": "pendente",
+        }
+        log.append(prop)
+        created.append(prop)
+
+    _save_evolution_log(log)
+    return {"ok": True, "created": len(created), "proposals": list(reversed(log))}
+
+
+@app.post("/api/agents/evolve")
+async def approve_agent_evolution(req: dict[str, Any], user_id: str = Depends(get_current_user)) -> dict:
+    """Aprova uma proposta da Sala de Evolução, adiciona a habilidade e promove o nível do agente no registry.json."""
+    prop_id = str(req.get("proposal_id") or "").strip()
+    if not prop_id:
+        raise HTTPException(status_code=400, detail="proposal_id obrigatório")
+
+    log = _load_evolution_log()
+    target_prop = next((p for p in log if p.get("id") == prop_id), None)
+    if not target_prop:
+        raise HTTPException(status_code=404, detail="Proposta não encontrada")
+    if target_prop.get("status") == "aprovado":
+        return {"ok": True, "already_approved": True, "proposal": target_prop}
+
+    reg_path = _agents_dir() / "registry.json"
+    agents: list[dict[str, Any]] = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
+    updated_agent = None
+    for ag in agents:
+        if ag.get("id") == target_prop.get("target_id"):
+            skills = list(ag.get("skills") or [])
+            ns = str(target_prop.get("new_skill") or "").strip()
+            if ns and ns not in skills:
+                skills.append(ns)
+            ag["skills"] = skills
+            new_score = min(100, int(ag.get("level_score") or 75) + int(target_prop.get("score_delta") or 2))
+            ag["level_score"] = new_score
+            ag["level"] = _score_to_level(new_score)
+            updated_agent = ag
+            break
+
+    if not updated_agent:
+        raise HTTPException(status_code=404, detail="Agente alvo não encontrado no registry")
+
+    reg_path.write_text(json.dumps(agents, ensure_ascii=False, indent=2), encoding="utf-8")
+    target_prop["status"] = "aprovado"
+    target_prop["approved_at"] = time.strftime("%d/%m %H:%M UTC", time.gmtime())
+    _save_evolution_log(log)
+    return {"ok": True, "agent": updated_agent, "proposal": target_prop}
+
+
 @app.get("/api/agents/registry")
 async def get_agents_registry(user_id: str = Depends(get_current_user)) -> dict:
     """Retorna o catálogo oficial de todos os agentes (Direção Geral + Projetos) a partir de agents/registry.json."""

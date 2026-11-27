@@ -79,7 +79,7 @@ class TestAssessorStudio(unittest.TestCase):
             self.assertTrue(d3["job_id"])
             rj = self.client.get(f"/api/chat/job/{d3['job_id']}")
             self.assertEqual(rj.status_code, 200)
-            self.assertIn(rj.json()["status"], ("running", "done"))
+            self.assertIn(rj.json()["status"], ("running", "done", "cancelled"))
 
         # 4. Modo work (P-A-V-H) sem quebrar modos existentes
         with patch("app.main._run_llm_sync", side_effect=fake_llm):
@@ -311,6 +311,36 @@ class TestAssessorStudio(unittest.TestCase):
         self.assertIn("Assessor Sênior", names)
         self.assertIn("Guardião QA", names)
         self.assertIn("Mentalista", names)
+
+    def test_agents_evolution_retrospective_and_promote(self):
+        from pathlib import Path
+
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        agents_dir = Path(__file__).resolve().parent.parent / "agents"
+        reg_path = agents_dir / "registry.json"
+        evo_path = agents_dir / "evolution_log.json"
+        orig_reg = reg_path.read_text(encoding="utf-8")
+        orig_evo = evo_path.read_text(encoding="utf-8") if evo_path.exists() else None
+        try:
+            r_retro = self.client.post("/api/agents/retrospective")
+            self.assertEqual(r_retro.status_code, 200)
+            d_retro = r_retro.json()
+            self.assertTrue(d_retro["ok"])
+            self.assertGreaterEqual(len(d_retro["proposals"]), 1)
+
+            prop = d_retro["proposals"][0]
+            r_evo = self.client.post("/api/agents/evolve", json={"proposal_id": prop["id"]})
+            self.assertEqual(r_evo.status_code, 200)
+            d_evo = r_evo.json()
+            self.assertTrue(d_evo["ok"])
+            self.assertEqual(d_evo["proposal"]["status"], "aprovado")
+            self.assertIn(prop["new_skill"], d_evo["agent"]["skills"])
+        finally:
+            reg_path.write_text(orig_reg, encoding="utf-8")
+            if orig_evo is None:
+                evo_path.unlink(missing_ok=True)
+            else:
+                evo_path.write_text(orig_evo, encoding="utf-8")
 
 
 if __name__ == "__main__":

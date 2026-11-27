@@ -1158,6 +1158,23 @@
         </div>
         <!-- Card de Desafio Rápido (3 Opções) -->
         <div id="profQuizWrap" style="display:none;"></div>
+        <!-- Caixa de Pergunta Direta ao Professor (Texto + Áudio + Player estilo WhatsApp) -->
+        <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:12.5px;font-weight:800;color:var(--text);">Tire sua dúvida com o Professor</div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" id="profMicBtn" onclick="toggleProfMic()" title="Falar sua dúvida" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface-soft);color:#0f172a;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            </button>
+            <input id="profAskInput" type="text" placeholder="Digite ou fale sua dúvida..." onkeydown="if(event.key==='Enter') askProf()" style="flex:1;min-width:0;padding:9px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
+            <button type="button" id="profAskBtn" onclick="askProf()" style="height:36px;padding:0 14px;border-radius:999px;border:none;background:#0f172a;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;flex-shrink:0;">Perguntar</button>
+          </div>
+          <div id="profAnswerBox" style="display:none;background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:12px;flex-direction:column;gap:10px;">
+            <div id="profAnswerText" style="font-size:13.5px;line-height:1.5;color:#0f172a;"></div>
+            <div id="profAudioWrap" style="display:none;align-items:center;gap:8px;background:#ffffff;border:1px solid #bae6fd;border-radius:12px;padding:6px 10px;">
+              <audio id="profAudioPlayer" controls playsinline style="width:100%;height:34px;"></audio>
+            </div>
+          </div>
+        </div>
         <div class="card" style="padding:12px;">
           <input id="profSearchInput" type="text" placeholder="Buscar termo, pasta ou conceito (ex: Docker, commit, API)..." oninput="renderProfDictionary(this.value)" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
         </div>
@@ -2538,6 +2555,93 @@
         fb.style.display = 'block';
         fb.innerHTML = `<strong>${ok ? 'Acertou!' : 'Quase lá!'}</strong> ${escapeHtml(q.exp)} <div style="margin-top:8px;"><button type="button" onclick="profQuizIdx++;renderProfQuiz();" style="padding:6px 12px;border-radius:999px;border:none;background:#38bdf8;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;">Próxima pergunta →</button></div>`;
       }
+    }
+
+    let profRec = false, profMediaRec = null, profChunks = [], profAudioUrl = null;
+
+    async function toggleProfMic() {
+      const btn = document.getElementById('profMicBtn');
+      const inp = document.getElementById('profAskInput');
+      if (!profRec) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+          profChunks = [];
+          profMediaRec = new MediaRecorder(stream);
+          profMediaRec.ondataavailable = e => { if (e.data.size > 0) profChunks.push(e.data); };
+          profMediaRec.onstop = async () => {
+            stream.getTracks().forEach(t => t.stop());
+            const blob = new Blob(profChunks, { type: profMediaRec.mimeType || 'audio/webm' });
+            if (inp) inp.placeholder = 'Transcrevendo sua dúvida...';
+            const fd = new FormData();
+            fd.append('file', blob, 'prof_q.webm');
+            try {
+              const r = await fetch('/api/transcribe', { method: 'POST', body: fd });
+              if (r.ok) {
+                const d = await r.json();
+                if (d.text && inp) {
+                  inp.value = d.text.trim();
+                  askProf();
+                }
+              }
+            } catch (e) {}
+            if (inp) inp.placeholder = 'Digite ou fale sua dúvida...';
+          };
+          profMediaRec.start();
+          profRec = true;
+          if (btn) { btn.style.background = '#ef4444'; btn.style.color = '#ffffff'; }
+          if (inp) inp.placeholder = 'Ouvindo... toque no microfone para enviar';
+        } catch (e) {
+          alert('Permita o microfone no navegador para falar sua dúvida.');
+        }
+      } else {
+        profRec = false;
+        if (btn) { btn.style.background = 'var(--surface-soft)'; btn.style.color = '#0f172a'; }
+        if (profMediaRec && profMediaRec.state === 'recording') profMediaRec.stop();
+      }
+    }
+
+    async function askProf() {
+      const inp = document.getElementById('profAskInput');
+      const btn = document.getElementById('profAskBtn');
+      const box = document.getElementById('profAnswerBox');
+      const txtEl = document.getElementById('profAnswerText');
+      const audWrap = document.getElementById('profAudioWrap');
+      const audPlayer = document.getElementById('profAudioPlayer');
+      const q = (inp?.value || '').trim();
+      if (!q) return;
+      if (btn) { btn.disabled = true; btn.textContent = 'Pensando...'; }
+      if (box) box.style.display = 'flex';
+      if (txtEl) txtEl.textContent = 'Preparando explicação didática e áudio...';
+      if (audWrap) audWrap.style.display = 'none';
+      try {
+        const r = await fetch('/api/prof/ask', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ question: q })
+        });
+        const d = await r.json();
+        if (r.ok && d.answer) {
+          if (txtEl) txtEl.textContent = d.answer;
+          // Gera áudio gravado estilo WhatsApp (reouvir quantas vezes quiser)
+          try {
+            const tr = await fetch('/api/tts', {
+              method: 'POST', headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({ text: d.answer, voice: 'ash' })
+            });
+            if (tr.ok && audPlayer && audWrap) {
+              if (profAudioUrl) URL.revokeObjectURL(profAudioUrl);
+              const blob = await tr.blob();
+              profAudioUrl = URL.createObjectURL(blob);
+              audPlayer.src = profAudioUrl;
+              audWrap.style.display = 'flex';
+            }
+          } catch (e) {}
+        } else {
+          if (txtEl) txtEl.textContent = d.detail || 'Não consegui responder agora.';
+        }
+      } catch (e) {
+        if (txtEl) txtEl.textContent = 'Erro de conexão ao consultar o Professor.';
+      }
+      if (btn) { btn.disabled = false; btn.textContent = 'Perguntar'; }
     }
 
     function openProfModal(rawTerm, expanded = false) {

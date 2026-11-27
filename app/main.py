@@ -291,7 +291,46 @@ class CommitReq(BaseModel):
 
 class TtsReq(BaseModel):
     text: str
-    voice: str = "nova"
+    voice: str = "ash"
+
+
+class ProfAskReq(BaseModel):
+    question: str
+
+
+@app.post("/api/prof/ask")
+async def prof_ask(req: ProfAskReq, user_id: str = Depends(get_current_user)) -> dict:
+    q = (req.question or "").strip()
+    if not q:
+        raise HTTPException(status_code=400, detail="Pergunta vazia")
+    sys_prompt = (
+        "Você é o Prof. de Programação da Connect — um mentor paciente, didático e objetivo em português do Brasil. "
+        "Explique qualquer dúvida de programação, arquitetura ou tecnologia em no máximo 3 frases curtas e claras, "
+        "incluindo 1 analogia simples da vida real. Sem código complexo, sem jargão desnecessário."
+    )
+    if OPENAI_API_KEY:
+        try:
+            from openai import OpenAI
+
+            def _ask() -> str:
+                client = OpenAI(api_key=OPENAI_API_KEY)
+                c = client.chat.completions.create(
+                    model="gpt-4o-mini",
+                    max_tokens=180,
+                    temperature=0.4,
+                    messages=[
+                        {"role": "system", "content": sys_prompt},
+                        {"role": "user", "content": q},
+                    ],
+                )
+                return (c.choices[0].message.content or "").strip()
+
+            ans = await asyncio.to_thread(_ask)
+            if ans:
+                return {"ok": True, "answer": ans}
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Professor temporariamente indisponível: {str(exc)[:120]}") from exc
+    raise HTTPException(status_code=503, detail="Motor de resposta rápida não configurado")
 
 
 @app.get("/api/health")

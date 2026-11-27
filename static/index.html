@@ -1952,6 +1952,8 @@
     }
 
     function showOfficeView() {
+      document.getElementById('view-ceo')?.classList.remove('active');
+      document.getElementById('navCeoBtn')?.classList.remove('active');
       const office = document.getElementById('view-office');
       const repos = document.getElementById('view-repos');
       const brain = document.getElementById('view-brain');
@@ -2336,6 +2338,8 @@
     }
 
     function showBrainView() {
+      document.getElementById('view-ceo')?.classList.remove('active');
+      document.getElementById('navCeoBtn')?.classList.remove('active');
       const office = document.getElementById('view-office');
       const repos = document.getElementById('view-repos');
       const brain = document.getElementById('view-brain');
@@ -2357,6 +2361,8 @@
     }
 
     function showProfView() {
+      document.getElementById('view-ceo')?.classList.remove('active');
+      document.getElementById('navCeoBtn')?.classList.remove('active');
       document.getElementById('view-office')?.classList.remove('active');
       document.getElementById('view-repos')?.classList.remove('active');
       document.getElementById('view-brain')?.classList.remove('active');
@@ -2377,6 +2383,8 @@
     let selectedPowerAgent = null;
 
     function showAgentsView() {
+      document.getElementById('view-ceo')?.classList.remove('active');
+      document.getElementById('navCeoBtn')?.classList.remove('active');
       document.getElementById('view-office')?.classList.remove('active');
       document.getElementById('view-repos')?.classList.remove('active');
       document.getElementById('view-brain')?.classList.remove('active');

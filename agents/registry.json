@@ -740,5 +740,300 @@
       "Todos os Projetos (QG Global)"
     ],
     "status": "ativo"
+  },
+  {
+    "id": "advogado_corporativo",
+    "name": "Advogado Corporativo IA",
+    "role": "Contratos, LGPD & Compliance",
+    "department": "Jurídico & Compliance",
+    "section": "Contratos & LGPD",
+    "level": "Principal",
+    "level_score": 96,
+    "avatar_bg": "linear-gradient(135deg,#1e293b,#475569)",
+    "avatar_initials": "AD",
+    "summary": "Elabora minutas de contratos de software/serviços, termos de uso, políticas LGPD, notificações e análises de risco jurídico para aprovação final do fundador.",
+    "skills": [
+      "Contratos SaaS & Serviços",
+      "LGPD & Privacidade",
+      "Propriedade Intelectual",
+      "Análise de Risco"
+    ],
+    "tools_models": [
+      "Minutas Paramétricas",
+      "Revisão Contratual IA"
+    ],
+    "projects": [
+      "Connect Institucional"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "contador_nfe",
+    "name": "Contador & Emissor NF-e",
+    "role": "Contabilidade, Impostos & Notas Fiscais",
+    "department": "Financeiro, Contabilidade & Investimentos",
+    "section": "Contabilidade & NF-e",
+    "level": "Sênior",
+    "level_score": 94,
+    "avatar_bg": "linear-gradient(135deg,#065f46,#10b981)",
+    "avatar_initials": "NF",
+    "summary": "Automatiza emissão de NFS-e/NF-e integrada a pagamentos (PixCard/Asaas), organiza fluxo de caixa, DRE mensal e alertas fiscais.",
+    "skills": [
+      "Emissão NFS-e/NF-e",
+      "Fluxo de Caixa & DRE",
+      "Conciliação PixCard",
+      "Planejamento Tributário"
+    ],
+    "tools_models": [
+      "API FocusNFe / Asaas",
+      "Planilhas & Relatórios"
+    ],
+    "projects": [
+      "Financeiro Connect",
+      "pixcard"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "analista_investimentos",
+    "name": "Analista de Investimentos",
+    "role": "Gestão de Caixa, Alocação & Patrimônio",
+    "department": "Financeiro, Contabilidade & Investimentos",
+    "section": "Investimentos & Caixa",
+    "level": "Sênior",
+    "level_score": 93,
+    "avatar_bg": "linear-gradient(135deg,#854d0e,#eab308)",
+    "avatar_initials": "IV",
+    "summary": "Analisa reserva de emergência da empresa, cenários de reinvestimento em tecnologia/tráfego e simulações de rendimento com trava de aprovação humana.",
+    "skills": [
+      "Gestão de Tesouraria",
+      "Análise de Risco/Retorno",
+      "Alocação de Caixa",
+      "ROI de Projetos"
+    ],
+    "tools_models": [
+      "Simulador Financeiro",
+      "FinOps Telemetry"
+    ],
+    "projects": [
+      "Financeiro Connect"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "diretor_marketing",
+    "name": "Diretor de Marketing & Growth",
+    "role": "Estratégia, Tráfego Pago & Posicionamento",
+    "department": "Design, Mídia & Marketing",
+    "section": "Marketing & Growth",
+    "level": "Principal",
+    "level_score": 96,
+    "avatar_bg": "linear-gradient(135deg,#be123c,#f43f5e)",
+    "avatar_initials": "MK",
+    "summary": "Planeja campanhas de aquisição, funis de vendas, anúncios Meta/Google e calendário editorial integrado ao Studio Visual Pro.",
+    "skills": [
+      "Growth & Funis",
+      "Tráfego Pago Meta/Google",
+      "Posicionamento de Marca",
+      "Métricas CAC/LTV"
+    ],
+    "tools_models": [
+      "Studio Visual Pro",
+      "Meta Pixel / GA4"
+    ],
+    "projects": [
+      "Connect Institucional",
+      "studio-visual-pro"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "agente_disparos",
+    "name": "Agente de Disparos & Campanhas",
+    "role": "Disparos WhatsApp, E-mail & Reativação",
+    "department": "Design, Mídia & Marketing",
+    "section": "Disparos & Automação",
+    "level": "Sênior",
+    "level_score": 92,
+    "avatar_bg": "linear-gradient(135deg,#15803d,#22c55e)",
+    "avatar_initials": "DP",
+    "summary": "Executa campanhas segmentadas de WhatsApp e e-mail via Agiliza AI com cadência anti-bloqueio, personalização por cliente e relatórios de conversão.",
+    "skills": [
+      "Disparos Seguros WhatsApp",
+      "Segmentação de Leads",
+      "Cadência Anti-Bloqueio",
+      "Reativação de Base"
+    ],
+    "tools_models": [
+      "Agiliza AI",
+      "n8n Webhooks"
+    ],
+    "projects": [
+      "Agiliza-AI",
+      "Connect Institucional"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "copywriter_conversao",
+    "name": "Copywriter de Conversão",
+    "role": "Headlines, Roteiros & Ofertas",
+    "department": "Design, Mídia & Marketing",
+    "section": "Briefing & Copy",
+    "level": "Sênior",
+    "level_score": 94,
+    "avatar_bg": "linear-gradient(135deg,#9333ea,#c084fc)",
+    "avatar_initials": "CP",
+    "summary": "Transforma briefings simples em promessas fortes, páginas de alta conversão, roteiros de Teaser 60s e scripts comerciais persuasivos.",
+    "skills": [
+      "Copywriting Web",
+      "Roteiros de Vídeo 60s",
+      "Ofertas Irresistíveis",
+      "Scripts WhatsApp"
+    ],
+    "tools_models": [
+      "Briefing Engine",
+      "Studio Visual Pro"
+    ],
+    "projects": [
+      "studio-visual-pro",
+      "connect-site-piloto"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "atendimento_sdr_24h",
+    "name": "Atendimento & SDR 24h",
+    "role": "Qualificação de Leads & Vendas WhatsApp",
+    "department": "Comercial & Atendimento",
+    "section": "Atendimento 24h & SDR",
+    "level": "Sênior",
+    "level_score": 95,
+    "avatar_bg": "linear-gradient(135deg,#0369a1,#38bdf8)",
+    "avatar_initials": "SD",
+    "summary": "Atende clientes 24h no WhatsApp, qualifica necessidades reais, envia portfólio/proposta inicial e agenda reuniões direto no CRM.",
+    "skills": [
+      "Qualificação SDR",
+      "Atendimento Humanizado 24h",
+      "Agendamento Automático",
+      "CRM Connect"
+    ],
+    "tools_models": [
+      "Agiliza AI",
+      "WhatsApp API"
+    ],
+    "projects": [
+      "Agiliza-AI",
+      "Connect Institucional"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "mediador_conflitos",
+    "name": "Mediador & Gestão de Conflitos",
+    "role": "Negociação, Crises & Relacionamento",
+    "department": "Pessoas, RH & Conflitos",
+    "section": "Gestão de Conflitos",
+    "level": "Principal",
+    "level_score": 95,
+    "avatar_bg": "linear-gradient(135deg,#0f766e,#2dd4bf)",
+    "avatar_initials": "MC",
+    "summary": "Apoia em negociações difíceis, gestão de clientes insatisfeitos, alinhamento de expectativas e comunicação empática de alta diplomacia.",
+    "skills": [
+      "Mediação de Crises",
+      "Comunicação Não-Violenta",
+      "Retenção de Clientes",
+      "Negociação Executiva"
+    ],
+    "tools_models": [
+      "Playbooks de Mediação",
+      "Análise de Sentimento"
+    ],
+    "projects": [
+      "Todos os Projetos (QG Global)"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "eng_frontend_motion",
+    "name": "Engenheiro Frontend & Motion",
+    "role": "UI Cinematográfica, GSAP & Design Systems",
+    "department": "Engenharia & Produto",
+    "section": "Frontend & Motion",
+    "level": "Sênior",
+    "level_score": 96,
+    "avatar_bg": "linear-gradient(135deg,#2563eb,#00e5ff)",
+    "avatar_initials": "FE",
+    "summary": "Especialista em interfaces modernas 60fps, GSAP, Lenis, Tailwind, responsividade iPhone/Desktop e experiências visuais nível Apple/Linear.",
+    "skills": [
+      "GSAP & Lenis 60fps",
+      "React / HTML / CSS Pro",
+      "Design Tokens",
+      "Responsividade Mobile"
+    ],
+    "tools_models": [
+      "Playwright",
+      "Studio Visual Pro"
+    ],
+    "projects": [
+      "studio-visual-pro",
+      "connect-site-piloto"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "eng_backend_apis",
+    "name": "Engenheiro Backend & APIs",
+    "role": "Python/Node, Bancos, Webhooks & Segurança",
+    "department": "Engenharia & Produto",
+    "section": "Backend & APIs",
+    "level": "Sênior",
+    "level_score": 96,
+    "avatar_bg": "linear-gradient(135deg,#334155,#0284c7)",
+    "avatar_initials": "BE",
+    "summary": "Constrói APIs escaláveis FastAPI/Node, bancos SQLite/Postgres, filas assíncronas, integrações seguras e performance de servidor.",
+    "skills": [
+      "FastAPI & Node.js",
+      "SQLite/PostgreSQL",
+      "Webhooks & Filas",
+      "Segurança & Auth"
+    ],
+    "tools_models": [
+      "Python 3.12",
+      "Node 22",
+      "Docker"
+    ],
+    "projects": [
+      "Assessor-Studio",
+      "Assessor-Programacao"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "eng_mobile_mcp",
+    "name": "Especialista Mobile & MCP",
+    "role": "Apps iPhone/PWA, Atalhos iOS & Servidores MCP",
+    "department": "Engenharia & Produto",
+    "section": "Mobile & MCP",
+    "level": "Principal",
+    "level_score": 97,
+    "avatar_bg": "linear-gradient(135deg,#4f46e5,#a855f7)",
+    "avatar_initials": "MC",
+    "summary": "Desenvolve PWAs nativos para iPhone, pontes Apple Atalhos/Tailscale e servidores MCP personalizados conectando IA aos sistemas reais dos clientes.",
+    "skills": [
+      "PWA iPhone Pro",
+      "Apple Shortcuts Bridge",
+      "MCP JSON-RPC 2.0",
+      "Tailscale"
+    ],
+    "tools_models": [
+      "MCP Hub",
+      "iOS Bridge"
+    ],
+    "projects": [
+      "Assessor-Studio",
+      "Assessor-Programacao"
+    ],
+    "status": "ativo"
   }
 ]

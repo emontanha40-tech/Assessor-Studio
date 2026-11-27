@@ -1333,6 +1333,11 @@
         </div>
       </div>
       <div style="padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:13px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 16px 0;font-size:11px;font-weight:700;color:var(--muted);">
+          <button type="button" onclick="stepDeptAgent(-1)" style="border:1px solid var(--border);background:var(--surface-soft);color:var(--text);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;cursor:pointer;">‹ Anterior</button>
+          <span id="agDeptPos">1 / 1 · deslize ↔</span>
+          <button type="button" onclick="stepDeptAgent(1)" style="border:1px solid var(--border);background:var(--surface-soft);color:var(--text);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;cursor:pointer;">Próximo ›</button>
+        </div>
         <div>
           <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:5px;">
             <span>Nível de Poder & Entrega</span>
@@ -2340,6 +2345,34 @@
       document.getElementById('agCardProjects').innerHTML = (a.projects || []).map(p => chip(p, '#ecfdf5', '#047857')).join('');
       const modal = document.getElementById('agentPowerModal');
       if (modal) modal.style.display = 'flex';
+      // Atualiza contador do departamento (ex: 2 / 7 · deslize ↔)
+      const dept = a.department || a.area || 'Operações & Produtos Connect';
+      const peers = agentsRegistryCache.filter(x => (x.department || x.area || 'Operações & Produtos Connect') === dept);
+      const posIdx = peers.findIndex(x => x.id === a.id);
+      const posEl = document.getElementById('agDeptPos');
+      if (posEl) posEl.textContent = `${posIdx + 1} / ${peers.length} · deslize ↔`;
+      if (modal && !modal.__swipeBound) {
+        modal.__swipeBound = true;
+        let sx = 0, sy = 0;
+        modal.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+        modal.addEventListener('touchend', (e) => {
+          const dx = e.changedTouches[0].clientX - sx;
+          const dy = e.changedTouches[0].clientY - sy;
+          if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            stepDeptAgent(dx < 0 ? 1 : -1);
+          }
+        }, { passive: true });
+      }
+    }
+
+    function stepDeptAgent(delta) {
+      if (!selectedPowerAgent) return;
+      const dept = selectedPowerAgent.department || selectedPowerAgent.area || 'Operações & Produtos Connect';
+      const peers = agentsRegistryCache.filter(x => (x.department || x.area || 'Operações & Produtos Connect') === dept);
+      if (peers.length < 2) return;
+      const idx = peers.findIndex(x => x.id === selectedPowerAgent.id);
+      const next = peers[(idx + delta + peers.length) % peers.length];
+      if (next) openAgentPowerCard(next.id);
     }
 
     function closeAgentPowerCard() {

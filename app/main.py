@@ -916,13 +916,14 @@ def _run_llm_sync(
     agy_mode = "plan" if mode == "planejar" else None
     pref = (provider or "auto").strip().lower()
     allow_local = mode in ("orientar", "planejar") or tier == "local" or pref == "local"
+    dyn_timeout = 300 if (len(prompt) > 1200 or mode == "work") else 180
     res = provedores.motor_llm.executar_roteado(
         prompt=prompt,
         tier=tier,
         provider=pref,
         cwd=cwd,
         agy_mode=agy_mode,
-        timeout=150,
+        timeout=dyn_timeout,
         allow_local=allow_local,
     )
     if res.sucesso and res.texto:
@@ -1177,7 +1178,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             f"   • **Tópico curto:** o que mudou na prática, em até 12 palavras\n"
             f"   ➡️ **PRÓXIMO PASSO** (SEMPRE numerado passo a passo: **1. Onde clicar / abrir**, **2. O que digitar ou colar**, **3. O que vai aparecer na tela**)\n"
             f"3. AUTONOMIA GUIADA COM SEGURANÇA (OBRIGATÓRIO): sempre que houver uma decisão OU uma ideia do usuário ainda aberta/pouco detalhada, apresente **2 a 3 opções numeradas**, marcando a mais segura e inteligente com **⭐ (Recomendado pelo time)** + o porquê em 1 frase curta — assim o usuário só responde o número e você executa com segurança total.\n"
-            f"4. PROIBIDO links `file:///`, caminhos longos (`/home/...`), blocos extensos de código ou parágrafos grandes.\n"
+            f"4. AUTO-FATIAMENTO ANTI-TIMEOUT: se o pedido tiver mais de 2 grandes entregas simultâneas, execute a parte principal com segurança e proponha as demais como sub-fatias (ex.: 11A, 11B) no PRÓXIMO PASSO para nunca estourar timeout.\n"
+            f"5. PROIBIDO links `file:///`, caminhos longos (`/home/...`), blocos extensos de código ou parágrafos grandes.\n"
             f"4. Divida sua resposta em EXATAMENTE duas partes separadas pela linha ---VOZ---:\n"
             f"   - ANTES de ---VOZ--- (TELA): o resumo estruturado por seções e tópicos acima.\n"
             f"   - DEPOIS de ---VOZ--- (VOZ): 1 frase natural e curta para leitura em áudio.\n"

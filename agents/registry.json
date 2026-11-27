@@ -5,7 +5,7 @@
     "role": "Tech Lead & Engenheiro Principal",
     "area": "Direção Geral",
     "level": "Principal",
-    "level_score": 96,
+    "level_score": 100,
     "avatar_bg": "linear-gradient(135deg,#0284c7,#0f172a)",
     "avatar_initials": "AS",
     "summary": "Líder técnico do time Connect. Planeja, constrói, depura, valida e entrega funcionalidades de ponta a ponta em qualquer projeto.",
@@ -13,7 +13,8 @@
       "Arquitetura Full-Stack",
       "Python & TypeScript",
       "Debug & Auto-Cura",
-      "Deploy Seguro"
+      "Deploy Seguro",
+      "Execução Síncrona & Validação Direta"
     ],
     "tools_models": [
       "Claude Sonnet",
@@ -61,8 +62,8 @@
     "name": "Guardião QA",
     "role": "Segurança, Auditoria & Sandbox",
     "area": "Direção Geral",
-    "level": "Sênior",
-    "level_score": 94,
+    "level": "Principal",
+    "level_score": 100,
     "avatar_bg": "linear-gradient(135deg,#059669,#064e3b)",
     "avatar_initials": "GQ",
     "summary": "Protege produção contra comandos destrutivos, vazamento de credenciais e regressões. Roda testes, revisão Multi-IA e rollback automático.",
@@ -70,7 +71,8 @@
       "Pre-Check Segurança",
       "Revisão Multi-IA",
       "Sandbox Git Worktree",
-      "Rollback Automático"
+      "Rollback Automático",
+      "Detecção Proativa de Lacunas de Agentes"
     ],
     "tools_models": [
       "assessor/guardiao.py",
@@ -145,8 +147,8 @@
     "name": "AI Selector",
     "role": "Roteador Multi-Modelo & Circuit Breaker",
     "area": "Direção Geral",
-    "level": "Sênior",
-    "level_score": 89,
+    "level": "Principal",
+    "level_score": 98,
     "avatar_bg": "linear-gradient(135deg,#d97706,#78350f)",
     "avatar_initials": "AI",
     "summary": "Escolhe o melhor motor de IA (Local, Flash, Neon ou Pro) equilibrando velocidade, qualidade e custo com circuit breaker persistente.",
@@ -154,7 +156,8 @@
       "Roteamento por Tier",
       "Circuit Breaker",
       "Fallback Inteligente",
-      "Cache Semântico"
+      "Cache Semântico",
+      "Otimização Preditiva de Cota"
     ],
     "tools_models": [
       "Claude",
@@ -173,8 +176,8 @@
     "name": "Publicador / Atualizador",
     "role": "DevOps & Release Manager",
     "area": "Direção Geral",
-    "level": "Pleno",
-    "level_score": 84,
+    "level": "Sênior",
+    "level_score": 93,
     "avatar_bg": "linear-gradient(135deg,#0891b2,#164e63)",
     "avatar_initials": "PB",
     "summary": "Reinicia serviços com segurança, executa smoke tests reais em produção e notifica o app quando uma nova versão entra no ar.",
@@ -182,7 +185,8 @@
       "Systemd & Docker",
       "Smoke Test HTTP",
       "Zero-Downtime Restart",
-      "Notificação WebSocket"
+      "Notificação WebSocket",
+      "Health-Check Pós-Restart Automático"
     ],
     "tools_models": [
       "systemd",
@@ -516,6 +520,103 @@
     ],
     "projects": [
       "studio-visual-pro"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "especialista-briefing-inteligente",
+    "name": "Especialista em Briefing Inteligente",
+    "role": "Agente de Briefing",
+    "area": "Direção Geral",
+    "level": "Sênior",
+    "level_score": 88,
+    "avatar_bg": "linear-gradient(135deg,#4a90e2,#d9d9d9)",
+    "avatar_initials": "BI",
+    "summary": "Agente responsável por criar briefings adaptativos e inteligentes para garantir precisão nas entregas.",
+    "skills": [
+      "Análise de Dados",
+      "Design de Interação",
+      "Criação de Questionários Dinâmicos"
+    ],
+    "tools_models": [
+      "Ferramentas de Análise de Dados",
+      "Plataformas de Criação de Questionários"
+    ],
+    "projects": [
+      "Desenvolvimento de Briefing Inteligente"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "especialista-conteudo-cinematografico",
+    "name": "Especialista em Conteúdo Cinematográfico",
+    "role": "Criador de Narrativas Visuais",
+    "area": "Direção Geral",
+    "level": "Pleno",
+    "level_score": 85,
+    "avatar_bg": "linear-gradient(135deg,#0284c7,#0f172a)",
+    "avatar_initials": "CC",
+    "summary": "Responsável por criar e estruturar narrativas visuais que se alinhem à estética do projeto.",
+    "skills": [
+      "Criação de Narrativas",
+      "Storyboarding",
+      "Design de Interação"
+    ],
+    "tools_models": [
+      "Ferramenta de Storytelling",
+      "Software de Design Visual"
+    ],
+    "projects": [
+      "Website Cinematográfico"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "especialista-briefing-visual",
+    "name": "Especialista em Briefing Visual",
+    "role": "Agente de Briefing",
+    "area": "Direção Geral",
+    "level": "Sênior",
+    "level_score": 90,
+    "avatar_bg": "linear-gradient(135deg,#0284c7,#ff7f50)",
+    "avatar_initials": "BV",
+    "summary": "Agente responsável por coletar e estruturar informações visuais e funcionais, utilizando referências de design para criar briefings adaptativos e inteligentes.",
+    "skills": [
+      "Análise de Dados Visuais",
+      "Criação de Briefings Dinâmicos",
+      "Design de Interação"
+    ],
+    "tools_models": [
+      "Ferramentas de Design Gráfico",
+      "Análise de Dados Visuais"
+    ],
+    "projects": [
+      "Desenvolvimento de Briefings Visuais"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "supervisor_vivo",
+    "name": "Supervisor ao Vivo",
+    "role": "Observabilidade & Qualidade em Tempo Real",
+    "department": "Governança & QA",
+    "level": "Principal",
+    "level_score": 98,
+    "avatar_bg": "linear-gradient(135deg,#059669,#10b981)",
+    "avatar_initials": "SV",
+    "summary": "Monitora em tempo real todo o fluxo desde a entrada do prompt até a entrega final, prevenindo timeouts, erros de contexto, desperdício de cota e propondo evoluções contínuas para o time.",
+    "skills": [
+      "Monitoramento em Tempo Real",
+      "Auto-Fatiamento de Prompts",
+      "Auditoria FinOps e Qualidade",
+      "Evolução Contínua de Agentes"
+    ],
+    "tools_models": [
+      "Pipeline Telemetry",
+      "Guardrails & FinOps"
+    ],
+    "projects": [
+      "Todos os Projetos (QG Global)"
     ],
     "status": "ativo"
   }

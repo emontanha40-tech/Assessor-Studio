@@ -619,5 +619,35 @@
       "Todos os Projetos (QG Global)"
     ],
     "status": "ativo"
+  },
+  {
+    "id": "organizador_pastas",
+    "name": "Organizador de Pastas",
+    "role": "Roteamento Inteligente de Projetos",
+    "department": "Orquestração",
+    "level": "Sênior",
+    "level_score": 95,
+    "avatar_bg": "linear-gradient(135deg,#0284c7,#2563eb)",
+    "avatar_initials": "OP",
+    "summary": "Identifica automaticamente a pasta/repositório Git exato para cada pedido do usuário e confirma a seleção antes da execução, evitando trabalho na pasta errada.",
+    "skills": ["Roteamento de Projetos", "Detecção de Contexto", "Prevenção de Erros de Pasta"],
+    "tools_models": ["POST /api/chat/route-project"],
+    "projects": ["Todos os Projetos (QG Global)"],
+    "status": "ativo"
+  },
+  {
+    "id": "agente_commit_git",
+    "name": "Agente de Commit & Git",
+    "role": "Sincronização e Push Seguro",
+    "department": "DevOps & Release",
+    "level": "Sênior",
+    "level_score": 94,
+    "avatar_bg": "linear-gradient(135deg,#7c3aed,#4f46e5)",
+    "avatar_initials": "CG",
+    "summary": "Garante commits limpos sem segredos (.env bloqueado) e push automático confiável na aba de Repositórios Git com 1 toque.",
+    "skills": ["Git Commit Seguro", "Git Push Automático", "Proteção de Segredos"],
+    "tools_models": ["POST /api/git/push", "GET /api/git/repos"],
+    "projects": ["Todos os Projetos (QG Global)"],
+    "status": "ativo"
   }
 ]

@@ -3509,6 +3509,55 @@
       const message = (overrideText ?? inp.value).trim();
       if (!message && !pendingAttachments.length) return;
       const finalMsg = message || 'Analise o(s) arquivo(s) anexado(s).';
+
+      // Agente Organizador de Pastas: se estiver em Geral, identifica a pasta e pede 1 toque de confirmação
+      if (!currentProject && !opts.confirmedProject && !opts.silent) {
+        try {
+          const rr = await fetch('/api/chat/route-project', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: finalMsg })
+          });
+          const rd = await rr.json();
+          if (rd.ok && rd.detected) {
+            const oldBar = document.getElementById('folderConfirmBar');
+            if (oldBar) oldBar.remove();
+            const bar = document.createElement('div');
+            bar.id = 'folderConfirmBar';
+            bar.style.cssText = 'align-self:flex-start;max-width:92%;background:#fff;border:1.5px solid #0284c7;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(2,132,199,.12);font-size:13px;color:#0f172a;';
+            const others = (rd.options || []).filter(o => o !== rd.detected);
+            bar.innerHTML = `
+              <div style="font-weight:700;color:#0369a1">📁 Organizador de Pastas identificou:</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+                <button type="button" id="orgConfirmMain" style="padding:8px 14px;border:0;border-radius:999px;background:#059669;color:#fff;font-weight:700;cursor:pointer">✅ Seguir em ${rd.detected}</button>
+                <button type="button" id="orgCancel" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:999px;background:#f8fafc;color:#475569;cursor:pointer">Cancelar</button>
+              </div>
+              ${others.length ? `<div style="font-size:11.5px;color:#64748b">Ou escolha outra pasta Git:</div><div id="orgOthers" style="display:flex;flex-wrap:wrap;gap:6px"></div>` : ''}
+            `;
+            document.getElementById('chat').appendChild(bar);
+            bar.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            const runIn = (proj) => {
+              bar.remove();
+              selectProject(proj);
+              sendMsg(finalMsg, { ...opts, confirmedProject: true });
+            };
+            bar.querySelector('#orgConfirmMain').onclick = () => runIn(rd.detected);
+            bar.querySelector('#orgCancel').onclick = () => bar.remove();
+            const oWrap = bar.querySelector('#orgOthers');
+            if (oWrap) {
+              others.forEach(p => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = p;
+                b.style.cssText = 'padding:5px 10px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;color:#334155;font-size:11.5px;cursor:pointer';
+                b.onclick = () => runIn(p);
+                oWrap.appendChild(b);
+              });
+            }
+            return;
+          }
+        } catch {}
+      }
+
       if (!overrideText) inp.value = '';
       const attachments = pendingAttachments.map(a => a.path);
       const attachLabels = pendingAttachments.map(a => a.name).join(', ');
@@ -3526,6 +3575,7 @@
       if (liveProgressEl) liveProgressEl.remove();
       liveProgressEl = document.createElement('div');
       liveProgressEl.className = 'pipeline-card';
+      liveProgressEl.innerHTML = '<button type="button" class="live-cam-bar" onclick="if(typeof showAgentsView===\'function\')showAgentsView()" title="Abrir QG dos Agentes"><span class="live-cam-dot"></span>Supervisor ao vivo · QG</button>';
       const chatBox = document.getElementById('chat');
       chatBox.appendChild(liveProgressEl);
       const isQuickQ = /\?\s*$/.test(finalMsg) || /^(qual|quais|como|o que|onde|quando|por que)/i.test(finalMsg);

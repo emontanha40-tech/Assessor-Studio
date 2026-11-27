@@ -2453,19 +2453,65 @@ async def list_git_repos(user_id: str = Depends(get_current_user)) -> dict:
     return {"repos": repos_info}
 
 
+@app.post("/api/chat/route-project")
+async def route_project_folder(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    """Agente Organizador de Pastas: identifica a pasta ideal do prompt e lista todas as opções Git."""
+    body = await request.json()
+    texto = str(body.get("text") or "").lower()
+    ws = USERS[user_id]["workspace"]
+    repos: list[str] = []
+    for base in (ws, ws / "maquina-edicao-ia"):
+        if base.is_dir():
+            for d in sorted(base.iterdir()):
+                if d.is_dir() and not d.name.startswith(".") and (d / ".git").exists():
+                    if d.name not in repos:
+                        repos.append(d.name)
+
+    hints = {
+        "studio-visual-pro": ("svp", "studio visual", "/kit", "fatia 9", "fatia 10", "fatia 11", "teaser", "impressos", "catálogo", "website", "telão"),
+        "Assessor-Studio": ("assessor studio", "assessor-studio", "qg", "worktree", "site-builder", "iphone/bridge", "atalhos", "header"),
+        "connect-site-piloto": ("connect-site-piloto", "4190", "8790", "piloto connect", "eduardo-criador"),
+        "Pastor-One": ("pastor one", "pastor-one", "pastoreio"),
+        "Agiliza-AI": ("agiliza", "agiliza ai"),
+        "pixcard": ("pixcard", "pix card"),
+        "meu-assessor": ("meu assessor", "meu-assessor"),
+    }
+    detected = ""
+    for proj, keys in hints.items():
+        if proj in repos and (proj.lower() in texto or any(k in texto for k in keys)):
+            detected = proj
+            break
+    if not detected:
+        for proj in repos:
+            if proj.lower() in texto:
+                detected = proj
+                break
+    return {"ok": True, "detected": detected or (repos[0] if repos else ""), "confidence": "alta" if detected else "media", "options": repos}
+
+
 @app.post("/api/git/push")
 async def git_push_repo(req: GitPushReq, user_id: str = Depends(get_current_user)) -> dict:
     if not req.project:
         raise HTTPException(status_code=400, detail="Projeto não informado")
-    pdir = USERS[user_id]["workspace"] / req.project
+    ws = USERS[user_id]["workspace"]
+    pdir = ws / req.project
+    if not (pdir / ".git").exists() and (ws / "maquina-edicao-ia" / req.project / ".git").exists():
+        pdir = ws / "maquina-edicao-ia" / req.project
     if not (pdir / ".git").exists():
         raise HTTPException(status_code=400, detail="Repositório não encontrado")
+    # Agente de Commit & Git: se houver alterações locais pendentes, faz commit seguro antes do push
+    st = subprocess.run(["git", "-C", str(pdir), "status", "--porcelain"], capture_output=True, text=True, timeout=5)
+    committed = False
+    if st.returncode == 0 and st.stdout.strip():
+        subprocess.run(["git", "-C", str(pdir), "add", "-A", "--", ":!.env", ":!.env.*"], capture_output=True, text=True, timeout=10)
+        cm = subprocess.run(["git", "-C", str(pdir), "commit", "-m", "chore(sync): atualização automática via Assessor Studio"], capture_output=True, text=True, timeout=15)
+        committed = cm.returncode == 0
     br = subprocess.run(["git", "-C", str(pdir), "branch", "--show-current"], capture_output=True, text=True, timeout=3).stdout.strip() or "main"
-    r = subprocess.run(["git", "-C", str(pdir), "push", "origin", br], capture_output=True, text=True, timeout=20)
+    r = subprocess.run(["git", "-C", str(pdir), "push", "origin", br], capture_output=True, text=True, timeout=25)
     out = (r.stdout or r.stderr or "").strip()
     if r.returncode != 0:
         raise HTTPException(status_code=400, detail=out[:300] or "Falha no git push")
-    return {"ok": True, "project": req.project, "branch": br, "output": out[:300]}
+    return {"ok": True, "project": req.project, "branch": br, "committed": committed, "output": out[:300]}
 
 
 @app.post("/api/git/visibility")

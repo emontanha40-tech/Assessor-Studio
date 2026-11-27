@@ -960,7 +960,7 @@
         <button class="hdr-nav-btn" id="navReposBtn" onclick="showReposView()" title="Repositórios Git">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
         </button>
-        <button class="hdr-nav-btn" onclick="window.location.href='/ceo'" title="Sala do CEO Executivo">
+        <button class="hdr-nav-btn" id="navCeoBtn" onclick="showCeoView()" title="Sala do CEO Executivo">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
         </button>
         <button class="hdr-nav-btn" id="navBrainBtn" onclick="showBrainView()" title="Time de IAs">
@@ -1117,6 +1117,46 @@
       </button>
     </div>
   </div>
+
+    <!-- TAB CEO: Sala do CEO Executivo (Integrada no mesmo layout limpo do Assessor Studio) -->
+    <div class="view" id="view-ceo" style="padding:14px 16px 24px;overflow-y:auto;">
+      <div style="display:flex;flex-direction:column;gap:14px;max-width:860px;margin:0 auto;">
+        <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <div style="font-size:15px;font-weight:800;color:var(--text);">🏛️ Sala do CEO Executivo</div>
+              <div style="font-size:12px;color:var(--muted);">Converse, planeje reuniões e despache ordens para o time sem sujar a sala de código.</div>
+            </div>
+            <span style="font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#ecfdf5;color:#059669;">● Online</span>
+          </div>
+          <div id="ceoMsgs" style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;">
+            <div style="align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface-soft);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);">👋 Olá, Eduardo! Sou o <strong>CEO Executivo da Connect</strong>. Pode falar suas ideias, pedir balanço dos departamentos ou me dizer o que quer construir que eu organizo e despacho para o time.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:flex-end;">
+            <textarea id="ceoInput" rows="1" placeholder="Fale com o CEO Executivo..." style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);font-family:inherit;font-size:15px;resize:none;max-height:100px;overflow-y:auto;" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,100)+'px'"></textarea>
+            <button type="button" onclick="sendCeoMsg()" style="height:40px;padding:0 16px;border-radius:12px;border:none;background:var(--brand-dark);color:#fff;font-weight:800;font-size:13px;cursor:pointer;flex-shrink:0;">Enviar ▶</button>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">
+          <div class="card" style="padding:12px;"><div style="font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;">Agentes</div><div id="ceoKAgents" style="font-size:22px;font-weight:800;color:var(--text);margin-top:2px;">--</div></div>
+          <div class="card" style="padding:12px;"><div style="font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;">Departamentos</div><div id="ceoKDepts" style="font-size:22px;font-weight:800;color:var(--text);margin-top:2px;">--</div></div>
+          <div class="card" style="padding:12px;"><div style="font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;">Missões</div><div id="ceoKMissions" style="font-size:22px;font-weight:800;color:var(--text);margin-top:2px;">--</div></div>
+          <div class="card" style="padding:12px;"><div style="font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;">Contratos/NF-e</div><div id="ceoKBack" style="font-size:22px;font-weight:800;color:var(--text);margin-top:2px;">--</div></div>
+          <div class="card" style="padding:12px;"><div style="font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;">Fábrica Noturna</div><div id="ceoKNight" style="font-size:22px;font-weight:800;color:#0284c7;margin-top:2px;">--</div></div>
+        </div>
+
+        <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:13px;font-weight:800;color:var(--text);">🌙 Fábrica Noturna (Fila Programada)</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="ceoNfProj" value="studio-visual-pro" placeholder="Projeto" style="flex:1;min-width:140px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;">
+            <input id="ceoNfTitle" placeholder="Título da missão noturna..." style="flex:2;min-width:180px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;">
+            <button type="button" onclick="addCeoNightMission()" style="padding:8px 14px;border-radius:10px;border:none;background:#059669;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">+ Enfileirar</button>
+          </div>
+          <div id="ceoNfList" style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--muted);"></div>
+        </div>
+      </div>
+    </div>
 
     <!-- TAB 2: Repositórios Git (GitHub Feed + Push + Visibilidade) -->
     <div class="view" id="view-repos">
@@ -1902,7 +1942,93 @@
       closeExecMenu();
     }
 
+    let ceoChatHist = [];
+    async function showCeoView() {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.hdr-nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('view-ceo')?.classList.add('active');
+      document.getElementById('navCeoBtn')?.classList.add('active');
+      document.body.classList.remove('split-desktop');
+      closeExecMenu();
+      loadCeoPanel();
+    }
+    async function loadCeoPanel() {
+      try {
+        const r = await fetch('/api/ceo/summary');
+        if (r.ok) {
+          const d = await r.json();
+          const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+          set('ceoKAgents', d.total_agents);
+          set('ceoKDepts', Object.keys(d.departments || {}).length);
+          set('ceoKMissions', d.total_missions);
+          set('ceoKBack', `${d.total_contratos}/${d.total_nfe}`);
+          set('ceoKNight', d.night_queue_total);
+        }
+        const nr = await fetch('/api/night-factory/queue');
+        if (nr.ok) {
+          const nd = await nr.json();
+          const box = document.getElementById('ceoNfList');
+          if (box) {
+            box.innerHTML = (nd.items || []).map(it =>
+              `<div style="display:flex;justify-content:space-between;padding:7px 10px;border-radius:8px;background:var(--surface-soft);"><span><strong>${escapeHtml(it.title)}</strong> (${escapeHtml(it.project)})</span><span style="color:#0284c7;font-weight:700;">${escapeHtml(it.status)}</span></div>`
+            ).join('') || '<div>Nenhuma missão na fila noturna ainda.</div>';
+          }
+        }
+      } catch {}
+    }
+    async function sendCeoMsg() {
+      const inp = document.getElementById('ceoInput');
+      const box = document.getElementById('ceoMsgs');
+      const txt = (inp?.value || '').trim();
+      if (!txt || !box) return;
+      inp.value = ''; inp.style.height = 'auto';
+      const u = document.createElement('div');
+      u.style.cssText = 'align-self:flex-end;max-width:86%;padding:10px 13px;border-radius:14px;background:#0284c7;color:#fff;font-size:13.5px;white-space:pre-wrap;';
+      u.textContent = txt;
+      box.appendChild(u);
+      box.scrollTop = box.scrollHeight;
+      ceoChatHist.push({ role: 'user', content: txt });
+      try {
+        const r = await fetch('/api/ceo/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: txt, history: ceoChatHist })
+        });
+        const d = await r.json();
+        const b = document.createElement('div');
+        b.style.cssText = 'align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface-soft);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);white-space:pre-wrap;';
+        b.textContent = d.reply || 'Entendido!';
+        if (d.dispatch && d.dispatch.prompt) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = `🚀 Despachar para ${d.dispatch.project || 'Engenharia'}`;
+          btn.style.cssText = 'margin-top:8px;display:block;padding:8px 14px;border:0;border-radius:999px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;';
+          btn.onclick = () => {
+            showOfficeView();
+            if (d.dispatch.project) selectProject(d.dispatch.project);
+            sendMsg(d.dispatch.prompt, { confirmedProject: true });
+          };
+          b.appendChild(btn);
+        }
+        box.appendChild(b);
+        box.scrollTop = box.scrollHeight;
+        ceoChatHist.push({ role: 'assistant', content: d.reply || '' });
+      } catch {}
+    }
+    async function addCeoNightMission() {
+      const proj = document.getElementById('ceoNfProj')?.value || 'studio-visual-pro';
+      const title = (document.getElementById('ceoNfTitle')?.value || '').trim();
+      if (!title) return;
+      await fetch('/api/night-factory/enqueue', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project: proj, title, prompt: title })
+      });
+      document.getElementById('ceoNfTitle').value = '';
+      loadCeoPanel();
+    }
+
     function showReposView() {
+      document.getElementById('view-ceo')?.classList.remove('active');
+      document.getElementById('navCeoBtn')?.classList.remove('active');
       const office = document.getElementById('view-office');
       const repos = document.getElementById('view-repos');
       const brain = document.getElementById('view-brain');

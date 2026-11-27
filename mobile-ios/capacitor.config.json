@@ -1,0 +1,13 @@
+{
+  "appId": "com.connect.assessorstudio",
+  "appName": "Connect Studio",
+  "webDir": "../static",
+  "server": {
+    "url": "https://connect-projetos.tail9dcf54.ts.net:8787",
+    "cleartext": false
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "preferredContentMode": "mobile"
+  }
+}

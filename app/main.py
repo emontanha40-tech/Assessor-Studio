@@ -2864,6 +2864,58 @@ async def create_mission_plan(request: Request, user_id: str = Depends(get_curre
     return await asyncio.to_thread(plan_mission, await request.json())
 
 
+@app.get("/ceo")
+async def ceo_dashboard_ui() -> FileResponse:
+    return FileResponse(
+        STATIC_DIR / "ceo.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+    )
+
+
+@app.get("/api/ceo/summary")
+async def ceo_summary(user_id: str = Depends(get_current_user)) -> dict:
+    """Missão 2 — Resumo Executivo para o CEO Dashboard."""
+    reg_path = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/agents/registry.json")
+    agents = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
+    depts: dict[str, int] = {}
+    for a in agents:
+        d = a.get("department") or a.get("area") or "Operações & Produtos Connect"
+        depts[d] = depts.get(d, 0) + 1
+    base_data = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data")
+    missions = list((base_data / "missions").glob("*.json")) if (base_data / "missions").is_dir() else []
+    contratos = list((base_data / "backoffice" / "contratos").glob("*.html")) if (base_data / "backoffice" / "contratos").is_dir() else []
+    nfes = list((base_data / "backoffice" / "nfe").glob("*.json")) if (base_data / "backoffice" / "nfe").is_dir() else []
+    from app.night_factory import list_night_queue
+    nq = list_night_queue()
+    return {
+        "ok": True,
+        "total_agents": len(agents),
+        "departments": depts,
+        "total_missions": len(missions),
+        "total_contratos": len(contratos),
+        "total_nfe": len(nfes),
+        "night_queue_total": nq["total"],
+    }
+
+
+@app.post("/api/night-factory/enqueue")
+async def night_factory_enqueue(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    from app.night_factory import enqueue_night_mission
+    body = await request.json()
+    return await asyncio.to_thread(
+        enqueue_night_mission,
+        str(body.get("project") or "studio-visual-pro"),
+        str(body.get("title") or "Missão Noturna"),
+        str(body.get("prompt") or ""),
+    )
+
+
+@app.get("/api/night-factory/queue")
+async def night_factory_queue(user_id: str = Depends(get_current_user)) -> dict:
+    from app.night_factory import list_night_queue
+    return await asyncio.to_thread(list_night_queue)
+
+
 @app.get("/")
 async def index() -> FileResponse:
     return FileResponse(

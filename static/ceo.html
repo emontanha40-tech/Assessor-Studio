@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>CEO Dashboard — Connect 100% IA</title>
+  <style>
+    :root{--bg:#050814;--card:#0c1326;--bd:rgba(255,255,255,.1);--ac:#2f7bff;--ac2:#00e5ff;--ok:#10f5a0;--tx:#f4f7ff;--mut:#94a3b8}
+    *{box-sizing:border-box;margin:0}
+    body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;padding:20px;max-width:1120px;margin:0 auto}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px;padding-bottom:14px;border-bottom:1px solid var(--bd)}
+    h1{font-size:20px;letter-spacing:-.02em}.sub{font-size:12px;color:var(--ac2);letter-spacing:.15em;text-transform:uppercase}
+    a.back{color:var(--ac2);text-decoration:none;font-size:13px;padding:8px 14px;border-radius:999px;border:1px solid rgba(0,229,255,.35)}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:22px}
+    .kpi{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px}
+    .kpi span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--mut)}
+    .kpi b{display:block;font-size:30px;margin-top:6px;background:linear-gradient(90deg,#fff,var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .box{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+    .box h2{font-size:14px;text-transform:uppercase;letter-spacing:.1em;color:var(--ac2)}
+    .list{display:flex;flex-direction:column;gap:8px;font-size:13px}
+    .row{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);display:flex;justify-content:space-between;gap:10px}
+    input,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:#070b18;color:#fff;font-size:13px}
+    button{padding:11px 16px;border:0;border-radius:10px;background:linear-gradient(90deg,var(--ac),var(--ac2),var(--ok));color:#020612;font-weight:800;cursor:pointer}
+    @media(max-width:780px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="sub">Connect — Direção Geral Executiva</div>
+      <h1>🏛️ CEO Dashboard &amp; Fábrica Noturna</h1>
+    </div>
+    <a class="back" href="/">← Voltar ao Assessor Studio</a>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi"><span>Agentes Ativos</span><b id="k-agents">--</b></div>
+    <div class="kpi"><span>Departamentos</span><b id="k-depts">--</b></div>
+    <div class="kpi"><span>Missões Planejadas</span><b id="k-missions">--</b></div>
+    <div class="kpi"><span>Contratos / NF-e</span><b id="k-backoffice">--</b></div>
+    <div class="kpi"><span>Fila Fábrica Noturna</span><b id="k-night">--</b></div>
+  </section>
+
+  <section class="grid">
+    <div class="box">
+      <h2>🌙 Enfileirar na Fábrica Noturna</h2>
+      <input id="nf-proj" value="studio-visual-pro" placeholder="Projeto (ex: studio-visual-pro)">
+      <input id="nf-title" placeholder="Título da Missão Noturna">
+      <textarea id="nf-prompt" rows="3" placeholder="Descreva a missão para rodar de madrugada..."></textarea>
+      <button id="nf-add">➕ Adicionar à Fábrica Noturna</button>
+      <div id="nf-msg" style="font-size:12px;color:var(--ok)"></div>
+      <div class="list" id="nf-list"></div>
+    </div>
+
+    <div class="box">
+      <h2>🏛️ Departamentos da Empresa Connect</h2>
+      <div class="list" id="dept-list"></div>
+    </div>
+  </section>
+
+  <script>
+    async function loadCeo() {
+      const r = await fetch('/api/ceo/summary');
+      if (!r.ok) return;
+      const d = await r.json();
+      document.getElementById('k-agents').textContent = d.total_agents;
+      document.getElementById('k-depts').textContent = Object.keys(d.departments || {}).length;
+      document.getElementById('k-missions').textContent = d.total_missions;
+      document.getElementById('k-backoffice').textContent = `${d.total_contratos} / ${d.total_nfe}`;
+      document.getElementById('k-night').textContent = d.night_queue_total;
+      document.getElementById('dept-list').innerHTML = Object.entries(d.departments || {})
+        .map(([k, v]) => `<div class="row"><span>${k}</span><b>${v} agentes</b></div>`).join('');
+      const nr = await fetch('/api/night-factory/queue');
+      if (nr.ok) {
+        const nd = await nr.json();
+        document.getElementById('nf-list').innerHTML = (nd.items || [])
+          .map(it => `<div class="row"><span><b>${it.title}</b> (${it.project})</span><span>${it.status}</span></div>`).join('') || '<div class="row"><span>Nenhuma missão na fila noturna ainda.</span></div>';
+      }
+    }
+    document.getElementById('nf-add').onclick = async () => {
+      const r = await fetch('/api/night-factory/enqueue', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          project: document.getElementById('nf-proj').value,
+          title: document.getElementById('nf-title').value,
+          prompt: document.getElementById('nf-prompt').value,
+        })
+      });
+      const d = await r.json();
+      if (d.ok) {
+        document.getElementById('nf-msg').textContent = `✅ "${d.item.title}" adicionada à Fábrica Noturna!`;
+        document.getElementById('nf-title').value = '';
+        document.getElementById('nf-prompt').value = '';
+        loadCeo();
+      }
+    };
+    loadCeo();
+  </script>
+</body>
+</html>

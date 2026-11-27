@@ -27,3 +27,5 @@
 ## Fatia 6 (mcp_hub conectado)
 - Concluído: `mcp_hub` no Studio (`/api/mcp/tools`, `/api/mcp/call`, autenticado) e Bot (`/mcp`); 45 + 10 testes OK; commit local consolidado.
 - Falta: reiniciar bot/studio e smoke test em produção.
+
+- **Motor Criador de Websites (`bd17861`):** `site_builder/engine.py`, rotas `/api/site-builder/*`, UI `/site-builder` (`static/site-builder.html`) com preview Desktop/iPhone e `site-connect-oficial/` gerado e auditado. Próximo passo: Galeria de Modelos + botão de Agentes IA (Briefing + Estúdio Visual Pro) + botão Publicar no `/site-builder`.

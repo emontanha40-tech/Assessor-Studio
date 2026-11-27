@@ -2556,8 +2556,31 @@ async def listar_decisoes(project: str = "", user_id: str = Depends(get_current_
 
 @app.get("/api/site-builder/presets")
 async def site_builder_presets(user_id: str = Depends(get_current_user)) -> dict:
-    from site_builder.engine import SCROLL_PRESETS, DEFAULT_MODULES
-    return {"presets": SCROLL_PRESETS, "modulos": DEFAULT_MODULES}
+    from site_builder.engine import SCROLL_PRESETS, DEFAULT_MODULES, TEMPLATES
+    return {"presets": SCROLL_PRESETS, "modulos": DEFAULT_MODULES, "modelos": TEMPLATES}
+
+
+@app.post("/api/site-builder/ai-copy")
+async def site_builder_ai_copy(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    body = await request.json()
+    marca = str(body.get("marca") or "Connect").strip()
+    nicho = str(body.get("nicho") or "tecnologia e automação sob medida").strip()
+    diferencial = str(body.get("diferencial") or "personalização real para o dia a dia do cliente").strip()
+    return {
+        "ok": True,
+        "slogan": f"{marca}: conectando você ao que há de melhor.",
+        "subtitulo": f"Soluções em {nicho} desenhadas com {diferencial} — sem pacotes engessados.",
+    }
+
+
+@app.post("/api/site-builder/upload")
+async def site_builder_upload(file: UploadFile = File(...), user_id: str = Depends(get_current_user)) -> dict:
+    up_dir = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/site_uploads")
+    up_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = "".join(c for c in (file.filename or "asset.jpg") if c.isalnum() or c in (".", "-", "_")) or "asset.jpg"
+    dest = up_dir / f"{int(time.time())}_{safe_name}"
+    dest.write_bytes(await file.read())
+    return {"ok": True, "path": str(dest), "filename": dest.name}
 
 
 @app.post("/api/site-builder/build")
@@ -2586,6 +2609,64 @@ async def site_builder_preview(slug: str, filepath: str = "index.html") -> FileR
     if not str(target).startswith(str(base)) or not target.is_file():
         raise HTTPException(status_code=404, detail="Arquivo não encontrado")
     return FileResponse(target, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/iphone/bridge")
+async def iphone_bridge(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    """Recebe prints, links ou comandos do app Atalhos (iOS Shortcuts)."""
+    inbox_dir = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/iphone_inbox")
+    inbox_dir.mkdir(parents=True, exist_ok=True)
+    ts = int(time.time())
+    ctype = (request.headers.get("content-type") or "").lower()
+    saved_file = ""
+    url_val = ""
+    text_val = ""
+    action_val = "capture"
+
+    if "multipart/form-data" in ctype:
+        form = await request.form()
+        url_val = str(form.get("url") or "").strip()
+        text_val = str(form.get("text") or form.get("note") or "").strip()
+        action_val = str(form.get("action") or "capture").strip()
+        up = form.get("file") or form.get("image") or form.get("screenshot")
+        if up is not None and hasattr(up, "read"):
+            raw_name = getattr(up, "filename", "") or "iphone.png"
+            safe_name = "".join(c for c in raw_name if c.isalnum() or c in (".", "-", "_")) or "iphone.png"
+            dest = inbox_dir / f"{ts}_{safe_name}"
+            dest.write_bytes(await up.read())
+            saved_file = str(dest)
+    else:
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        if isinstance(body, dict):
+            url_val = str(body.get("url") or "").strip()
+            text_val = str(body.get("text") or body.get("note") or "").strip()
+            action_val = str(body.get("action") or "capture").strip()
+
+    entry = {
+        "ts": ts,
+        "user": user_id,
+        "action": action_val,
+        "url": url_val,
+        "text": text_val,
+        "file": saved_file,
+    }
+    with (inbox_dir / "inbox.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+    return {"ok": True, "mensagem": "Recebido no Assessor Studio!", "item": entry}
+
+
+@app.get("/api/iphone/inbox")
+async def iphone_inbox(limit: int = 20, user_id: str = Depends(get_current_user)) -> dict:
+    log_path = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/iphone_inbox/inbox.jsonl")
+    if not log_path.is_file():
+        return {"ok": True, "items": []}
+    lines = [ln for ln in log_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    items = [json.loads(ln) for ln in lines[-max(1, min(limit, 100)):]]
+    return {"ok": True, "items": list(reversed(items))}
 
 
 @app.get("/")

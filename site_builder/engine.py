@@ -20,6 +20,24 @@ SCROLL_PRESETS: dict[str, dict[str, Any]] = {
     "dinamico": {"lerp": 0.1, "wheel": 1.0, "touch": 1.05, "scrub": 0.6, "pin_dev": 130, "pin_diff": 120, "pin_mult": 1.4},
 }
 
+TEMPLATES: dict[str, dict[str, Any]] = {
+    "tech-cinematografico": {
+        "nome": "Tech Cinematográfico",
+        "desc": "Obsidiana + Azul Elétrico + Ciano Neon (estilo Connect / Apple)",
+        "paleta": {"bg": "#03050c", "ac": "#2f7bff", "ac2": "#00e5ff", "ac3": "#8b5cf6", "ok": "#10f5a0"},
+    },
+    "editorial-clean": {
+        "nome": "Editorial Luxo",
+        "desc": "Grafite Profundo + Dourado Champagne (executivo, clínicas, marcas premium)",
+        "paleta": {"bg": "#0b0c10", "ac": "#d4a359", "ac2": "#f3d59b", "ac3": "#8c6d3f", "ok": "#e6c27a"},
+    },
+    "comercial-conversao": {
+        "nome": "Alta Conversão",
+        "desc": "Midnight + Esmeralda + Índigo (vendas rápidas, SaaS e varejo)",
+        "paleta": {"bg": "#070b14", "ac": "#6366f1", "ac2": "#38bdf8", "ac3": "#a855f7", "ok": "#10f5a0"},
+    },
+}
+
 DEFAULT_MODULES = ["hero", "devices", "telao_cards", "workflow", "founder", "cta"]
 
 
@@ -41,6 +59,7 @@ class SiteBriefing:
     subtitulo: str = "Automações, aplicativos, websites, CRM e MCP personalizado — criados sob medida para a sua necessidade real."
     whatsapp_url: str = "https://wa.me/5500000000000?text=Ol%C3%A1%2C%20vim%20pelo%20site"
     ritmo_scroll: str = "equilibrado"
+    modelo: str = "tech-cinematografico"
     paleta: dict[str, str] = field(default_factory=lambda: {
         "bg": "#03050c",
         "ac": "#2f7bff",
@@ -69,6 +88,9 @@ class SiteBriefing:
         filtered = {k: v for k, v in data.items() if k in valid}
         if "slug" not in filtered or not str(filtered["slug"]).strip():
             filtered["slug"] = "site-gerado"
+        modelo = filtered.get("modelo", "tech-cinematografico")
+        if modelo in TEMPLATES and "paleta" not in filtered:
+            filtered["paleta"] = dict(TEMPLATES[modelo]["paleta"])
         return cls(**filtered)
 
 

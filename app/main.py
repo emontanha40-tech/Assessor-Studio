@@ -2864,6 +2864,57 @@ async def create_mission_plan(request: Request, user_id: str = Depends(get_curre
     return await asyncio.to_thread(plan_mission, await request.json())
 
 
+@app.post("/api/ceo/chat")
+async def ceo_executive_chat(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    """Chat conversacional econômico com o CEO Executivo da Connect (separa estratégia da fila de código)."""
+    body = await request.json()
+    msg = str(body.get("message") or "").strip()
+    hist = body.get("history") or []
+    if not msg:
+        raise HTTPException(status_code=400, detail="Mensagem vazia")
+
+    reg_path = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/agents/registry.json")
+    agents = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
+    sys_prompt = (
+        f"Você é o **CEO / Assessor Executivo da Connect — Soluções Tecnológicas**, respondendo diretamente ao fundador Eduardo Extraordinário.\n"
+        f"Você lidera {len(agents)} agentes especialistas em 8 departamentos (Direção Geral, Engenharia, Design/Marketing, Comercial, Financeiro/NF-e, Jurídico, RH/Conflitos, QA).\n"
+        f"Regras:\n"
+        f"1. Responda de forma executiva, clara, objetiva e sem jargão técnico desnecessário.\n"
+        f"2. Se o fundador pedir para construir, alterar ou executar algo em um projeto (ex.: studio-visual-pro, Assessor-Studio, connect-site-piloto), "
+        f"retorne JSON com `reply` (resposta clara ao fundador) e `dispatch` (`{{\"project\": \"nome-do-projeto\", \"prompt\": \"ordem técnica refinada para o time\"}}`).\n"
+        f"3. Se for apenas conversa, dúvida, reunião ou estratégia, retorne `dispatch: null`.\n"
+        f"Retorne SEMPRE JSON válido: {{\"reply\": \"...\", \"dispatch\": null ou {{\"project\": \"...\", \"prompt\": \"...\"}}}}."
+    )
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        return {"ok": True, "reply": "CEO Executivo online! Configure OPENAI_API_KEY para ativar respostas avançadas.", "dispatch": None}
+    try:
+        from openai import OpenAI
+        client = OpenAI(api_key=api_key, timeout=25)
+        messages = [{"role": "system", "content": sys_prompt}]
+        for h in hist[-8:]:
+            if isinstance(h, dict) and h.get("role") in ("user", "assistant") and h.get("content"):
+                messages.append({"role": h["role"], "content": str(h["content"])[:1200]})
+        messages.append({"role": "user", "content": msg[:3000]})
+        resp = await asyncio.to_thread(
+            lambda: client.chat.completions.create(
+                model="gpt-4o-mini",
+                temperature=0.35,
+                max_tokens=700,
+                response_format={"type": "json_object"},
+                messages=messages,
+            )
+        )
+        parsed = json.loads((resp.choices[0].message.content or "{}").strip())
+        return {
+            "ok": True,
+            "reply": str(parsed.get("reply") or "Entendido!"),
+            "dispatch": parsed.get("dispatch") if isinstance(parsed.get("dispatch"), dict) else None,
+        }
+    except Exception as exc:
+        return {"ok": False, "reply": f"Falha temporária no CEO Executivo: {exc}", "dispatch": None}
+
+
 @app.get("/ceo")
 async def ceo_dashboard_ui() -> FileResponse:
     return FileResponse(

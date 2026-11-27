@@ -3,63 +3,122 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>CEO Dashboard — Connect 100% IA</title>
+  <title>CEO Executivo — Connect 100% IA</title>
   <style>
     :root{--bg:#050814;--card:#0c1326;--bd:rgba(255,255,255,.1);--ac:#2f7bff;--ac2:#00e5ff;--ok:#10f5a0;--tx:#f4f7ff;--mut:#94a3b8}
     *{box-sizing:border-box;margin:0}
-    body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;padding:20px;max-width:1120px;margin:0 auto}
-    header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px;padding-bottom:14px;border-bottom:1px solid var(--bd)}
-    h1{font-size:20px;letter-spacing:-.02em}.sub{font-size:12px;color:var(--ac2);letter-spacing:.15em;text-transform:uppercase}
-    a.back{color:var(--ac2);text-decoration:none;font-size:13px;padding:8px 14px;border-radius:999px;border:1px solid rgba(0,229,255,.35)}
-    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:22px}
-    .kpi{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px}
-    .kpi span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--mut)}
-    .kpi b{display:block;font-size:30px;margin-top:6px;background:linear-gradient(90deg,#fff,var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
-    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-    .box{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
-    .box h2{font-size:14px;text-transform:uppercase;letter-spacing:.1em;color:var(--ac2)}
-    .list{display:flex;flex-direction:column;gap:8px;font-size:13px}
-    .row{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);display:flex;justify-content:space-between;gap:10px}
-    input,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:#070b18;color:#fff;font-size:13px}
-    button{padding:11px 16px;border:0;border-radius:10px;background:linear-gradient(90deg,var(--ac),var(--ac2),var(--ok));color:#020612;font-weight:800;cursor:pointer}
+    body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;padding:16px;max-width:1120px;margin:0 auto}
+    header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--bd)}
+    h1{font-size:19px}.sub{font-size:11px;color:var(--ok);letter-spacing:.16em;text-transform:uppercase}
+    a.back{color:var(--ac2);text-decoration:none;font-size:12.5px;padding:7px 14px;border-radius:999px;border:1px solid rgba(0,229,255,.35)}
+    .ceo-chat{background:var(--card);border:1px solid rgba(0,229,255,.3);border-radius:18px;padding:16px;margin-bottom:18px;display:flex;flex-direction:column;gap:12px}
+    .ceo-msgs{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
+    .cmsg{padding:11px 14px;border-radius:14px;font-size:14px;line-height:1.5;max-width:88%;white-space:pre-wrap}
+    .cmsg.u{align-self:flex-end;background:linear-gradient(135deg,#1d4ed8,#0284c7);color:#fff}
+    .cmsg.b{align-self:flex-start;background:rgba(255,255,255,.06);border:1px solid var(--bd)}
+    .disp-btn{margin-top:8px;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:0;border-radius:999px;background:linear-gradient(90deg,var(--ac2),var(--ok));color:#020612;font-weight:800;font-size:12px;cursor:pointer}
+    .ceo-bar{display:flex;gap:8px;align-items:flex-end}
+    textarea,input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:#070b18;color:#fff;font-family:inherit;font-size:15px;resize:none}
+    .btn{padding:11px 16px;border:0;border-radius:12px;background:linear-gradient(90deg,var(--ac),var(--ac2),var(--ok));color:#020612;font-weight:800;cursor:pointer;white-space:nowrap}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+    .kpi{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
+    .kpi span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
+    .kpi b{display:block;font-size:26px;margin-top:4px;color:var(--ac2)}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .box{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+    .box h2{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:var(--ac2)}
+    .list{display:flex;flex-direction:column;gap:7px;font-size:12.5px}
+    .row{padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.04);display:flex;justify-content:space-between;gap:10px}
     @media(max-width:780px){.grid{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
   <header>
     <div>
-      <div class="sub">Connect — Direção Geral Executiva</div>
-      <h1>🏛️ CEO Dashboard &amp; Fábrica Noturna</h1>
+      <div class="sub">● Sala do CEO Executivo · Comando Único</div>
+      <h1>🏛️ Connect — CEO Executivo &amp; Painel</h1>
     </div>
-    <a class="back" href="/">← Voltar ao Assessor Studio</a>
+    <a class="back" href="/">← Sala de Programação</a>
   </header>
+
+  <section class="ceo-chat">
+    <div style="font-size:12px;color:var(--mut)">Converse livremente, tire dúvidas, faça reuniões diárias ou dê ordens — o CEO refina e despacha para o time de engenharia sem sujar o chat de código.</div>
+    <div class="ceo-msgs" id="ceo-msgs">
+      <div class="cmsg b">👋 Olá, Eduardo! Sou o **CEO Executivo da Connect**. Pode falar suas ideias, pedir balanço dos 8 departamentos ou me dizer o que quer construir que eu organizo e despacho para o time!</div>
+    </div>
+    <div class="ceo-bar">
+      <textarea id="ceo-in" rows="1" placeholder="Fale com o CEO Executivo..." oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,110)+'px'"></textarea>
+      <button class="btn" id="ceo-send">Enviar ▶</button>
+    </div>
+  </section>
 
   <section class="kpis">
     <div class="kpi"><span>Agentes Ativos</span><b id="k-agents">--</b></div>
     <div class="kpi"><span>Departamentos</span><b id="k-depts">--</b></div>
-    <div class="kpi"><span>Missões Planejadas</span><b id="k-missions">--</b></div>
+    <div class="kpi"><span>Missões</span><b id="k-missions">--</b></div>
     <div class="kpi"><span>Contratos / NF-e</span><b id="k-backoffice">--</b></div>
-    <div class="kpi"><span>Fila Fábrica Noturna</span><b id="k-night">--</b></div>
+    <div class="kpi"><span>Fábrica Noturna</span><b id="k-night">--</b></div>
   </section>
 
   <section class="grid">
     <div class="box">
-      <h2>🌙 Enfileirar na Fábrica Noturna</h2>
-      <input id="nf-proj" value="studio-visual-pro" placeholder="Projeto (ex: studio-visual-pro)">
+      <h2>🌙 Fábrica Noturna</h2>
+      <input id="nf-proj" value="studio-visual-pro" placeholder="Projeto">
       <input id="nf-title" placeholder="Título da Missão Noturna">
-      <textarea id="nf-prompt" rows="3" placeholder="Descreva a missão para rodar de madrugada..."></textarea>
-      <button id="nf-add">➕ Adicionar à Fábrica Noturna</button>
+      <textarea id="nf-prompt" rows="2" placeholder="Descrição da missão..."></textarea>
+      <button class="btn" id="nf-add">➕ Enfileirar na Fábrica Noturna</button>
       <div id="nf-msg" style="font-size:12px;color:var(--ok)"></div>
       <div class="list" id="nf-list"></div>
     </div>
-
     <div class="box">
-      <h2>🏛️ Departamentos da Empresa Connect</h2>
+      <h2>🏛️ Departamentos da Empresa</h2>
       <div class="list" id="dept-list"></div>
     </div>
   </section>
 
   <script>
+    const ceoHistory = [];
+    const msgsEl = document.getElementById('ceo-msgs');
+    function addCeoMsg(text, who, dispatch = null) {
+      const d = document.createElement('div');
+      d.className = 'cmsg ' + who;
+      d.textContent = text;
+      if (dispatch && dispatch.prompt) {
+        const b = document.createElement('button');
+        b.className = 'disp-btn';
+        b.textContent = `🚀 Despachar para ${dispatch.project || 'Engenharia'}`;
+        b.onclick = async () => {
+          b.disabled = true; b.textContent = '⏳ Despachando para o time...';
+          const r = await fetch('/api/chat', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: dispatch.prompt, project: dispatch.project || '', mode: 'work', async_mode: true })
+          });
+          const res = await r.json();
+          b.textContent = res.ok ? `✅ Despachado! (acompanhe na Sala de Programação)` : '⚠️ Falha ao despachar';
+        };
+        d.appendChild(document.createElement('br'));
+        d.appendChild(b);
+      }
+      msgsEl.appendChild(d);
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+    }
+
+    document.getElementById('ceo-send').onclick = async () => {
+      const inp = document.getElementById('ceo-in');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = ''; inp.style.height = 'auto';
+      addCeoMsg(txt, 'u');
+      ceoHistory.push({ role: 'user', content: txt });
+      const r = await fetch('/api/ceo/chat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: txt, history: ceoHistory })
+      });
+      const d = await r.json();
+      addCeoMsg(d.reply || 'Sem resposta.', 'b', d.dispatch || null);
+      ceoHistory.push({ role: 'assistant', content: d.reply || '' });
+    };
+
     async function loadCeo() {
       const r = await fetch('/api/ceo/summary');
       if (!r.ok) return;
@@ -75,7 +134,7 @@
       if (nr.ok) {
         const nd = await nr.json();
         document.getElementById('nf-list').innerHTML = (nd.items || [])
-          .map(it => `<div class="row"><span><b>${it.title}</b> (${it.project})</span><span>${it.status}</span></div>`).join('') || '<div class="row"><span>Nenhuma missão na fila noturna ainda.</span></div>';
+          .map(it => `<div class="row"><span><b>${it.title}</b> (${it.project})</span><span>${it.status}</span></div>`).join('') || '<div class="row"><span>Nenhuma missão na fila noturna.</span></div>';
       }
     }
     document.getElementById('nf-add').onclick = async () => {

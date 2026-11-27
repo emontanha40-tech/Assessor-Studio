@@ -1,5 +1,32 @@
 [
   {
+    "id": "ceo_executivo",
+    "name": "CEO Executivo Connect",
+    "role": "Líder Geral, Estratégia & Comando dos 8 Departamentos",
+    "department": "Direção Geral & Estratégia",
+    "section": "Presidência & Comando",
+    "level": "CEO",
+    "level_score": 100,
+    "avatar_bg": "linear-gradient(135deg,#020617,#2f7bff,#00e5ff)",
+    "avatar_initials": "CEO",
+    "summary": "Seu ponto único de contato na Connect: conduz reuniões diárias/semanais/mensais, organiza ideias, refina ordens e despacha missões para todos os 8 departamentos sem sujar a sala de programação.",
+    "skills": [
+      "Liderança Executiva",
+      "Reuniões & Balanço",
+      "Despacho Multi-Departamento",
+      "Estratégia de Monetização"
+    ],
+    "tools_models": [
+      "POST /api/ceo/chat",
+      "Sala do CEO (/ceo)",
+      "Fila Automática"
+    ],
+    "projects": [
+      "Connect Global (Todos os Departamentos)"
+    ],
+    "status": "ativo"
+  },
+  {
     "id": "assessor-senior",
     "name": "Assessor Sênior",
     "role": "Tech Lead & Engenheiro Principal",

@@ -285,11 +285,9 @@
     .repo-push-btn:hover { background: #000000; }
     .repo-push-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    /* 1-Click Project Chips (compact Telegram-style strip) */
+    /* 1-Click Project Chips (oculto — detecção 100% automática por conversa) */
     .proj-bar {
-      display: flex; gap: 6px; overflow-x: auto; padding: 4px 14px 6px;
-      background: rgba(255, 255, 255, 0.72); border-bottom: 1px solid var(--border);
-      scrollbar-width: none; -webkit-overflow-scrolling: touch; flex-shrink: 0;
+      display: none !important;
     }
     .proj-bar::-webkit-scrollbar { display: none; }
     .proj-chip {
@@ -474,8 +472,56 @@
     .msg.bot em { font-style: italic; color: #52525b; }
     .msg.bot code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
-      background: #f4f4f5; color: #0f766e; padding: 1px 5px; border-radius: 5px;
+      background: #eff6ff; color: #0284c7; padding: 1px 6px; border-radius: 5px;
+      border-bottom: 1px dashed rgba(2, 132, 199, 0.45); cursor: pointer;
     }
+    .prof-term {
+      color: #0284c7; font-weight: 600; cursor: pointer;
+      text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px;
+    }
+    .prof-term:hover { color: #0369a1; }
+    #profModal {
+      position: fixed; inset: 0; z-index: 3000; display: none;
+      align-items: flex-end; justify-content: center;
+      background: rgba(15, 23, 42, 0.36); backdrop-filter: blur(4px);
+      padding: 16px 14px calc(18px + env(safe-area-inset-bottom, 0px));
+    }
+    #profModal.open { display: flex; }
+    .prof-card {
+      width: 100%; max-width: 440px; background: #ffffff; border-radius: 20px;
+      padding: 18px 18px 16px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px;
+      animation: menuFadeIn .16s ease-out;
+    }
+    .prof-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .prof-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; color: #0369a1;
+      background: #f0f9ff; border: 1px solid #bae6fd; padding: 3px 9px; border-radius: 999px;
+    }
+    .prof-close {
+      width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border);
+      background: var(--surface-soft); color: var(--muted); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 14px;
+    }
+    .prof-title { font-size: 17px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; }
+    .prof-short { font-size: 13.5px; line-height: 1.5; color: #334155; }
+    .prof-deep {
+      font-size: 12.8px; line-height: 1.5; color: #475569;
+      background: #f8fafc; border-left: 3px solid #0284c7; padding: 9px 11px; border-radius: 8px;
+    }
+    .prof-dict-cat {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
+      color: var(--muted); margin: 8px 0 4px;
+    }
+    .prof-dict-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+    .prof-dict-chip {
+      padding: 7px 11px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface); color: #0f172a; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      box-shadow: var(--shadow-sm); transition: all .15s ease;
+    }
+    .prof-dict-chip:hover { border-color: #0284c7; color: #0284c7; }
     .msg .meta { font-size: 10px; color: #94a3b8; margin-top: 6px; font-weight: 500; text-align: right; }
     .msg.user .meta { color: rgba(255, 255, 255, 0.78); }
     .msg-sender {
@@ -497,6 +543,15 @@
     }
     .msg-agent-name {
       font-size: 12px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;
+    }
+    .msg-agent-tags {
+      display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end;
+    }
+    .msg-proj-pill {
+      font-size: 10px; font-weight: 600; color: #334155;
+      background: #f1f5f9; border: 1px solid rgba(15, 23, 42, 0.08);
+      padding: 1px 7px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 4px;
     }
     .msg-agent-role {
       font-size: 10px; font-weight: 600; color: #0284c7;
@@ -874,6 +929,9 @@
         <button class="hdr-nav-btn" id="navBrainBtn" onclick="showBrainView()" title="Time de IAs">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a8 8 0 0 0-8 8c0 3 1.5 5 3.5 6.5V19h9v-2.5c2-1.5 3.5-3.5 3.5-6.5a8 8 0 0 0-8-8z"/><line x1="9" y1="22" x2="15" y2="22"/></svg>
         </button>
+        <button class="hdr-nav-btn" id="navProfBtn" onclick="showProfView()" title="Prof. de Programação (Dicionário)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </button>
       </div>
 
       <!-- Botão Menu Minimalista (apenas o essencial) -->
@@ -1053,6 +1111,36 @@
           <div class="timeline" id="timeline"><div class="tl-item">Aguardando primeira tarefa...</div></div>
         </div>
       </div>
+    </div>
+
+    <!-- TAB 4: Prof. de Programação (Dicionário Interativo) -->
+    <div class="view" id="view-prof">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;">
+        <button class="icon-btn" onclick="showOfficeView()" style="background:var(--brand-dark);color:#ffffff;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          Voltar ao Chat
+        </button>
+        <span style="font-size:13px;font-weight:700;color:var(--text);">Prof. de Programação</span>
+      </div>
+      <div class="scroll-pane">
+        <div class="card" style="padding:12px;">
+          <input id="profSearchInput" type="text" placeholder="Buscar termo, pasta ou arquivo (ex: commit, mentalista.py)..." oninput="renderProfDictionary(this.value)" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
+        </div>
+        <div id="profDictContainer" style="display:flex;flex-direction:column;gap:12px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal / Mini-Caixa de Ensinamento do Prof. de Programação -->
+  <div id="profModal" onclick="if(event.target===this) closeProfModal()">
+    <div class="prof-card">
+      <div class="prof-card-top">
+        <span class="prof-badge" id="profModalCat">Prof. de Programação</span>
+        <button class="prof-close" onclick="closeProfModal()" aria-label="Fechar">✕</button>
+      </div>
+      <div class="prof-title" id="profModalTitle">Termo</div>
+      <div class="prof-short" id="profModalShort"></div>
+      <div class="prof-deep" id="profModalDeep"></div>
     </div>
   </div>
 
@@ -1582,15 +1670,15 @@
       const office = document.getElementById('view-office');
       const repos = document.getElementById('view-repos');
       const brain = document.getElementById('view-brain');
+      const prof = document.getElementById('view-prof');
       if (office) office.classList.add('active');
       if (repos) repos.classList.remove('active');
       if (brain) brain.classList.remove('active');
-      const b1 = document.getElementById('navOfficeBtn');
-      const b2 = document.getElementById('navReposBtn');
-      const b3 = document.getElementById('navBrainBtn');
-      if (b1) b1.classList.add('active');
-      if (b2) b2.classList.remove('active');
-      if (b3) b3.classList.remove('active');
+      if (prof) prof.classList.remove('active');
+      document.getElementById('navOfficeBtn')?.classList.add('active');
+      document.getElementById('navReposBtn')?.classList.remove('active');
+      document.getElementById('navBrainBtn')?.classList.remove('active');
+      document.getElementById('navProfBtn')?.classList.remove('active');
       document.body.classList.add('split-desktop');
       closeExecMenu();
     }
@@ -1599,15 +1687,15 @@
       const office = document.getElementById('view-office');
       const repos = document.getElementById('view-repos');
       const brain = document.getElementById('view-brain');
+      const prof = document.getElementById('view-prof');
       if (office) office.classList.remove('active');
       if (repos) repos.classList.add('active');
       if (brain) brain.classList.remove('active');
-      const b1 = document.getElementById('navOfficeBtn');
-      const b2 = document.getElementById('navReposBtn');
-      const b3 = document.getElementById('navBrainBtn');
-      if (b1) b1.classList.remove('active');
-      if (b2) b2.classList.add('active');
-      if (b3) b3.classList.remove('active');
+      if (prof) prof.classList.remove('active');
+      document.getElementById('navOfficeBtn')?.classList.remove('active');
+      document.getElementById('navReposBtn')?.classList.add('active');
+      document.getElementById('navBrainBtn')?.classList.remove('active');
+      document.getElementById('navProfBtn')?.classList.remove('active');
       document.body.classList.remove('split-desktop');
       loadGitRepos();
       closeExecMenu();
@@ -1617,17 +1705,31 @@
       const office = document.getElementById('view-office');
       const repos = document.getElementById('view-repos');
       const brain = document.getElementById('view-brain');
+      const prof = document.getElementById('view-prof');
       if (office) office.classList.remove('active');
       if (repos) repos.classList.remove('active');
       if (brain) brain.classList.add('active');
-      const b1 = document.getElementById('navOfficeBtn');
-      const b2 = document.getElementById('navReposBtn');
-      const b3 = document.getElementById('navBrainBtn');
-      if (b1) b1.classList.remove('active');
-      if (b2) b2.classList.remove('active');
-      if (b3) b3.classList.add('active');
+      if (prof) prof.classList.remove('active');
+      document.getElementById('navOfficeBtn')?.classList.remove('active');
+      document.getElementById('navReposBtn')?.classList.remove('active');
+      document.getElementById('navBrainBtn')?.classList.add('active');
+      document.getElementById('navProfBtn')?.classList.remove('active');
       document.body.classList.remove('split-desktop');
       loadTelemetry();
+      closeExecMenu();
+    }
+
+    function showProfView() {
+      document.getElementById('view-office')?.classList.remove('active');
+      document.getElementById('view-repos')?.classList.remove('active');
+      document.getElementById('view-brain')?.classList.remove('active');
+      document.getElementById('view-prof')?.classList.add('active');
+      document.getElementById('navOfficeBtn')?.classList.remove('active');
+      document.getElementById('navReposBtn')?.classList.remove('active');
+      document.getElementById('navBrainBtn')?.classList.remove('active');
+      document.getElementById('navProfBtn')?.classList.add('active');
+      document.body.classList.remove('split-desktop');
+      renderProfDictionary(document.getElementById('profSearchInput')?.value || '');
       closeExecMenu();
     }
 
@@ -2271,6 +2373,78 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
+    const PROF_GLOSSARY = [
+      // Arquivos & Pastas do Seu Sistema
+      { term: 'mentalista.py', cat: 'Arquivos do Sistema', short: 'Cérebro de memória dos agentes. Guarda notas, decisões e estatísticas de velocidade.', deep: 'Usa um banco SQLite com busca instantânea (FTS5) para lembrar decisões antigas dos seus projetos sem gastar tokens extras.' },
+      { term: 'mcp_hub.py', cat: 'Arquivos do Sistema', short: 'Central padronizada de ferramentas seguras para os agentes.', deep: 'Conecta os agentes ao Git, status de serviços e busca de memória com regras rígidas de segurança (allowlist).' },
+      { term: 'main.py', cat: 'Arquivos do Sistema', short: 'Motor principal do servidor Connect (Assessor Studio).', deep: 'Recebe suas mensagens e áudios, coordena os 6 agentes, salva tarefas no banco e envia as respostas em tempo real.' },
+      { term: 'seletor.py', cat: 'Arquivos do Sistema', short: 'Agente que escolhe a IA mais rápida e econômica para cada tarefa.', deep: 'Analisa a complexidade do pedido e evita gastar cota cara em perguntas simples, além de desviar de IAs lentas.' },
+      { term: 'sandbox.py', cat: 'Arquivos do Sistema', short: 'Ambiente isolado de testes (cópia segura) antes de alterar produção.', deep: 'Cria uma cópia paralela do código (worktree), roda os testes e só aplica a mudança oficial se tudo passar sem erros.' },
+      { term: 'provedores.py', cat: 'Arquivos do Sistema', short: 'Ponte que conecta o Connect às IAs (Antigravity, Claude, Gemini, GPT).', deep: 'Gerencia a troca automática de motor e o disjuntor de proteção (circuit breaker) caso alguma IA oscile.' },
+      { term: 'index.html', cat: 'Arquivos do Sistema', short: 'A tela visual do Connect que você usa no iPhone e no computador.', deep: 'Contém o layout do chat, modo voz ao vivo, barra de progresso, aba de repositórios e este Dicionário do Professor.' },
+      { term: 'jobs.db', cat: 'Arquivos do Sistema', short: 'Banco de dados local que guarda todas as tarefas em andamento.', deep: 'Garante que, mesmo se você fechar o app no iPhone, a tarefa continua rodando no servidor e reconecta ao voltar.' },
+      { term: '/api/health', cat: 'Arquivos do Sistema', short: 'Endereço de verificação rápida de saúde do servidor.', deep: 'Usado nos testes automáticos após cada reinício para confirmar que o Connect está 100% online e saudável.' },
+      // Git & Versionamento
+      { term: 'commit', cat: 'Git & Versões', short: 'Um "ponto de salvamento" oficial do código no seu servidor.', deep: 'Funciona como salvar o progresso de um jogo: se algo der errado depois, você pode voltar exatamente para esse ponto.' },
+      { term: 'push', cat: 'Git & Versões', short: 'Enviar seus commits locais para a nuvem (GitHub).', deep: 'Mantém seu código protegido fora do servidor e sincronizado na sua conta do GitHub.' },
+      { term: 'worktree', cat: 'Git & Versões', short: 'Uma pasta paralela temporária do mesmo projeto no Git.', deep: 'Permite que o agente programe e teste alterações grandes sem encostar na versão que está funcionando no ar.' },
+      { term: 'rollback', cat: 'Git & Versões', short: 'Desfazer automaticamente uma alteração que causou erro.', deep: 'É a rede de segurança do Guardião QA: se um teste falhar, o sistema volta ao estado anterior em segundos.' },
+      { term: 'branch', cat: 'Git & Versões', short: 'Uma linha paralela de desenvolvimento dentro do repositório.', deep: 'A linha oficial se chama "main". Criar uma branch permite testar ideias novas sem risco.' },
+      // Agentes & IA
+      { term: 'FTS5', cat: 'Agentes & IA', short: 'Motor de busca ultrarrápido de texto dentro do banco de dados.', deep: 'Encontra palavras e decisões antigas em milissegundos e ordena por relevância, sem custo de API.' },
+      { term: 'MCP', cat: 'Agentes & IA', short: 'Padrão moderno para conectar agentes de IA a ferramentas reais.', deep: 'Significa Model Context Protocol — permite que a IA consulte Git, logs e memória de forma organizada e segura.' },
+      { term: 'circuit breaker', cat: 'Agentes & IA', short: 'Disjuntor inteligente que desliga temporariamente uma IA com falha.', deep: 'Se uma IA ficar lenta ou sem cota, o disjuntor desvia automaticamente para outro motor saudável.' },
+      // Servidor & Segurança
+      { term: 'deploy', cat: 'Servidor & Segurança', short: 'Colocar uma nova versão do código oficialmente no ar.', deep: 'Envolve validar testes, reiniciar o serviço e confirmar com teste real que o app abriu normalmente.' },
+      { term: 'smoke test', cat: 'Servidor & Segurança', short: 'Teste rápido real logo após subir uma atualização.', deep: 'Verifica se a página principal e as rotas vitais respondem "OK" de verdade, garantindo que nada quebrou.' },
+      { term: 'SQLite', cat: 'Servidor & Segurança', short: 'Banco de dados leve, rápido e confiável salvo em um único arquivo.', deep: 'Usado aqui no Connect para guardar memória (Mentalista) e tarefas ativas (jobs.db) sem consumir muita RAM.' },
+      { term: 'API', cat: 'Servidor & Segurança', short: 'Ponte de comunicação invisível entre a tela do celular e o servidor.', deep: 'Quando você envia uma mensagem ou áudio, a tela chama uma rota de API para o servidor processar e responder.' },
+      { term: 'PWA', cat: 'Servidor & Segurança', short: 'Site que se comporta como aplicativo nativo na tela inicial do iPhone.', deep: 'Permite abrir o Connect em tela cheia pelo ícone na Tela de Início sem precisar da App Store.' }
+    ];
+
+    function openProfModal(rawTerm, expanded = false) {
+      const key = String(rawTerm || '').trim();
+      const low = key.toLowerCase();
+      let item = PROF_GLOSSARY.find(g => g.term.toLowerCase() === low || low.includes(g.term.toLowerCase()));
+      if (!item) {
+        let cat = 'Termo Técnico', shortTxt = 'Componente ou identificador técnico citado pelo time na tarefa atual.', deepTxt = 'Faz parte da estrutura interna do projeto. Você pode perguntar ao Assessor o papel específico dele quando quiser.';
+        if (low.endsWith('.py')) { cat = 'Arquivo Python'; shortTxt = `Arquivo de lógica do servidor (${key}).`; deepTxt = 'Arquivos .py contêm as regras, automações e inteligência que rodam nos bastidores do seu servidor.'; }
+        else if (low.endsWith('.html') || low.endsWith('.css') || low.endsWith('.js')) { cat = 'Interface Visual'; shortTxt = `Arquivo da tela visual (${key}).`; deepTxt = 'Controla a aparência, botões e interações que você vê no iPhone e no navegador.'; }
+        else if (low.startsWith('/api/')) { cat = 'Rota de API'; shortTxt = `Endereço interno de comunicação (${key}).`; deepTxt = 'É um canal por onde a tela do celular envia ou busca dados em tempo real no servidor.'; }
+        item = { term: key, cat, short: shortTxt, deep: deepTxt };
+      }
+      document.getElementById('profModalCat').textContent = `Prof. de Programação • ${item.cat}`;
+      document.getElementById('profModalTitle').textContent = item.term;
+      document.getElementById('profModalShort').textContent = item.short;
+      const deepEl = document.getElementById('profModalDeep');
+      deepEl.textContent = item.deep;
+      deepEl.style.display = 'block';
+      document.getElementById('profModal').classList.add('open');
+    }
+
+    function closeProfModal() {
+      document.getElementById('profModal')?.classList.remove('open');
+    }
+
+    function renderProfDictionary(filter = '') {
+      const box = document.getElementById('profDictContainer');
+      if (!box) return;
+      const q = String(filter || '').trim().toLowerCase();
+      const cats = ['Arquivos do Sistema', 'Git & Versões', 'Agentes & IA', 'Servidor & Segurança'];
+      box.innerHTML = cats.map(cat => {
+        const items = PROF_GLOSSARY.filter(g => g.cat === cat && (!q || g.term.toLowerCase().includes(q) || g.short.toLowerCase().includes(q)));
+        if (!items.length) return '';
+        return `
+          <div class="card">
+            <div class="prof-dict-cat">${cat}</div>
+            <div class="prof-dict-grid">
+              ${items.map(g => `<button type="button" class="prof-dict-chip" onclick="openProfModal('${escapeHtml(g.term)}', true)">${escapeHtml(g.term)}</button>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('') || '<div style="text-align:center;color:var(--muted);padding:24px;font-size:13px;">Nenhum termo encontrado.</div>';
+    }
+
     function formatInlineMd(s) {
       const clean = String(s || '')
         .replace(/\[([^\]]+)\]\(file:\/\/\/[^)]+\)/g, '$1')
@@ -2278,10 +2452,17 @@
         .replace(/[📌✅➡️⚠️💡⏳⚙️🚀🧪🛡️⏱️✨]/g, '')
         .replace(/\s{2,}/g, ' ')
         .trim();
-      return escapeHtml(clean)
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
+      let html = escapeHtml(clean)
+        .replace(/`([^`]+)`/g, (_, codeTxt) => `<code onclick="openProfModal('${codeTxt.replace(/'/g, "\\'")}')">${codeTxt}</code>`)
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      // Transforma termos técnicos conhecidos em links clicáveis azuis (fora de tags HTML)
+      const kwList = ['commit', 'worktree', 'rollback', 'deploy', 'smoke test', 'circuit breaker', 'FTS5', 'MCP', 'SQLite', 'PWA'];
+      for (const kw of kwList) {
+        const re = new RegExp(`(?![^<]*>)\\b(${kw})\\b`, 'gi');
+        html = html.replace(re, `<span class="prof-term" onclick="openProfModal('$1')">$1</span>`);
+      }
+      return html;
     }
 
     function formatBotHtml(text) {
@@ -2351,7 +2532,14 @@
         else if (bodyNoFooter.includes('atualizador') || bodyNoFooter.includes('reiniciado')) { agKey = 'atualizador'; agName = 'Atualizador'; agRole = 'Deploy'; }
         else if (bodyNoFooter.includes('arquiteto') || bodyNoFooter.includes('arquitetura') || bodyNoFooter.includes('plano')) { agKey = 'arquiteto'; agName = 'Arquiteto'; agRole = 'Arquitetura'; }
         else if (String(meta || '').includes('voice') || String(text || '').length < 110) { agKey = 'seletor'; agName = 'Assessor'; agRole = 'Direto'; }
-        const headHtml = `<div class="msg-agent-head"><div class="msg-agent-id"><span class="msg-agent-badge">${AGENT_SVGS[agKey] || ''}</span><span class="msg-agent-name">${agName}</span></div><span class="msg-agent-role">${agRole}</span></div>`;
+        // Identificação automática do projeto no cabeçalho da conversa
+        let projLabel = currentProject || 'Geral';
+        const knownProjs = ['Assessor-Studio', 'Assessor-Programacao', 'Agiliza-AI', 'Pulpito-IASD', 'Pastor-One', 'pixcard', 'studio-visual-pro'];
+        for (const kp of knownProjs) {
+          if (bodyNoFooter.includes(kp.toLowerCase())) { projLabel = kp; break; }
+        }
+        const projSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>';
+        const headHtml = `<div class="msg-agent-head"><div class="msg-agent-id"><span class="msg-agent-badge">${AGENT_SVGS[agKey] || ''}</span><span class="msg-agent-name">${agName}</span></div><div class="msg-agent-tags"><span class="msg-proj-pill">${projSvg}${escapeHtml(projLabel)}</span><span class="msg-agent-role">${agRole}</span></div></div>`;
         div.innerHTML = headHtml + formatBotHtml(text);
         // Se a resposta trouxer PRÓXIMO PASSO, exibe controle guiado (botão 1-toque + observação opcional)
         const nextMatch = String(text || '').match(/PRÓXIMO PASSO\*?\*?\s*\n+([\s\S]{8,280})/i);

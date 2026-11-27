@@ -749,10 +749,18 @@ async def upload_file(
     orig = Path(file.filename or "anexo.bin").name
     safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in orig)
     dest = up_dir / f"{int(time.time())}_{safe}"
-    data = await file.read()
-    dest.write_bytes(data)
-    is_img = dest.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".gif"}
-    return {"ok": True, "path": str(dest), "name": orig, "is_image": is_img, "size": len(data)}
+    total_size = 0
+    with dest.open("wb") as out_f:
+        while True:
+            chunk = await file.read(1024 * 1024)  # 1 MB streaming chunks para vídeos longos/pesados
+            if not chunk:
+                break
+            out_f.write(chunk)
+            total_size += len(chunk)
+    ext = dest.suffix.lower()
+    is_img = ext in {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+    is_vid = ext in {".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"}
+    return {"ok": True, "path": str(dest), "name": orig, "is_image": is_img, "is_video": is_vid, "size": total_size}
 
 
 @app.post("/api/tts")
@@ -1975,12 +1983,55 @@ async def approve_agent_evolution(req: dict[str, Any], user_id: str = Depends(ge
     return {"ok": True, "agent": updated_agent, "proposal": target_prop}
 
 
+def _hr_memory_path() -> Path:
+    return _agents_dir() / "hr_memory.json"
+
+
+def _load_hr_memory(user_id: str) -> list[dict[str, Any]]:
+    fp = _hr_memory_path()
+    if not fp.is_file():
+        return []
+    try:
+        data = json.loads(fp.read_text(encoding="utf-8"))
+        items = data.get(user_id, []) if isinstance(data, dict) else []
+        return items if isinstance(items, list) else []
+    except Exception:
+        return []
+
+
+def _append_hr_memory(user_id: str, note: str, tag: str = "conversa") -> None:
+    fp = _hr_memory_path()
+    data: dict[str, Any] = {}
+    if fp.is_file():
+        try:
+            raw = json.loads(fp.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                data = raw
+        except Exception:
+            data = {}
+    items = data.get(user_id, [])
+    if not isinstance(items, list):
+        items = []
+    items.append(
+        {
+            "ts": time.strftime("%d/%m %H:%M UTC", time.gmtime()),
+            "tag": tag,
+            "note": note.strip()[:260],
+        }
+    )
+    data[user_id] = items[-30:]
+    fp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 @app.post("/api/agents/hr/chat")
 async def agents_hr_chat(req: dict[str, Any], user_id: str = Depends(get_current_user)) -> dict:
     """Chat consultivo com o Head de RH & Talentos IA para refinar ideias e desenhar/contratar novos agentes."""
     msg = str(req.get("message") or "").strip()
-    if not msg:
+    attachments = req.get("attachments") if isinstance(req.get("attachments"), list) else []
+    if not msg and not attachments:
         raise HTTPException(status_code=400, detail="Mensagem vazia")
+    if not msg:
+        msg = "Analise os arquivos/mídias anexados como referência visual e funcional."
     history = req.get("history") if isinstance(req.get("history"), list) else []
 
     reg_path = _agents_dir() / "registry.json"
@@ -2014,6 +2065,15 @@ async def agents_hr_chat(req: dict[str, Any], user_id: str = Depends(get_current
         else ""
     )
 
+    hr_mem = _load_hr_memory(user_id)
+    hr_mem_txt = (
+        "[CÉREBRO / MEMÓRIA PERMANENTE DO RH — PRESERVADA MESMO APÓS LIMPAR O CHAT]\n"
+        + "\n".join(f"- ({m.get('ts')}) [{m.get('tag')}]: {m.get('note')}" for m in hr_mem[-15:])
+        + "\n\n"
+        if hr_mem
+        else ""
+    )
+
     hr_prompt = (
         "[HEAD DE RH & TALENTOS IA — CONNECT / DIREÇÃO GERAL + PARCERIA GUARDIÃO QA]\n"
         "Você é o Head de RH especialista em criar, planejar e contratar agentes de IA de nível Big Tech.\n"
@@ -2033,12 +2093,84 @@ async def agents_hr_chat(req: dict[str, Any], user_id: str = Depends(get_current
         "NUNCA crie timers nem aguarde notificações. Responda de forma síncrona.\n\n"
         f"[TIME ATUAL ({len(agents)} agentes)]\n" + "\n".join(roster_lines) + "\n\n"
         + company_flow_txt
+        + hr_mem_txt
         + ("[HISTÓRICO RECENTE DO RH]\n" + "\n".join(hist_lines) + "\n\n" if hist_lines else "")
         + f"[IDEIA / PEDIDO DO USUÁRIO]\n{msg}"
     )
 
     ws_root = USERS[user_id]["workspace"]
-    raw_reply, used_model = await asyncio.to_thread(_invoke_llm_sync, hr_prompt, ws_root, "auto", "orientar", "neon")
+    raw_reply, used_model = "", ""
+
+    # Via expressa HTTP (~1-2s) para conversa fluida com o RH de Agentes (suporta visão de fotos e keyframes de vídeos)
+    if OPENAI_API_KEY:
+        def _run_hr_fast_http() -> tuple[str, str]:
+            try:
+                import base64
+                from openai import OpenAI
+
+                client = OpenAI(api_key=OPENAI_API_KEY, timeout=30.0)
+                user_content: list[dict[str, Any]] = [{"type": "text", "text": msg}]
+                extra_notes: list[str] = []
+
+                for raw_p in attachments[:4]:
+                    p = Path(str(raw_p))
+                    if not p.is_file():
+                        continue
+                    ext = p.suffix.lower()
+                    mb = round(p.stat().st_size / (1024 * 1024), 2)
+                    if ext in {".png", ".jpg", ".jpeg", ".webp", ".gif"} and p.stat().st_size <= 15 * 1024 * 1024:
+                        mime = "image/jpeg" if ext in {".jpg", ".jpeg"} else f"image/{ext.lstrip('.')}"
+                        b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+                        user_content.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}", "detail": "low"}})
+                        extra_notes.append(f"Imagem anexada: {p.name} ({mb} MB)")
+                    elif ext in {".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi"}:
+                        extra_notes.append(f"Vídeo de referência anexado: {p.name} ({mb} MB)")
+                        tmp_frame = Path(tempfile.gettempdir()) / f"hr_frame_{int(time.time()*1000)}.jpg"
+                        try:
+                            r_ff = subprocess.run(
+                                ["ffmpeg", "-y", "-ss", "00:00:01", "-i", str(p), "-vframes", "1", "-vf", "scale=720:-1", str(tmp_frame)],
+                                capture_output=True,
+                                timeout=12,
+                            )
+                            if r_ff.returncode == 0 and tmp_frame.is_file() and tmp_frame.stat().st_size > 0:
+                                b64 = base64.b64encode(tmp_frame.read_bytes()).decode("ascii")
+                                user_content.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}", "detail": "low"}})
+                        except Exception:
+                            pass
+                        finally:
+                            tmp_frame.unlink(missing_ok=True)
+                    else:
+                        snippet = ""
+                        if ext in {".txt", ".md", ".json", ".py", ".js", ".ts", ".html", ".css", ".csv"}:
+                            try:
+                                snippet = p.read_text(encoding="utf-8", errors="ignore")[:800]
+                            except Exception:
+                                snippet = ""
+                        extra_notes.append(f"Arquivo anexado: {p.name} ({mb} MB)" + (f"\nTrecho:\n{snippet}" if snippet else ""))
+
+                if extra_notes:
+                    user_content[0]["text"] = msg + "\n\n[ANEXOS ENVIADOS]\n" + "\n".join(extra_notes)
+
+                c = client.chat.completions.create(
+                    model="gpt-4o-mini",
+                    max_tokens=750,
+                    temperature=0.35,
+                    messages=[
+                        {"role": "system", "content": hr_prompt},
+                        {"role": "user", "content": user_content},
+                    ],
+                )
+                txt = (c.choices[0].message.content or "").strip()
+                if txt:
+                    return txt, "gpt-4o-mini-hr"
+            except Exception:
+                pass
+            return "", ""
+
+        raw_reply, used_model = await asyncio.to_thread(_run_hr_fast_http)
+
+    if not raw_reply:
+        raw_reply, used_model = await asyncio.to_thread(_invoke_llm_sync, hr_prompt, ws_root, "auto", "orientar", "neon")
 
     blueprint: dict[str, Any] | None = None
     clean_reply = raw_reply or ""
@@ -2052,6 +2184,11 @@ async def agents_hr_chat(req: dict[str, Any], user_id: str = Depends(get_current
         except Exception:
             blueprint = None
 
+    _append_hr_memory(
+        user_id,
+        f"Pedido: {msg[:140]}" + (f" → Proposta: {blueprint.get('name')} ({blueprint.get('role')})" if blueprint else ""),
+        tag="proposta" if blueprint else "ideia",
+    )
     return {"ok": True, "reply": clean_reply or "Proposta pronta para revisão.", "blueprint": blueprint, "model": used_model}
 
 
@@ -2094,6 +2231,7 @@ async def create_agent_in_registry(req: dict[str, Any], user_id: str = Depends(g
         agents.append(new_agent)
 
     reg_path.write_text(json.dumps(agents, ensure_ascii=False, indent=2), encoding="utf-8")
+    _append_hr_memory(user_id, f"Agente contratado: {new_agent['name']} ({new_agent['role']}) para {new_agent['area']}", tag="contratado")
     return {"ok": True, "agent": new_agent, "count": len(agents)}
 
 

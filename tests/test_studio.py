@@ -360,7 +360,7 @@ class TestAssessorStudio(unittest.TestCase):
                 '"tools_models":["Three.js","GSAP","Imagen 3"],"projects":["Todos os Projetos"]}\n'
                 "```"
             )
-            with patch("app.main._run_llm_sync", return_value=(fake_hr_reply, "claude-sonnet-5-5-medium")):
+            with patch("app.main.OPENAI_API_KEY", ""), patch("app.main._run_llm_sync", return_value=(fake_hr_reply, "claude-sonnet-5-5-medium")):
                 r_hr = self.client.post(
                     "/api/agents/hr/chat",
                     json={"message": "Quero um agente para criar sites cinematográficos com animações", "history": []},

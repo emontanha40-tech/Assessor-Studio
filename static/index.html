@@ -1219,7 +1219,7 @@
           <div id="agentsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px;"></div>
         </div>
 
-        <div id="agentsHrPane" style="display:none;flex-direction:column;gap:10px;">
+        <div id="agentsHrPane" style="display:none;flex-direction:column;gap:10px;padding-bottom:12px;">
           <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div style="display:flex;align-items:center;gap:10px;">
@@ -1229,18 +1229,18 @@
                   <div style="font-size:11px;color:var(--muted);">Conte sua ideia: eu consulto a Direção Geral, refino o visual/função e crio o agente certo.</div>
                 </div>
               </div>
-              <button type="button" onclick="clearHrChat()" style="padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);color:var(--muted);font-size:11px;font-weight:700;cursor:pointer;">Limpar</button>
+              <div style="display:flex;gap:6px;flex-shrink:0;">
+                <button type="button" id="hrBriefingToggleBtn" onclick="toggleHrBriefing()" style="padding:5px 10px;border-radius:999px;border:none;background:#7c3aed;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">Briefing Visual</button>
+                <button type="button" onclick="clearHrChat()" style="padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);color:var(--muted);font-size:11px;font-weight:700;cursor:pointer;">Limpar</button>
+              </div>
             </div>
-            <div id="hrChatFeed" style="display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;padding:10px;background:#f5f7fa;border-radius:12px;border:1px solid var(--border);">
+            <div id="hrBriefingWrap" style="display:none;border:1px solid #d8b4fe;background:#faf5ff;border-radius:14px;padding:12px;flex-direction:column;gap:10px;"></div>
+            <div id="hrChatFeed" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding:10px;background:#f5f7fa;border-radius:12px;border:1px solid var(--border);">
               <div style="align-self:flex-start;max-width:92%;background:#fff;border:1px solid var(--border);border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.45;color:var(--text);">
                 Olá! Sou o <b>Head de RH de Agentes</b>. Me conte sua ideia (site cinematográfico, app, automação, cores, animações...) que eu consulto nosso time atual e desenho o especialista ideal para você contratar em 1 clique.
               </div>
             </div>
             <div id="hrBlueprintCard" style="display:none;"></div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <input id="hrAskInput" type="text" placeholder="Descreva sua ideia ou o agente que você precisa..." onkeydown="if(event.key==='Enter') sendHrMessage()" style="flex:1;min-width:0;padding:10px 13px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
-              <button type="button" id="hrAskBtn" onclick="sendHrMessage()" style="height:38px;padding:0 16px;border-radius:999px;border:none;background:#7c3aed;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;">Enviar</button>
-            </div>
           </div>
         </div>
 
@@ -1253,6 +1253,18 @@
             <button type="button" id="runRetroBtn" onclick="runAgentsRetrospective()" style="padding:8px 14px;border-radius:999px;border:none;background:#0284c7;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Rodar Retrospectiva</button>
           </div>
           <div id="evoProposalsList" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </div>
+      </div>
+      <!-- Barra de digitação fixa no rodapé do RH (fica colada acima do teclado no iPhone) -->
+      <div id="hrComposerWrap" class="composer-wrap" style="display:none;flex-shrink:0;">
+        <div id="hrAttachPreview" style="display:none;padding:6px 12px 2px;gap:6px;flex-wrap:wrap;align-items:center;"></div>
+        <div class="composer" style="display:flex;align-items:center;gap:8px;padding:8px 10px;">
+          <input type="file" id="hrFileInput" style="display:none" multiple accept="image/*,video/*,.pdf,.txt,.md,.json,.zip,.py,.js,.ts,.html,.css" onchange="handleHrFiles(this.files)" />
+          <button type="button" class="btn-ico" title="Anexar foto, vídeo ou arquivo" onclick="document.getElementById('hrFileInput').click()" style="width:36px;height:36px;flex-shrink:0;">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <input id="hrAskInput" type="text" placeholder="Escreva ou anexe foto/vídeo para o RH..." onkeydown="if(event.key==='Enter') sendHrMessage()" onfocus="setTimeout(()=>this.scrollIntoView({block:'nearest',behavior:'smooth'}),250)" style="flex:1;min-width:0;padding:10px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);font-size:16px;outline:none;" />
+          <button type="button" id="hrAskBtn" onclick="sendHrMessage()" style="height:40px;padding:0 16px;border-radius:999px;border:none;background:#7c3aed;color:#fff;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0;">Enviar</button>
         </div>
       </div>
     </div>
@@ -2047,6 +2059,125 @@
 
     let hrChatHistory = [];
     let hrLastBlueprint = null;
+    let hrPendingAttachments = [];
+    let hrBriefingState = { open: false, type: '', style: '', palette: '', motion: '' };
+
+    function toggleHrBriefing() {
+      hrBriefingState.open = !hrBriefingState.open;
+      const wrap = document.getElementById('hrBriefingWrap');
+      if (!wrap) return;
+      wrap.style.display = hrBriefingState.open ? 'flex' : 'none';
+      if (hrBriefingState.open) renderHrBriefing();
+    }
+
+    function pickHrBriefing(field, val) {
+      hrBriefingState[field] = val;
+      renderHrBriefing();
+    }
+
+    function renderHrBriefing() {
+      const wrap = document.getElementById('hrBriefingWrap');
+      if (!wrap) return;
+      const types = ['Website Cinematográfico', 'App Mobile / PWA', 'Automação & IA', 'Identidade & Mídia'];
+      const styles = [
+        { name: 'Dark Cinema Luxuoso', bg: 'linear-gradient(135deg,#0f172a,#1e293b,#0284c7)', fg: '#fff' },
+        { name: 'Editorial Clean Apple', bg: 'linear-gradient(135deg,#ffffff,#f1f5f9,#cbd5e1)', fg: '#0f172a' },
+        { name: 'Futurista Interativo 3D', bg: 'linear-gradient(135deg,#1e1b4b,#4c1d95,#9333ea)', fg: '#fff' },
+        { name: 'Orgânico & Acolhedor', bg: 'linear-gradient(135deg,#064e3b,#059669,#a7f3d0)', fg: '#fff' },
+      ];
+      const palettes = [
+        { name: 'Azul Tech & Grafite', cols: ['#0284c7', '#0f172a', '#38bdf8'] },
+        { name: 'Roxo Neon & Obsidian', cols: ['#7c3aed', '#1e1b4b', '#e879f9'] },
+        { name: 'Dourado & Preto Luxo', cols: ['#d97706', '#111827', '#fde68a'] },
+        { name: 'Esmeralda & Branco', cols: ['#059669', '#064e3b', '#ecfdf5'] },
+      ];
+      const motions = ['Cinematográfico (Scrollytelling 60fps)', 'Fluido & Elegante (Micro-interações)', 'Direto & Ultra-Rápido'];
+      const ready = hrBriefingState.type && hrBriefingState.style && hrBriefingState.palette && hrBriefingState.motion;
+      wrap.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:12.5px;font-weight:800;color:#4c1d95;">🎨 Briefing Visual Rápido (Toque para escolher)</span>
+          <button type="button" onclick="toggleHrBriefing()" style="border:none;background:none;color:#6b21a8;font-weight:800;cursor:pointer;">✕</button>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:800;color:#6b21a8;margin-bottom:5px;">1. O que vamos criar?</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${types.map(t => `<button type="button" onclick="pickHrBriefing('type','${t}')" style="padding:6px 10px;border-radius:999px;border:1.5px solid ${hrBriefingState.type===t?'#7c3aed':'#d8b4fe'};background:${hrBriefingState.type===t?'#7c3aed':'#fff'};color:${hrBriefingState.type===t?'#fff':'#3b0764'};font-size:11.5px;font-weight:700;cursor:pointer;">${t}</button>`).join('')}
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:800;color:#6b21a8;margin-bottom:5px;">2. Estilo visual (prévias):</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            ${styles.map(s => `<button type="button" onclick="pickHrBriefing('style','${s.name}')" style="padding:10px 8px;border-radius:10px;border:2px solid ${hrBriefingState.style===s.name?'#7c3aed':'transparent'};background:${s.bg};color:${s.fg};font-size:11px;font-weight:800;cursor:pointer;text-align:left;box-shadow:0 2px 6px rgba(0,0,0,.08);">${s.name}${hrBriefingState.style===s.name?' ✓':''}</button>`).join('')}
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:800;color:#6b21a8;margin-bottom:5px;">3. Paleta de cores:</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            ${palettes.map(p => `<button type="button" onclick="pickHrBriefing('palette','${p.name}')" style="padding:7px 9px;border-radius:10px;border:1.5px solid ${hrBriefingState.palette===p.name?'#7c3aed':'#d8b4fe'};background:${hrBriefingState.palette===p.name?'#f3e8ff':'#fff'};color:#3b0764;font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;">
+              <span style="display:inline-flex;gap:2px;">${p.cols.map(c=>`<span style="width:10px;height:10px;border-radius:50%;background:${c};border:1px solid rgba(0,0,0,.15);"></span>`).join('')}</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}</span>
+            </button>`).join('')}
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:800;color:#6b21a8;margin-bottom:5px;">4. Nível de animação & interação:</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${motions.map(m => `<button type="button" onclick="pickHrBriefing('motion','${m}')" style="padding:6px 10px;border-radius:999px;border:1.5px solid ${hrBriefingState.motion===m?'#7c3aed':'#d8b4fe'};background:${hrBriefingState.motion===m?'#7c3aed':'#fff'};color:${hrBriefingState.motion===m?'#fff':'#3b0764'};font-size:11px;font-weight:700;cursor:pointer;">${m}</button>`).join('')}
+          </div>
+        </div>
+        <button type="button" ${ready ? '' : 'disabled'} onclick="submitHrBriefing()" style="padding:10px 14px;border-radius:10px;border:none;background:${ready?'#7c3aed':'#cbd5e1'};color:#fff;font-size:12.5px;font-weight:800;cursor:${ready?'pointer':'not-allowed'};">Gerar Norte, Agente Ideal & Piloto</button>
+      `;
+    }
+
+    function submitHrBriefing() {
+      const inp = document.getElementById('hrAskInput');
+      if (!inp) return;
+      inp.value = `Briefing Visual selecionado: Tipo = ${hrBriefingState.type} | Estética = ${hrBriefingState.style} | Paleta = ${hrBriefingState.palette} | Animação = ${hrBriefingState.motion}. Com base nisso, defina o norte do piloto, diga quais agentes já temos ou proponha o agente ideal para contratar e começar a produzir o piloto.`;
+      hrBriefingState.open = false;
+      const wrap = document.getElementById('hrBriefingWrap');
+      if (wrap) wrap.style.display = 'none';
+      sendHrMessage();
+    }
+
+    async function handleHrFiles(files) {
+      if (!files || !files.length) return;
+      const box = document.getElementById('hrAttachPreview');
+      if (box) {
+        box.style.display = 'flex';
+        box.innerHTML = '<span style="font-size:11.5px;color:#7c3aed;font-weight:700;">Enviando mídia/arquivo...</span>';
+      }
+      for (const f of Array.from(files)) {
+        const fd = new FormData();
+        fd.append('file', f);
+        try {
+          const r = await fetch(`/api/upload?project=${encodeURIComponent(currentProject || '')}`, { method: 'POST', body: fd });
+          if (r.ok) {
+            const d = await r.json();
+            hrPendingAttachments.push(d);
+          }
+        } catch (e) {}
+      }
+      const inp = document.getElementById('hrFileInput');
+      if (inp) inp.value = '';
+      renderHrAttachments();
+    }
+
+    function renderHrAttachments() {
+      const box = document.getElementById('hrAttachPreview');
+      if (!box) return;
+      if (!hrPendingAttachments.length) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      box.style.display = 'flex';
+      box.innerHTML = hrPendingAttachments.map((a, idx) => {
+        const ico = a.is_video ? '🎬' : (a.is_image ? '🖼️' : '📎');
+        const mb = (Number(a.size || 0) / (1024 * 1024)).toFixed(1);
+        return `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:#f3e8ff;color:#581c87;font-size:11px;font-weight:700;">${ico} ${esc(a.name)} (${mb}MB) <button type="button" onclick="hrPendingAttachments.splice(${idx},1);renderHrAttachments()" style="border:none;background:none;color:#7c3aed;font-weight:800;cursor:pointer;padding:0;">✕</button></span>`;
+      }).join('');
+    }
 
     function switchAgentsTab(tab) {
       const isCat = tab === 'catalog';
@@ -2057,9 +2188,11 @@
       document.getElementById('agTabEvo')?.classList.toggle('active', isEvo);
       const cat = document.getElementById('agentsCatalogPane');
       const hr = document.getElementById('agentsHrPane');
+      const hrComp = document.getElementById('hrComposerWrap');
       const evo = document.getElementById('agentsEvolutionPane');
       if (cat) cat.style.display = isCat ? 'flex' : 'none';
       if (hr) hr.style.display = isHr ? 'flex' : 'none';
+      if (hrComp) hrComp.style.display = isHr ? 'block' : 'none';
       if (evo) evo.style.display = isEvo ? 'flex' : 'none';
       if (isEvo) loadAgentsEvolution();
     }
@@ -2080,20 +2213,25 @@
       const btn = document.getElementById('hrAskBtn');
       const feed = document.getElementById('hrChatFeed');
       const msg = (inp?.value || '').trim();
-      if (!msg) return;
+      const atts = hrPendingAttachments.slice();
+      if (!msg && !atts.length) return;
       const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       inp.value = '';
+      hrPendingAttachments = [];
+      renderHrAttachments();
       if (btn) { btn.disabled = true; btn.textContent = '...'; }
-      hrChatHistory.push({ who: 'user', text: msg });
+      const labelMsg = msg || `Anexos enviados (${atts.map(a => a.name).join(', ')})`;
+      hrChatHistory.push({ who: 'user', text: labelMsg });
       if (feed) {
-        feed.insertAdjacentHTML('beforeend', `<div style="align-self:flex-end;max-width:88%;background:#0284c7;color:#fff;border-radius:12px;padding:8px 12px;font-size:12.5px;line-height:1.45;">${esc(msg)}</div>`);
+        const attHtml = atts.length ? `<div style="font-size:11px;opacity:.9;margin-top:4px;">📎 ${atts.map(a => esc(a.name)).join(' • ')}</div>` : '';
+        feed.insertAdjacentHTML('beforeend', `<div style="align-self:flex-end;max-width:88%;background:#0284c7;color:#fff;border-radius:12px;padding:8px 12px;font-size:12.5px;line-height:1.45;">${esc(msg || 'Referência anexada')}${attHtml}</div>`);
         feed.scrollTop = feed.scrollHeight;
       }
       try {
         const r = await fetch('/api/agents/hr/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: msg, history: hrChatHistory.slice(-8) }),
+          body: JSON.stringify({ message: msg, attachments: atts.map(a => a.path), history: hrChatHistory.slice(-8) }),
         });
         const d = await r.json();
         const replyTxt = d.reply || 'Não consegui analisar agora.';

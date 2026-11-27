@@ -3464,16 +3464,21 @@
         m.textContent = meta;
         div.appendChild(m);
       }
-      // Botão Copiar em todas as mensagens (enviadas e recebidas)
+      // Botão Copiar minimalista (apenas ícone SVG premium de dois quadradinhos)
+      const copySvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+      const checkSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
       const cpBtn = document.createElement('button');
       cpBtn.type = 'button';
-      cpBtn.textContent = '📋 Copiar';
-      cpBtn.style.cssText = 'margin-top:6px;padding:3px 9px;border-radius:999px;border:1px solid rgba(148,163,184,.35);background:rgba(255,255,255,.15);color:inherit;font-size:10.5px;font-weight:600;cursor:pointer;opacity:.82;align-self:flex-end;';
+      cpBtn.title = 'Copiar';
+      cpBtn.setAttribute('aria-label', 'Copiar mensagem');
+      cpBtn.innerHTML = copySvg;
+      cpBtn.style.cssText = 'margin-top:4px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:0;background:transparent;color:inherit;cursor:pointer;opacity:.55;align-self:flex-end;transition:opacity .2s;';
       cpBtn.onclick = async () => {
         try {
           await navigator.clipboard.writeText(String(text || ''));
-          cpBtn.textContent = '✓ Copiado';
-          setTimeout(() => { cpBtn.textContent = '📋 Copiar'; }, 1400);
+          cpBtn.innerHTML = checkSvg;
+          cpBtn.style.opacity = '1';
+          setTimeout(() => { cpBtn.innerHTML = copySvg; cpBtn.style.opacity = '.55'; }, 1400);
         } catch {}
       };
       div.appendChild(cpBtn);

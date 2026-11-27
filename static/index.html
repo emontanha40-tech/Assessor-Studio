@@ -2723,17 +2723,9 @@
         }
       }
       if (quickBar) {
-        if (d.app_url) {
-          const appIco = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
-          const extra = proj === 'studio-visual-pro'
-            ? `<a href="${d.app_url}showcase" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;background:#111827;color:#fff;font-size:12px;font-weight:700;text-decoration:none;">Showcase ${appIco}</a>`
-            : '';
-          quickBar.innerHTML = `<a href="${d.app_url}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#0f766e;color:#fff;font-size:12px;font-weight:700;text-decoration:none;box-shadow:var(--shadow-sm);">App • ${proj} ${appIco}</a>${extra}`;
-          quickBar.style.display = 'flex';
-        } else {
-          quickBar.style.display = 'none';
-          quickBar.innerHTML = '';
-        }
+        // Removido do topo do chat para manter interface limpa no iPhone (links ficam clicáveis no chat e na aba Git)
+        quickBar.style.display = 'none';
+        quickBar.innerHTML = '';
       }
       const palette = [
         { skin: '#f1c9a5', hair: '#1e293b', jacket: '#0f766e', shirt: '#ccfbf1', glasses: false, headset: true,  accent: '#14b8a6' },
@@ -3454,7 +3446,7 @@
         }
         out.push(`<div class="msg-p">${formatInlineMd(line)}</div>`);
       }
-      return out.join('');
+      return out.join('').replace(/(?<!href=["']|src=["'])(https?:\/\/[^\s<)"']+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:#0284c7;text-decoration:underline;word-break:break-all;font-weight:600;">$1 ↗</a>');
     }
 
     function addMsg(text, who, meta = '') {

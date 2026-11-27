@@ -1389,16 +1389,21 @@
       </div>
       <div style="display:flex;align-items:center;gap:14px;">
         <div id="profAvatarPrev" style="width:68px;height:68px;border-radius:50%;background:linear-gradient(135deg,#0284c7,#0f172a);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;overflow:hidden;flex-shrink:0;border:2px solid var(--border);">E</div>
-        <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
-          <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;color:var(--text);cursor:pointer;padding:7px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);width:fit-content;">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            Alterar foto
-            <input type="file" id="profPhotoIn" accept="image/*" style="display:none" onchange="onProfilePhotoChange(this)" />
-          </label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:10.5px;color:var(--muted);font-weight:700;">
-            <label>Zoom <input id="profZoomIn" type="range" min="1" max="2.6" step="0.05" value="1" oninput="updateProfileFraming()" style="width:100%;accent-color:#0284c7;"></label>
-            <label>Altura <input id="profPosYIn" type="range" min="0" max="100" step="1" value="25" oninput="updateProfileFraming()" style="width:100%;accent-color:#0284c7;"></label>
-          </div>
+        <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--text);cursor:pointer;padding:8px 16px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);width:fit-content;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Alterar foto
+          <input type="file" id="profPhotoIn" accept="image/*" style="display:none" onchange="onProfilePhotoChange(this)" />
+        </label>
+      </div>
+      <!-- Cropper interativo estilo Instagram/WhatsApp (arraste + pinça 2 dedos) -->
+      <div id="profCropWrap" style="display:none;flex-direction:column;align-items:center;gap:10px;padding:12px;border-radius:16px;background:#0f172a;">
+        <div style="font-size:11px;color:#cbd5e1;font-weight:600;">Arraste ou dê zoom com 2 dedos para enquadrar</div>
+        <div id="profCropStage" style="position:relative;width:220px;height:220px;border-radius:50%;overflow:hidden;border:2.5px solid #38bdf8;touch-action:none;background:#020617;cursor:grab;">
+          <img id="profCropImg" alt="Ajustar" style="position:absolute;top:50%;left:50%;transform-origin:center center;user-select:none;-webkit-user-drag:none;pointer-events:none;max-width:none;" />
+        </div>
+        <div style="display:flex;gap:8px;width:100%;">
+          <button type="button" onclick="cancelProfileCrop()" style="flex:1;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#cbd5e1;font-size:12px;font-weight:700;cursor:pointer;">Cancelar</button>
+          <button type="button" onclick="confirmProfileCrop()" style="flex:1;padding:8px;border-radius:10px;border:0;background:#0284c7;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Aplicar Foto</button>
         </div>
       </div>
       <input id="profNameIn" type="text" placeholder="Seu nome (ex: Eduardo Extraordinário)" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:14px;" />
@@ -2203,6 +2208,45 @@
       const m = document.getElementById('profileModal');
       if (m) m.style.display = 'none';
     }
+    let _cropState = { img: null, scale: 1, baseScale: 1, tx: 0, ty: 0 };
+    function _renderCropTransform() {
+      const el = document.getElementById('profCropImg');
+      if (!el) return;
+      el.style.transform = `translate(-50%,-50%) translate(${_cropState.tx}px,${_cropState.ty}px) scale(${_cropState.baseScale * _cropState.scale})`;
+    }
+    function _bindCropGestures() {
+      const st = document.getElementById('profCropStage');
+      if (!st || st.__bound) return;
+      st.__bound = true;
+      let dragging = false, lx = 0, ly = 0, pinchDist = 0, startScale = 1;
+      st.addEventListener('pointerdown', (e) => { dragging = true; lx = e.clientX; ly = e.clientY; });
+      window.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        _cropState.tx += e.clientX - lx; _cropState.ty += e.clientY - ly;
+        lx = e.clientX; ly = e.clientY;
+        _renderCropTransform();
+      });
+      window.addEventListener('pointerup', () => { dragging = false; });
+      st.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          dragging = false;
+          pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          startScale = _cropState.scale;
+        }
+      }, { passive: true });
+      st.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && pinchDist > 0) {
+          const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          _cropState.scale = Math.max(1, Math.min(4, startScale * (d / pinchDist)));
+          _renderCropTransform();
+        }
+      }, { passive: true });
+      st.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        _cropState.scale = Math.max(1, Math.min(4, _cropState.scale + (e.deltaY < 0 ? 0.12 : -0.12)));
+        _renderCropTransform();
+      }, { passive: false });
+    }
     function onProfilePhotoChange(inp) {
       const f = inp.files && inp.files[0];
       if (!f) return;
@@ -2210,25 +2254,42 @@
       rd.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const size = 180;
-          const c = document.createElement('canvas');
-          c.width = size; c.height = size;
-          const ctx = c.getContext('2d');
-          const minSide = Math.min(img.width, img.height);
-          const sx = (img.width - minSide) / 2;
-          const sy = (img.height - minSide) / 2;
-          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-          const smallDataUrl = c.toDataURL('image/jpeg', 0.82);
-          try {
-            const p = JSON.parse(localStorage.getItem('connect_user_profile') || '{}');
-            p.photo = smallDataUrl;
-            localStorage.setItem('connect_user_profile', JSON.stringify(p));
-            loadSavedProfile();
-          } catch {}
+          _cropState = { img, scale: 1, baseScale: 220 / Math.min(img.width, img.height), tx: 0, ty: 0 };
+          const cImg = document.getElementById('profCropImg');
+          if (cImg) { cImg.src = rd.result; cImg.width = img.width; cImg.height = img.height; }
+          const wrap = document.getElementById('profCropWrap');
+          if (wrap) wrap.style.display = 'flex';
+          _bindCropGestures();
+          _renderCropTransform();
         };
         img.src = rd.result;
       };
       rd.readAsDataURL(f);
+      inp.value = '';
+    }
+    function cancelProfileCrop() {
+      const wrap = document.getElementById('profCropWrap');
+      if (wrap) wrap.style.display = 'none';
+    }
+    function confirmProfileCrop() {
+      const { img, scale, baseScale, tx, ty } = _cropState;
+      if (!img) return;
+      const out = 200;
+      const ratio = out / 220;
+      const c = document.createElement('canvas');
+      c.width = out; c.height = out;
+      const ctx = c.getContext('2d');
+      ctx.translate(out / 2 + tx * ratio, out / 2 + ty * ratio);
+      ctx.scale(baseScale * scale * ratio, baseScale * scale * ratio);
+      ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      const smallDataUrl = c.toDataURL('image/jpeg', 0.85);
+      try {
+        const p = JSON.parse(localStorage.getItem('connect_user_profile') || '{}');
+        p.photo = smallDataUrl; p.zoom = 1; p.posY = 50;
+        localStorage.setItem('connect_user_profile', JSON.stringify(p));
+        loadSavedProfile();
+      } catch {}
+      cancelProfileCrop();
     }
     function updateProfileFraming() {
       try {

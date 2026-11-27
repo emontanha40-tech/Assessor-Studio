@@ -2831,6 +2831,24 @@ async def reverse_analyze(request: Request, user_id: str = Depends(get_current_u
     return await asyncio.to_thread(analyze_url, url)
 
 
+@app.post("/api/backoffice/contrato")
+async def backoffice_contrato(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    from app.backoffice import gerar_contrato
+    return await asyncio.to_thread(gerar_contrato, await request.json())
+
+
+@app.post("/api/backoffice/nfe")
+async def backoffice_nfe(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    from app.backoffice import emitir_nfe
+    return await asyncio.to_thread(emitir_nfe, await request.json())
+
+
+@app.post("/api/backoffice/disparo")
+async def backoffice_disparo(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    from app.backoffice import agendar_disparo
+    return await asyncio.to_thread(agendar_disparo, await request.json())
+
+
 @app.get("/")
 async def index() -> FileResponse:
     return FileResponse(

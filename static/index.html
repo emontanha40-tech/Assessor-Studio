@@ -522,6 +522,28 @@
       box-shadow: var(--shadow-sm); transition: all .15s ease;
     }
     .prof-dict-chip:hover { border-color: #0284c7; color: #0284c7; }
+    .prof-dict-chip.studied { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+    .prof-level-tag {
+      font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+      background: #f1f5f9; color: #64748b;
+    }
+    .prof-quiz-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #ffffff;
+      border-radius: 16px; padding: 15px; display: flex; flex-direction: column; gap: 10px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+    }
+    .prof-quiz-opt {
+      width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.08);
+      color: #ffffff; font-size: 13px; font-weight: 500; cursor: pointer; transition: all .15s ease;
+    }
+    .prof-quiz-opt:hover { background: rgba(255, 255, 255, 0.16); }
+    .prof-quiz-opt.ok { background: #059669; border-color: #34d399; font-weight: 700; }
+    .prof-quiz-opt.err { background: #dc2626; border-color: #f87171; }
+    .prof-analogy {
+      font-size: 12.5px; line-height: 1.45; color: #0369a1;
+      background: #f0f9ff; border: 1px solid #bae6fd; padding: 8px 10px; border-radius: 9px;
+    }
     .msg .meta { font-size: 10px; color: #94a3b8; margin-top: 6px; font-weight: 500; text-align: right; }
     .msg.user .meta { color: rgba(255, 255, 255, 0.78); }
     .msg-sender {
@@ -1123,8 +1145,21 @@
         <span style="font-size:13px;font-weight:700;color:var(--text);">Prof. de Programação</span>
       </div>
       <div class="scroll-pane">
+        <!-- Trilha de Evolução (Básico -> Pleno -> Sênior) + Botão Quiz -->
+        <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;color:var(--text);" id="profTrackTitle">Trilha Sênior • Nível Básico</div>
+              <div style="font-size:11.5px;color:var(--muted);" id="profTrackSub">0 termos dominados • 0 acertos no quiz</div>
+            </div>
+            <button type="button" onclick="toggleProfQuiz()" id="profQuizToggleBtn" style="padding:7px 12px;border-radius:999px;border:none;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Treinar (Quiz)</button>
+          </div>
+          <div class="pipe-prog-track" style="height:6px;"><div class="pipe-prog-fill" id="profTrackBar" style="width:4%;"></div></div>
+        </div>
+        <!-- Card de Desafio Rápido (3 Opções) -->
+        <div id="profQuizWrap" style="display:none;"></div>
         <div class="card" style="padding:12px;">
-          <input id="profSearchInput" type="text" placeholder="Buscar termo, pasta ou arquivo (ex: commit, mentalista.py)..." oninput="renderProfDictionary(this.value)" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
+          <input id="profSearchInput" type="text" placeholder="Buscar termo, pasta ou conceito (ex: Docker, commit, API)..." oninput="renderProfDictionary(this.value)" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
         </div>
         <div id="profDictContainer" style="display:flex;flex-direction:column;gap:12px;"></div>
       </div>
@@ -1141,6 +1176,7 @@
       <div class="prof-title" id="profModalTitle">Termo</div>
       <div class="prof-short" id="profModalShort"></div>
       <div class="prof-deep" id="profModalDeep"></div>
+      <div class="prof-analogy" id="profModalAnalogy" style="display:none;"></div>
     </div>
   </div>
 
@@ -2374,52 +2410,162 @@
     }
 
     const PROF_GLOSSARY = [
+      // Fundamentos Essenciais (Mercado)
+      { term: 'Frontend', cat: 'Fundamentos & Mercado', lvl: 'Básico', short: 'Tudo o que você vê e toca na tela (botões, cores, chat, layout).', deep: 'Roda direto no navegador do seu iPhone ou computador usando HTML, CSS e JavaScript.', analogy: 'Analogia: é o salão e o cardápio de um restaurante — onde o cliente interage.' },
+      { term: 'Backend', cat: 'Fundamentos & Mercado', lvl: 'Básico', short: 'O motor invisível no servidor que processa dados, senhas e regras.', deep: 'Fica rodando 24h na nuvem, conversa com o banco de dados e chama as inteligências artificiais.', analogy: 'Analogia: é a cozinha do restaurante — onde o pedido é preparado de verdade.' },
+      { term: 'Docker', cat: 'Fundamentos & Mercado', lvl: 'Pleno', short: 'Caixas isoladas (contêineres) que rodam cada aplicativo com tudo incluso.', deep: 'Garante que o app funcione igual no seu Mac e no servidor da AWS sem conflito de versões.', analogy: 'Analogia: é um contêiner de navio lacrado — leva tudo pronto para qualquer porto.' },
+      { term: 'Webhook', cat: 'Fundamentos & Mercado', lvl: 'Pleno', short: 'Aviso automático em tempo real enviado de um sistema para outro.', deep: 'Em vez de ficar perguntando "chegou mensagem?", o sistema avisa na hora em que o evento acontece.', analogy: 'Analogia: é a campainha da casa tocando quando chega uma entrega.' },
+      { term: 'Variáveis de Ambiente (.env)', cat: 'Fundamentos & Mercado', lvl: 'Básico', short: 'Cofre local onde ficam senhas, chaves de IA e configurações secretas.', deep: 'Nunca é enviado para o GitHub — mantém suas credenciais protegidas fora do código público.', analogy: 'Analogia: é o cofre da empresa separado das pastas comuns do escritório.' },
+      { term: 'Logs', cat: 'Fundamentos & Mercado', lvl: 'Básico', short: 'Diário detalhado de tudo que o servidor fez ou onde ocorreu algum erro.', deep: 'Engenheiros seniores sempre leem os logs reais antes de tentar corrigir qualquer problema.', analogy: 'Analogia: é a caixa-preta de um avião registrando cada segundo do voo.' },
+      { term: 'Latência', cat: 'Fundamentos & Mercado', lvl: 'Pleno', short: 'O tempo exato entre você enviar um comando e receber a resposta.', deep: 'Menor latência significa conversa mais fluida (como a nossa voz respondendo abaixo de 1 segundo).', analogy: 'Analogia: é o tempo entre você fazer uma pergunta e a pessoa começar a responder.' },
+      { term: 'HTTPS / SSL', cat: 'Fundamentos & Mercado', lvl: 'Básico', short: 'Criptografia que protege tudo que trafega entre seu celular e o servidor.', deep: 'Impede que terceiros leiam suas mensagens, senhas ou áudios no meio do caminho.', analogy: 'Analogia: é enviar uma carta dentro de um envelope blindado com cadeado.' },
+      { term: 'Cache', cat: 'Fundamentos & Mercado', lvl: 'Pleno', short: 'Memória temporária ultrarrápida para evitar refazer o mesmo trabalho.', deep: 'Acelera muito o carregamento de telas e dados repetidos, economizando tempo e cota.', analogy: 'Analogia: deixar na mesa os documentos que você usa toda hora em vez de ir ao arquivo.' },
+      { term: 'Proxy Reverso', cat: 'Fundamentos & Mercado', lvl: 'Sênior', short: 'Porteiro inteligente que recebe o acesso externo e entrega ao app certo.', deep: 'Permite hospedar vários apps no mesmo servidor (Connect, Púlpito, Agiliza) com segurança e HTTPS.', analogy: 'Analogia: é a recepção de um prédio comercial direcionando cada visitante ao andar certo.' },
+      { term: 'Token', cat: 'Fundamentos & Mercado', lvl: 'Básico', short: 'Pedaços de texto que as IAs usam para ler, pensar e calcular custo.', deep: 'Compactar o histórico (como o Mentalista faz) reduz tokens e deixa as respostas mais rápidas.', analogy: 'Analogia: são as "sílabas" que a IA lê e escreve — menos sílabas = resposta mais rápida.' },
+      { term: 'Prompt', cat: 'Fundamentos & Mercado', lvl: 'Básico', short: 'A instrução ou comando que você (ou o sistema) envia para a IA.', deep: 'Prompts bem estruturados com papel, objetivo e formato geram entregas nível Big Tech.', analogy: 'Analogia: é o briefing claro que você passa para um especialista executar uma tarefa.' },
       // Arquivos & Pastas do Seu Sistema
-      { term: 'mentalista.py', cat: 'Arquivos do Sistema', short: 'Cérebro de memória dos agentes. Guarda notas, decisões e estatísticas de velocidade.', deep: 'Usa um banco SQLite com busca instantânea (FTS5) para lembrar decisões antigas dos seus projetos sem gastar tokens extras.' },
-      { term: 'mcp_hub.py', cat: 'Arquivos do Sistema', short: 'Central padronizada de ferramentas seguras para os agentes.', deep: 'Conecta os agentes ao Git, status de serviços e busca de memória com regras rígidas de segurança (allowlist).' },
-      { term: 'main.py', cat: 'Arquivos do Sistema', short: 'Motor principal do servidor Connect (Assessor Studio).', deep: 'Recebe suas mensagens e áudios, coordena os 6 agentes, salva tarefas no banco e envia as respostas em tempo real.' },
-      { term: 'seletor.py', cat: 'Arquivos do Sistema', short: 'Agente que escolhe a IA mais rápida e econômica para cada tarefa.', deep: 'Analisa a complexidade do pedido e evita gastar cota cara em perguntas simples, além de desviar de IAs lentas.' },
-      { term: 'sandbox.py', cat: 'Arquivos do Sistema', short: 'Ambiente isolado de testes (cópia segura) antes de alterar produção.', deep: 'Cria uma cópia paralela do código (worktree), roda os testes e só aplica a mudança oficial se tudo passar sem erros.' },
-      { term: 'provedores.py', cat: 'Arquivos do Sistema', short: 'Ponte que conecta o Connect às IAs (Antigravity, Claude, Gemini, GPT).', deep: 'Gerencia a troca automática de motor e o disjuntor de proteção (circuit breaker) caso alguma IA oscile.' },
-      { term: 'index.html', cat: 'Arquivos do Sistema', short: 'A tela visual do Connect que você usa no iPhone e no computador.', deep: 'Contém o layout do chat, modo voz ao vivo, barra de progresso, aba de repositórios e este Dicionário do Professor.' },
-      { term: 'jobs.db', cat: 'Arquivos do Sistema', short: 'Banco de dados local que guarda todas as tarefas em andamento.', deep: 'Garante que, mesmo se você fechar o app no iPhone, a tarefa continua rodando no servidor e reconecta ao voltar.' },
-      { term: '/api/health', cat: 'Arquivos do Sistema', short: 'Endereço de verificação rápida de saúde do servidor.', deep: 'Usado nos testes automáticos após cada reinício para confirmar que o Connect está 100% online e saudável.' },
+      { term: 'mentalista.py', cat: 'Arquivos do Sistema', lvl: 'Pleno', short: 'Cérebro de memória dos agentes. Guarda notas, decisões e estatísticas.', deep: 'Usa busca instantânea (FTS5) para lembrar decisões antigas dos seus projetos sem gastar cota.', analogy: 'Analogia: é o caderno executivo indexado onde o time anota tudo que foi decidido.' },
+      { term: 'mcp_hub.py', cat: 'Arquivos do Sistema', lvl: 'Sênior', short: 'Central padronizada de ferramentas seguras para os agentes.', deep: 'Conecta os agentes ao Git, status de serviços e busca de memória com regras rígidas de segurança.', analogy: 'Analogia: é o quadro de ferramentas autorizadas da oficina.' },
+      { term: 'main.py', cat: 'Arquivos do Sistema', lvl: 'Básico', short: 'Motor principal do servidor Connect (Assessor Studio).', deep: 'Recebe suas mensagens e áudios, coordena os 6 agentes, salva tarefas e envia as respostas.', analogy: 'Analogia: é o maestro que rege toda a orquestra de agentes.' },
+      { term: 'seletor.py', cat: 'Arquivos do Sistema', lvl: 'Pleno', short: 'Agente que escolhe a IA mais rápida e econômica para cada tarefa.', deep: 'Analisa a complexidade do pedido e evita gastar cota cara em perguntas simples.', analogy: 'Analogia: é o despachante que escolhe moto para entrega rápida e caminhão para carga pesada.' },
+      { term: 'sandbox.py', cat: 'Arquivos do Sistema', lvl: 'Sênior', short: 'Ambiente isolado de testes (cópia segura) antes de alterar produção.', deep: 'Cria uma cópia paralela do código, roda os testes e só aplica a mudança se tudo passar.', analogy: 'Analogia: é o laboratório de testes onde se valida o remédio antes de ir para a farmácia.' },
+      { term: 'provedores.py', cat: 'Arquivos do Sistema', lvl: 'Pleno', short: 'Ponte que conecta o Connect às IAs (Antigravity, Claude, Gemini, GPT).', deep: 'Gerencia a troca automática de motor caso alguma IA oscile ou fique lenta.', analogy: 'Analogia: é o adaptador universal que conecta o sistema a qualquer gerador de energia.' },
+      { term: 'index.html', cat: 'Arquivos do Sistema', lvl: 'Básico', short: 'A tela visual do Connect que você usa no iPhone e no computador.', deep: 'Contém o layout do chat, modo voz ao vivo, barra de progresso, repositórios e este Dicionário.', analogy: 'Analogia: é o painel de controle do carro onde você vê tudo e dá os comandos.' },
+      { term: 'jobs.db', cat: 'Arquivos do Sistema', lvl: 'Pleno', short: 'Banco de dados local que guarda todas as tarefas em andamento.', deep: 'Garante que, mesmo fechando o app no iPhone, a tarefa continua no servidor e reconecta ao voltar.', analogy: 'Analogia: é o quadro de pedidos da cozinha que não apaga se o cliente sair da mesa.' },
+      { term: '/api/health', cat: 'Arquivos do Sistema', lvl: 'Pleno', short: 'Endereço de verificação rápida de saúde do servidor.', deep: 'Usado após cada reinício para confirmar que o Connect está 100% online e saudável.', analogy: 'Analogia: é o exame de batimento cardíaco que confirma que o sistema está vivo.' },
       // Git & Versionamento
-      { term: 'commit', cat: 'Git & Versões', short: 'Um "ponto de salvamento" oficial do código no seu servidor.', deep: 'Funciona como salvar o progresso de um jogo: se algo der errado depois, você pode voltar exatamente para esse ponto.' },
-      { term: 'push', cat: 'Git & Versões', short: 'Enviar seus commits locais para a nuvem (GitHub).', deep: 'Mantém seu código protegido fora do servidor e sincronizado na sua conta do GitHub.' },
-      { term: 'worktree', cat: 'Git & Versões', short: 'Uma pasta paralela temporária do mesmo projeto no Git.', deep: 'Permite que o agente programe e teste alterações grandes sem encostar na versão que está funcionando no ar.' },
-      { term: 'rollback', cat: 'Git & Versões', short: 'Desfazer automaticamente uma alteração que causou erro.', deep: 'É a rede de segurança do Guardião QA: se um teste falhar, o sistema volta ao estado anterior em segundos.' },
-      { term: 'branch', cat: 'Git & Versões', short: 'Uma linha paralela de desenvolvimento dentro do repositório.', deep: 'A linha oficial se chama "main". Criar uma branch permite testar ideias novas sem risco.' },
+      { term: 'commit', cat: 'Git & Versões', lvl: 'Básico', short: 'Um "ponto de salvamento" oficial do código no seu servidor.', deep: 'Se algo der errado no futuro, você pode voltar exatamente para esse ponto salvo.', analogy: 'Analogia: é salvar o jogo antes de enfrentar uma fase difícil.' },
+      { term: 'push', cat: 'Git & Versões', lvl: 'Básico', short: 'Enviar seus commits locais para a nuvem (GitHub).', deep: 'Mantém seu código protegido fora do servidor e sincronizado na sua conta.', analogy: 'Analogia: é subir a cópia do documento para o Google Drive.' },
+      { term: 'worktree', cat: 'Git & Versões', lvl: 'Sênior', short: 'Uma pasta paralela temporária do mesmo projeto no Git.', deep: 'Permite programar e testar alterações grandes sem encostar na versão que está no ar.', analogy: 'Analogia: é reformar uma réplica da loja antes de abrir as portas.' },
+      { term: 'rollback', cat: 'Git & Versões', lvl: 'Pleno', short: 'Desfazer automaticamente uma alteração que causou erro.', deep: 'Rede de segurança do Guardião QA: se um teste falhar, o sistema volta ao estado anterior.', analogy: 'Analogia: é o botão Ctrl+Z automático de segurança.' },
+      { term: 'branch', cat: 'Git & Versões', lvl: 'Básico', short: 'Uma linha paralela de desenvolvimento dentro do repositório.', deep: 'A linha oficial se chama "main". Criar uma branch permite testar ideias sem risco.', analogy: 'Analogia: é um rascunho paralelo de um contrato antes da versão final.' },
       // Agentes & IA
-      { term: 'FTS5', cat: 'Agentes & IA', short: 'Motor de busca ultrarrápido de texto dentro do banco de dados.', deep: 'Encontra palavras e decisões antigas em milissegundos e ordena por relevância, sem custo de API.' },
-      { term: 'MCP', cat: 'Agentes & IA', short: 'Padrão moderno para conectar agentes de IA a ferramentas reais.', deep: 'Significa Model Context Protocol — permite que a IA consulte Git, logs e memória de forma organizada e segura.' },
-      { term: 'circuit breaker', cat: 'Agentes & IA', short: 'Disjuntor inteligente que desliga temporariamente uma IA com falha.', deep: 'Se uma IA ficar lenta ou sem cota, o disjuntor desvia automaticamente para outro motor saudável.' },
+      { term: 'FTS5', cat: 'Agentes & IA', lvl: 'Sênior', short: 'Motor de busca ultrarrápido de texto dentro do banco de dados.', deep: 'Encontra decisões antigas em milissegundos por relevância, sem custo de API.', analogy: 'Analogia: é o índice remissivo instantâneo de uma enciclopédia.' },
+      { term: 'MCP', cat: 'Agentes & IA', lvl: 'Sênior', short: 'Padrão moderno para conectar agentes de IA a ferramentas reais.', deep: 'Permite que a IA consulte Git, logs e memória de forma organizada e segura.', analogy: 'Analogia: é o padrão USB-C que conecta qualquer ferramenta à IA.' },
+      { term: 'circuit breaker', cat: 'Agentes & IA', lvl: 'Sênior', short: 'Disjuntor inteligente que desliga temporariamente uma IA com falha.', deep: 'Se uma IA ficar lenta ou sem cota, o disjuntor desvia para outro motor saudável.', analogy: 'Analogia: é o disjuntor elétrico que protege a casa de um curto-circuito.' },
       // Servidor & Segurança
-      { term: 'deploy', cat: 'Servidor & Segurança', short: 'Colocar uma nova versão do código oficialmente no ar.', deep: 'Envolve validar testes, reiniciar o serviço e confirmar com teste real que o app abriu normalmente.' },
-      { term: 'smoke test', cat: 'Servidor & Segurança', short: 'Teste rápido real logo após subir uma atualização.', deep: 'Verifica se a página principal e as rotas vitais respondem "OK" de verdade, garantindo que nada quebrou.' },
-      { term: 'SQLite', cat: 'Servidor & Segurança', short: 'Banco de dados leve, rápido e confiável salvo em um único arquivo.', deep: 'Usado aqui no Connect para guardar memória (Mentalista) e tarefas ativas (jobs.db) sem consumir muita RAM.' },
-      { term: 'API', cat: 'Servidor & Segurança', short: 'Ponte de comunicação invisível entre a tela do celular e o servidor.', deep: 'Quando você envia uma mensagem ou áudio, a tela chama uma rota de API para o servidor processar e responder.' },
-      { term: 'PWA', cat: 'Servidor & Segurança', short: 'Site que se comporta como aplicativo nativo na tela inicial do iPhone.', deep: 'Permite abrir o Connect em tela cheia pelo ícone na Tela de Início sem precisar da App Store.' }
+      { term: 'deploy', cat: 'Servidor & Segurança', lvl: 'Básico', short: 'Colocar uma nova versão do código oficialmente no ar.', deep: 'Envolve validar testes, reiniciar o serviço e confirmar que o app abriu normalmente.', analogy: 'Analogia: é a inauguração oficial da nova versão da loja.' },
+      { term: 'smoke test', cat: 'Servidor & Segurança', lvl: 'Pleno', short: 'Teste rápido real logo após subir uma atualização.', deep: 'Verifica se a página principal e as rotas vitais respondem "OK" de verdade.', analogy: 'Analogia: é ligar o carro e dar a volta no quarteirão depois da revisão.' },
+      { term: 'SQLite', cat: 'Servidor & Segurança', lvl: 'Pleno', short: 'Banco de dados leve, rápido e confiável salvo em um único arquivo.', deep: 'Guarda memória e tarefas ativas sem consumir memória pesada do servidor.', analogy: 'Analogia: é um fichário super organizado que cabe numa única pasta.' },
+      { term: 'API', cat: 'Servidor & Segurança', lvl: 'Básico', short: 'Ponte de comunicação invisível entre a tela do celular e o servidor.', deep: 'Quando você envia uma mensagem ou áudio, a tela chama uma API para o servidor processar.', analogy: 'Analogia: é o garçom levando o pedido da sua mesa até a cozinha e trazendo o prato.' },
+      { term: 'PWA', cat: 'Servidor & Segurança', lvl: 'Básico', short: 'Site que se comporta como aplicativo nativo na tela inicial do iPhone.', deep: 'Permite abrir o Connect em tela cheia pelo ícone na Tela de Início sem precisar da App Store.', analogy: 'Analogia: é um site vestido de aplicativo nativo.' }
     ];
+
+    const PROF_QUIZZES = [
+      { lvl: 'Básico', q: 'Antes de testar uma mudança grande no app, o que garante que você pode voltar atrás se algo falhar?', opts: ['Fazer um commit de segurança no Git', 'Limpar o cache do celular', 'Trocar a cor do botão'], ans: 0, exp: 'O commit cria um ponto de restauração oficial para voltar atrás com segurança.' },
+      { lvl: 'Básico', q: 'Onde devem ficar guardadas as senhas e chaves de API de um projeto profissional?', opts: ['Dentro do arquivo visual da tela', 'No arquivo .env (Variáveis de Ambiente) fora do GitHub', 'No histórico de mensagens do chat'], ans: 1, exp: 'O .env funciona como um cofre local e nunca deve ser publicado no GitHub.' },
+      { lvl: 'Básico', q: 'Qual é a diferença principal entre Frontend e Backend?', opts: ['Frontend é o servidor e Backend é a tela', 'Frontend é o que você vê na tela e Backend é o motor no servidor', 'Os dois são a mesma coisa'], ans: 1, exp: 'Frontend cuida da interface visual; Backend processa regras, banco de dados e IAs.' },
+      { lvl: 'Pleno', q: 'Para que serve o Smoke Test logo após reiniciar um serviço?', opts: ['Confirmar com acesso real que o app abriu e respondeu OK', 'Deixar o servidor mais colorido', 'Apagar logs antigos automaticamente'], ans: 0, exp: 'O Smoke Test valida que o app realmente está no ar respondendo, não apenas ligado.' },
+      { lvl: 'Pleno', q: 'O que um engenheiro sênior faz PRIMEIRO quando um app apresenta erro?', opts: ['Reescreve o código inteiro do zero', 'Lê os logs reais do servidor para encontrar a causa exata', 'Reinicia o celular'], ans: 1, exp: 'Os logs reais mostram exatamente a linha e o motivo do erro sem adivinhação.' },
+      { lvl: 'Sênior', q: 'Por que Big Techs usam Sandbox / Worktree antes de alterar a versão principal?', opts: ['Para gastar mais memória no servidor', 'Para programar e rodar testes em cópia isolada sem quebrar o app no ar', 'Para esconder o código da equipe'], ans: 1, exp: 'O Worktree isola a edição; só vai para produção depois que todos os testes passam.' },
+      { lvl: 'Sênior', q: 'Qual é o papel do Circuit Breaker (disjuntor) no nosso roteador de IAs?', opts: ['Desviar automaticamente para outra IA saudável quando uma falha ou trava', 'Desligar o servidor à noite', 'Aumentar o preço da chamada'], ans: 0, exp: 'Ele protege a disponibilidade do sistema trocando de motor automaticamente.' }
+    ];
+
+    let profQuizOpen = false;
+    let profQuizIdx = 0;
+
+    function getProfStudied() {
+      try { return new Set(JSON.parse(localStorage.getItem('prof_studied_v1') || '[]')); } catch (e) { return new Set(); }
+    }
+    function markProfStudied(term) {
+      const s = getProfStudied();
+      s.add(String(term).toLowerCase());
+      localStorage.setItem('prof_studied_v1', JSON.stringify([...s]));
+      updateProfTrackUI();
+    }
+    function getProfQuizScore() {
+      return parseInt(localStorage.getItem('prof_quiz_score_v1') || '0', 10) || 0;
+    }
+    function addProfQuizPoint() {
+      localStorage.setItem('prof_quiz_score_v1', String(getProfQuizScore() + 1));
+      updateProfTrackUI();
+    }
+
+    function updateProfTrackUI() {
+      const studied = getProfStudied().size;
+      const total = PROF_GLOSSARY.length;
+      const score = getProfQuizScore();
+      const pct = Math.min(100, Math.max(4, Math.round(((studied + score * 2) / (total + 10)) * 100)));
+      const levelName = pct >= 75 ? 'Nível Sênior' : (pct >= 35 ? 'Nível Pleno' : 'Nível Básico');
+      const tEl = document.getElementById('profTrackTitle');
+      const sEl = document.getElementById('profTrackSub');
+      const bEl = document.getElementById('profTrackBar');
+      if (tEl) tEl.textContent = `Trilha Sênior • ${levelName}`;
+      if (sEl) sEl.textContent = `${studied}/${total} termos estudados • ${score} acertos no quiz`;
+      if (bEl) bEl.style.width = `${pct}%`;
+    }
+
+    function toggleProfQuiz() {
+      profQuizOpen = !profQuizOpen;
+      const wrap = document.getElementById('profQuizWrap');
+      const btn = document.getElementById('profQuizToggleBtn');
+      if (wrap) wrap.style.display = profQuizOpen ? 'block' : 'none';
+      if (btn) btn.textContent = profQuizOpen ? 'Fechar Quiz' : 'Treinar (Quiz)';
+      if (profQuizOpen) renderProfQuiz();
+    }
+
+    function renderProfQuiz() {
+      const wrap = document.getElementById('profQuizWrap');
+      if (!wrap) return;
+      const q = PROF_QUIZZES[profQuizIdx % PROF_QUIZZES.length];
+      wrap.innerHTML = `
+        <div class="prof-quiz-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;font-weight:700;color:#38bdf8;text-transform:uppercase;letter-spacing:.05em;">Desafio • ${q.lvl}</span>
+            <span style="font-size:11px;color:#94a3b8;">${(profQuizIdx % PROF_QUIZZES.length) + 1}/${PROF_QUIZZES.length}</span>
+          </div>
+          <div style="font-size:14px;font-weight:700;line-height:1.4;">${escapeHtml(q.q)}</div>
+          <div style="display:flex;flex-direction:column;gap:7px;" id="profQuizOpts">
+            ${q.opts.map((o, i) => `<button type="button" class="prof-quiz-opt" onclick="answerProfQuiz(${i})">${escapeHtml(o)}</button>`).join('')}
+          </div>
+          <div id="profQuizFb" style="display:none;font-size:12.5px;line-height:1.45;padding:9px 11px;border-radius:10px;background:rgba(255,255,255,0.1);"></div>
+        </div>
+      `;
+    }
+
+    function answerProfQuiz(choice) {
+      const q = PROF_QUIZZES[profQuizIdx % PROF_QUIZZES.length];
+      const btns = document.querySelectorAll('#profQuizOpts .prof-quiz-opt');
+      btns.forEach((b, i) => {
+        b.disabled = true;
+        if (i === q.ans) b.classList.add('ok');
+        else if (i === choice) b.classList.add('err');
+      });
+      const ok = choice === q.ans;
+      if (ok) addProfQuizPoint();
+      const fb = document.getElementById('profQuizFb');
+      if (fb) {
+        fb.style.display = 'block';
+        fb.innerHTML = `<strong>${ok ? 'Acertou!' : 'Quase lá!'}</strong> ${escapeHtml(q.exp)} <div style="margin-top:8px;"><button type="button" onclick="profQuizIdx++;renderProfQuiz();" style="padding:6px 12px;border-radius:999px;border:none;background:#38bdf8;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;">Próxima pergunta →</button></div>`;
+      }
+    }
 
     function openProfModal(rawTerm, expanded = false) {
       const key = String(rawTerm || '').trim();
       const low = key.toLowerCase();
       let item = PROF_GLOSSARY.find(g => g.term.toLowerCase() === low || low.includes(g.term.toLowerCase()));
       if (!item) {
-        let cat = 'Termo Técnico', shortTxt = 'Componente ou identificador técnico citado pelo time na tarefa atual.', deepTxt = 'Faz parte da estrutura interna do projeto. Você pode perguntar ao Assessor o papel específico dele quando quiser.';
-        if (low.endsWith('.py')) { cat = 'Arquivo Python'; shortTxt = `Arquivo de lógica do servidor (${key}).`; deepTxt = 'Arquivos .py contêm as regras, automações e inteligência que rodam nos bastidores do seu servidor.'; }
-        else if (low.endsWith('.html') || low.endsWith('.css') || low.endsWith('.js')) { cat = 'Interface Visual'; shortTxt = `Arquivo da tela visual (${key}).`; deepTxt = 'Controla a aparência, botões e interações que você vê no iPhone e no navegador.'; }
-        else if (low.startsWith('/api/')) { cat = 'Rota de API'; shortTxt = `Endereço interno de comunicação (${key}).`; deepTxt = 'É um canal por onde a tela do celular envia ou busca dados em tempo real no servidor.'; }
-        item = { term: key, cat, short: shortTxt, deep: deepTxt };
+        let cat = 'Termo Técnico', shortTxt = 'Componente ou identificador técnico citado pelo time na tarefa atual.', deepTxt = 'Faz parte da estrutura interna do projeto. Você pode perguntar ao Assessor o papel específico dele quando quiser.', analogy = '';
+        if (low.endsWith('.py')) { cat = 'Arquivo Python'; shortTxt = `Arquivo de lógica do servidor (${key}).`; deepTxt = 'Arquivos .py contêm as regras, automações e inteligência que rodam nos bastidores do seu servidor.'; analogy = 'Analogia: é uma receita detalhada que o servidor segue passo a passo.'; }
+        else if (low.endsWith('.html') || low.endsWith('.css') || low.endsWith('.js')) { cat = 'Interface Visual'; shortTxt = `Arquivo da tela visual (${key}).`; deepTxt = 'Controla a aparência, botões e interações que você vê no iPhone e no navegador.'; analogy = 'Analogia: é o projeto visual da vitrine que o cliente vê.'; }
+        else if (low.startsWith('/api/')) { cat = 'Rota de API'; shortTxt = `Endereço interno de comunicação (${key}).`; deepTxt = 'É um canal por onde a tela do celular envia ou busca dados em tempo real no servidor.'; analogy = 'Analogia: é o ramal telefônico direto para um setor específico do servidor.'; }
+        item = { term: key, cat, lvl: 'Prático', short: shortTxt, deep: deepTxt, analogy };
+      } else {
+        markProfStudied(item.term);
       }
-      document.getElementById('profModalCat').textContent = `Prof. de Programação • ${item.cat}`;
+      document.getElementById('profModalCat').textContent = `Prof. de Programação • ${item.cat}${item.lvl ? ' · ' + item.lvl : ''}`;
       document.getElementById('profModalTitle').textContent = item.term;
       document.getElementById('profModalShort').textContent = item.short;
       const deepEl = document.getElementById('profModalDeep');
       deepEl.textContent = item.deep;
       deepEl.style.display = 'block';
+      const anEl = document.getElementById('profModalAnalogy');
+      if (anEl) {
+        if (item.analogy) { anEl.textContent = item.analogy; anEl.style.display = 'block'; }
+        else { anEl.style.display = 'none'; }
+      }
       document.getElementById('profModal').classList.add('open');
+      renderProfDictionary(document.getElementById('profSearchInput')?.value || '');
     }
 
     function closeProfModal() {
@@ -2427,10 +2573,12 @@
     }
 
     function renderProfDictionary(filter = '') {
+      updateProfTrackUI();
       const box = document.getElementById('profDictContainer');
       if (!box) return;
+      const studied = getProfStudied();
       const q = String(filter || '').trim().toLowerCase();
-      const cats = ['Arquivos do Sistema', 'Git & Versões', 'Agentes & IA', 'Servidor & Segurança'];
+      const cats = ['Fundamentos & Mercado', 'Arquivos do Sistema', 'Git & Versões', 'Agentes & IA', 'Servidor & Segurança'];
       box.innerHTML = cats.map(cat => {
         const items = PROF_GLOSSARY.filter(g => g.cat === cat && (!q || g.term.toLowerCase().includes(q) || g.short.toLowerCase().includes(q)));
         if (!items.length) return '';
@@ -2438,7 +2586,10 @@
           <div class="card">
             <div class="prof-dict-cat">${cat}</div>
             <div class="prof-dict-grid">
-              ${items.map(g => `<button type="button" class="prof-dict-chip" onclick="openProfModal('${escapeHtml(g.term)}', true)">${escapeHtml(g.term)}</button>`).join('')}
+              ${items.map(g => {
+                const isDone = studied.has(g.term.toLowerCase());
+                return `<button type="button" class="prof-dict-chip ${isDone ? 'studied' : ''}" onclick="openProfModal('${escapeHtml(g.term)}', true)">${escapeHtml(g.term)} <span class="prof-level-tag">${g.lvl || ''}</span></button>`;
+              }).join('')}
             </div>
           </div>
         `;

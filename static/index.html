@@ -1387,12 +1387,19 @@
         <div style="font-size:15px;font-weight:800;color:var(--text);">Perfil da Conta</div>
         <button type="button" onclick="closeProfileModal()" style="width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--surface-soft);cursor:pointer;">✕</button>
       </div>
-      <div style="display:flex;align-items:center;gap:12px;">
-        <div id="profAvatarPrev" style="width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#0284c7,#0f172a);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;overflow:hidden;flex-shrink:0;">E</div>
-        <label style="font-size:12px;font-weight:700;color:#0284c7;cursor:pointer;padding:7px 12px;border-radius:999px;border:1px solid rgba(2,132,199,.35);">
-          📷 Escolher Foto
-          <input type="file" id="profPhotoIn" accept="image/*" style="display:none" onchange="onProfilePhotoChange(this)" />
-        </label>
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div id="profAvatarPrev" style="width:68px;height:68px;border-radius:50%;background:linear-gradient(135deg,#0284c7,#0f172a);color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px;overflow:hidden;flex-shrink:0;border:2px solid var(--border);">E</div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+          <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;color:var(--text);cursor:pointer;padding:7px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);width:fit-content;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Alterar foto
+            <input type="file" id="profPhotoIn" accept="image/*" style="display:none" onchange="onProfilePhotoChange(this)" />
+          </label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:10.5px;color:var(--muted);font-weight:700;">
+            <label>Zoom <input id="profZoomIn" type="range" min="1" max="2.6" step="0.05" value="1" oninput="updateProfileFraming()" style="width:100%;accent-color:#0284c7;"></label>
+            <label>Altura <input id="profPosYIn" type="range" min="0" max="100" step="1" value="25" oninput="updateProfileFraming()" style="width:100%;accent-color:#0284c7;"></label>
+          </div>
+        </div>
       </div>
       <input id="profNameIn" type="text" placeholder="Seu nome (ex: Eduardo Extraordinário)" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:14px;" />
       <input id="profEmailIn" type="email" placeholder="E-mail GitHub (ex: emontanha40@gmail.com)" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:14px;" />
@@ -2167,8 +2174,14 @@
         const av = document.getElementById('headerAvatar');
         const pv = document.getElementById('profAvatarPrev');
         const initials = (p.name || 'Eduardo').trim().slice(0, 1).toUpperCase() || 'E';
+        const zoom = Number(p.zoom || 1);
+        const posY = Number(p.posY ?? 25);
+        const zi = document.getElementById('profZoomIn');
+        const yi = document.getElementById('profPosYIn');
+        if (zi) zi.value = String(zoom);
+        if (yi) yi.value = String(posY);
         if (p.photo) {
-          const img = `<img src="${p.photo}" alt="Perfil" style="width:100%;height:100%;object-fit:cover;display:block;">`;
+          const img = `<img src="${p.photo}" alt="Perfil" style="width:100%;height:100%;object-fit:cover;object-position:50% ${posY}%;transform:scale(${zoom});display:block;">`;
           if (av) av.innerHTML = img;
           if (pv) pv.innerHTML = img;
         } else {
@@ -2216,6 +2229,15 @@
         img.src = rd.result;
       };
       rd.readAsDataURL(f);
+    }
+    function updateProfileFraming() {
+      try {
+        const p = JSON.parse(localStorage.getItem('connect_user_profile') || '{}');
+        p.zoom = Number(document.getElementById('profZoomIn')?.value || 1);
+        p.posY = Number(document.getElementById('profPosYIn')?.value || 25);
+        localStorage.setItem('connect_user_profile', JSON.stringify(p));
+        loadSavedProfile();
+      } catch {}
     }
     function saveProfileModal() {
       try {

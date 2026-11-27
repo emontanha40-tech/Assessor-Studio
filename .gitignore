@@ -6,3 +6,4 @@ data/history/
 static/screenshots/*.png
 !static/screenshots/.gitkeep
 backups/
+data/jobs.db*

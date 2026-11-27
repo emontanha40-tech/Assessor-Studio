@@ -2864,14 +2864,40 @@ async def create_mission_plan(request: Request, user_id: str = Depends(get_curre
     return await asyncio.to_thread(plan_mission, await request.json())
 
 
+CEO_HIST_FILE = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/ceo_history.json")
+
+
+def _load_ceo_hist() -> list[dict]:
+    if not CEO_HIST_FILE.is_file():
+        return []
+    try:
+        d = json.loads(CEO_HIST_FILE.read_text(encoding="utf-8"))
+        return d if isinstance(d, list) else []
+    except Exception:
+        return []
+
+
+def _append_ceo_hist(role: str, content: str, dispatch: dict | None = None) -> None:
+    items = _load_ceo_hist()
+    items.append({"role": role, "content": content, "dispatch": dispatch, "ts": time.time()})
+    CEO_HIST_FILE.parent.mkdir(parents=True, exist_ok=True)
+    CEO_HIST_FILE.write_text(json.dumps(items[-60:], ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+@app.get("/api/ceo/history")
+async def ceo_history(user_id: str = Depends(get_current_user)) -> dict:
+    return {"ok": True, "messages": _load_ceo_hist()}
+
+
 @app.post("/api/ceo/chat")
 async def ceo_executive_chat(request: Request, user_id: str = Depends(get_current_user)) -> dict:
     """Chat conversacional econômico com o CEO Executivo da Connect (separa estratégia da fila de código)."""
     body = await request.json()
     msg = str(body.get("message") or "").strip()
-    hist = body.get("history") or []
+    hist = body.get("history") or _load_ceo_hist()
     if not msg:
         raise HTTPException(status_code=400, detail="Mensagem vazia")
+    _append_ceo_hist("user", msg)
 
     reg_path = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/agents/registry.json")
     agents = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
@@ -2906,11 +2932,10 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
             )
         )
         parsed = json.loads((resp.choices[0].message.content or "{}").strip())
-        return {
-            "ok": True,
-            "reply": str(parsed.get("reply") or "Entendido!"),
-            "dispatch": parsed.get("dispatch") if isinstance(parsed.get("dispatch"), dict) else None,
-        }
+        rep_txt = str(parsed.get("reply") or "Entendido!")
+        disp = parsed.get("dispatch") if isinstance(parsed.get("dispatch"), dict) else None
+        _append_ceo_hist("assistant", rep_txt, disp)
+        return {"ok": True, "reply": rep_txt, "dispatch": disp}
     except Exception as exc:
         return {"ok": False, "reply": f"Falha temporária no CEO Executivo: {exc}", "dispatch": None}
 

@@ -1132,9 +1132,13 @@
           <div id="ceoMsgs" style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;">
             <div style="align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface-soft);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);">👋 Olá, Eduardo! Sou o <strong>CEO Executivo da Connect</strong>. Pode falar suas ideias, pedir balanço dos departamentos ou me dizer o que quer construir que eu organizo e despacho para o time.</div>
           </div>
-          <div style="display:flex;gap:8px;align-items:flex-end;">
-            <textarea id="ceoInput" rows="1" placeholder="Fale com o CEO Executivo..." style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);font-family:inherit;font-size:15px;resize:none;max-height:100px;overflow-y:auto;" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,100)+'px'"></textarea>
-            <button type="button" onclick="sendCeoMsg()" style="height:40px;padding:0 16px;border-radius:12px;border:none;background:var(--brand-dark);color:#fff;font-weight:800;font-size:13px;cursor:pointer;flex-shrink:0;">Enviar ▶</button>
+          <div style="display:flex;gap:6px;align-items:flex-end;">
+            <button type="button" id="ceoMicBtn" onclick="dictateCeoMsg()" title="Falar com o CEO" style="width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);cursor:pointer;display:grid;place-items:center;flex-shrink:0;">🎙️</button>
+            <textarea id="ceoInput" rows="1" placeholder="Fale com o CEO Executivo..." style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);font-family:inherit;font-size:16px;resize:none;max-height:100px;overflow-y:auto;" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,100)+'px'"></textarea>
+            <button type="button" onclick="openVoiceLive()" title="Voz ao vivo em tempo real" style="width:40px;height:40px;border-radius:12px;border:none;background:#0f172a;color:#fff;cursor:pointer;display:grid;place-items:center;flex-shrink:0;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="6" x2="8" y2="18"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
+            </button>
+            <button type="button" onpointerdown="event.preventDefault(); sendCeoMsg();" style="height:40px;padding:0 15px;border-radius:12px;border:none;background:var(--brand-dark);color:#fff;font-weight:800;font-size:13px;cursor:pointer;flex-shrink:0;">Enviar ▶</button>
           </div>
         </div>
 
@@ -1951,6 +1955,44 @@
       document.body.classList.remove('split-desktop');
       closeExecMenu();
       loadCeoPanel();
+      loadCeoHistory();
+    }
+    async function loadCeoHistory() {
+      const box = document.getElementById('ceoMsgs');
+      if (!box) return;
+      try {
+        const r = await fetch('/api/ceo/history');
+        if (!r.ok) return;
+        const d = await r.json();
+        const msgs = d.messages || [];
+        if (!msgs.length) return;
+        ceoChatHist = msgs.map(m => ({ role: m.role, content: m.content }));
+        box.innerHTML = '';
+        msgs.forEach(m => {
+          const el = document.createElement('div');
+          el.style.cssText = m.role === 'user'
+            ? 'align-self:flex-end;max-width:86%;padding:10px 13px;border-radius:14px;background:#0284c7;color:#fff;font-size:13.5px;white-space:pre-wrap;'
+            : 'align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface-soft);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);white-space:pre-wrap;';
+          el.textContent = m.content || '';
+          box.appendChild(el);
+        });
+        box.scrollTop = box.scrollHeight;
+      } catch {}
+    }
+    function dictateCeoMsg() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById('ceoMicBtn');
+      const box = document.getElementById('ceoInput');
+      if (!SR || !box) { alert('Use o microfone do teclado do iPhone no campo ao lado.'); return; }
+      const rec = new SR();
+      rec.lang = 'pt-BR';
+      if (btn) btn.textContent = '🔴';
+      rec.onresult = (ev) => {
+        const t = ev.results?.[0]?.[0]?.transcript || '';
+        if (t) { box.value = (box.value ? box.value + ' ' : '') + t; box.dispatchEvent(new Event('input')); }
+      };
+      rec.onend = () => { if (btn) btn.textContent = '🎙️'; };
+      rec.start();
     }
     async function loadCeoPanel() {
       try {
@@ -2024,6 +2066,44 @@
       });
       document.getElementById('ceoNfTitle').value = '';
       loadCeoPanel();
+      loadCeoHistory();
+    }
+    async function loadCeoHistory() {
+      const box = document.getElementById('ceoMsgs');
+      if (!box) return;
+      try {
+        const r = await fetch('/api/ceo/history');
+        if (!r.ok) return;
+        const d = await r.json();
+        const msgs = d.messages || [];
+        if (!msgs.length) return;
+        ceoChatHist = msgs.map(m => ({ role: m.role, content: m.content }));
+        box.innerHTML = '';
+        msgs.forEach(m => {
+          const el = document.createElement('div');
+          el.style.cssText = m.role === 'user'
+            ? 'align-self:flex-end;max-width:86%;padding:10px 13px;border-radius:14px;background:#0284c7;color:#fff;font-size:13.5px;white-space:pre-wrap;'
+            : 'align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface-soft);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);white-space:pre-wrap;';
+          el.textContent = m.content || '';
+          box.appendChild(el);
+        });
+        box.scrollTop = box.scrollHeight;
+      } catch {}
+    }
+    function dictateCeoMsg() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById('ceoMicBtn');
+      const box = document.getElementById('ceoInput');
+      if (!SR || !box) { alert('Use o microfone do teclado do iPhone no campo ao lado.'); return; }
+      const rec = new SR();
+      rec.lang = 'pt-BR';
+      if (btn) btn.textContent = '🔴';
+      rec.onresult = (ev) => {
+        const t = ev.results?.[0]?.[0]?.transcript || '';
+        if (t) { box.value = (box.value ? box.value + ' ' : '') + t; box.dispatchEvent(new Event('input')); }
+      };
+      rec.onend = () => { if (btn) btn.textContent = '🎙️'; };
+      rec.start();
     }
 
     function showReposView() {

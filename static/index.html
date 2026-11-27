@@ -2556,12 +2556,23 @@
         showOfficeView();
         updateAssistBtn();
         updateMenuLabels();
+        try { currentProject = localStorage.getItem('assessor_last_project') || ''; } catch {}
         await loadProjects();
+        if (currentProject) loadProjectOffice(currentProject);
         await loadHistory();
         await restoreActiveJob();
         await loadTelemetry();
         loadGitRepos();
         connectWS();
+        if (!window.__visBound) {
+          window.__visBound = true;
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+              loadHistory();
+              restoreActiveJob();
+            }
+          });
+        }
       }
     }
 
@@ -2600,6 +2611,7 @@
 
     function selectProject(proj) {
       currentProject = proj;
+      try { localStorage.setItem('assessor_last_project', proj || ''); } catch {}
       document.querySelectorAll('.proj-chip').forEach(el => {
         el.classList.toggle('active', el.dataset.proj === proj);
       });

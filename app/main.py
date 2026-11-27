@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import Cookie, Depends, FastAPI, File, HTTPException, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import Cookie, Depends, FastAPI, File, HTTPException, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -24,7 +24,7 @@ ASSESSOR_ROOT = Path("/home/ubuntu/workspaces/Projetos/Assessor-Programacao")
 if str(ASSESSOR_ROOT) not in sys.path:
     sys.path.insert(0, str(ASSESSOR_ROOT))
 
-from assessor import arquiteto, guardiao, mcp_hub, mentalista, provedores, regras, sandbox, seletor  # noqa: E402
+from assessor import arquiteto, guardiao, mcp_hub, mcp_server, mentalista, provedores, regras, sandbox, seletor  # noqa: E402
 
 STUDIO_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = STUDIO_ROOT / "static"
@@ -936,6 +936,31 @@ def _auto_detect_project(texto: str, ws_root: Path, current: str) -> str:
     return ""
 
 
+def _is_incomplete_waiting_reply(reply: str) -> bool:
+    """Detecta respostas inacabadas em que o agente encerrou o turno esperando timer/notificação assíncrona."""
+    low = (reply or "").strip().lower()
+    if not low:
+        return True
+    waiting_patterns = (
+        "aguardo a notificação",
+        "aguardo a notificacao",
+        "já há um timer ativo",
+        "ja ha um timer ativo",
+        "timer ativo; aguardo",
+        "encerro a espera ociosa",
+        "o sistema me notifica",
+        "aguardando a notificação",
+        "aguardando a notificacao",
+        "aguardando notificação",
+        "aguardando notificacao",
+        "esperando notificação",
+        "esperando notificacao",
+    )
+    has_waiting = any(p in low for p in waiting_patterns)
+    has_structured_end = ("próximo passo" in low or "proximo passo" in low) and ("---voz---" in low or "📌" in low or "✅" in low)
+    return has_waiting and not has_structured_end
+
+
 async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -> dict[str, Any]:
     texto = req.message.strip()
     ws_root = USERS[user_id]["workspace"]
@@ -1113,6 +1138,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             f"4. Divida sua resposta em EXATAMENTE duas partes separadas pela linha ---VOZ---:\n"
             f"   - ANTES de ---VOZ--- (TELA): o resumo estruturado por seções e tópicos acima.\n"
             f"   - DEPOIS de ---VOZ--- (VOZ): 1 frase natural e curta para leitura em áudio.\n"
+            f"5. EXECUÇÃO SÍNCRONA OBRIGATÓRIA (ANTI-TRAVAMENTO): este chat roda em turno único. NUNCA use timers (`schedule`) nem encerre o turno escrevendo 'aguardo a notificação' / 'timer ativo' / monólogo interno de debug. Rode comandos de forma síncrona com timeout curto e SEMPRE entregue o resultado real + `➡️ PRÓXIMO PASSO`.\n"
             f"- {regras.regras_texto(extras=True)}\n\n"
             f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
             f"[PEDIDO DO USUÁRIO]\n{texto}"
@@ -1208,6 +1234,25 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             else:
                 # Executa em worktree isolado quando ativo, ou em ws_root com camada real do Seletor
                 reply, used_model = await asyncio.to_thread(_invoke_llm_sync, prompt_senior, exec_cwd, provider, mode, camada)
+
+            # Blindagem anti-resposta-incompleta: se o agente encerrou o turno esperando timer/notificação,
+            # dispara 1 passe automático de consolidação síncrona para entregar resultado + próximo passo.
+            if used_model != "erro" and not is_express_voice and _is_incomplete_waiting_reply(reply):
+                await hub.emit(user_id, "programador", "working", "Consolidando resultado final (evitando espera ociosa)...")
+                await hub.emit_step(user_id, job_id, "Engenheiro Sênior", "Consolidando entrega final e próximo passo...", "working")
+                recovery_prompt = (
+                    f"{prompt_senior}\n\n"
+                    f"[RECUPERAÇÃO AUTOMÁTICA — RESPOSTA ANTERIOR INCOMPLETA]\n"
+                    f"Sua saída anterior encerrou o turno aguardando timer/notificação assíncrona:\n"
+                    f"---\n{reply[:1000]}\n---\n"
+                    f"Neste ambiente NÃO existe notificação posterior após encerrar o turno.\n"
+                    f"NÃO crie timers nem aguarde. Verifique imediatamente o estado real no disco/serviço de forma síncrona "
+                    f"e entregue AGORA a resposta final completa no formato obrigatório (📌 **STATUS**, ✅ **ETAPAS / ENTREGUE**, "
+                    f"➡️ **PRÓXIMO PASSO** e `---VOZ---`), sem monólogo de depuração."
+                )
+                rec_reply, rec_model = await asyncio.to_thread(_invoke_llm_sync, recovery_prompt, exec_cwd, provider, mode, camada)
+                if rec_model != "erro" and rec_reply and not _is_incomplete_waiting_reply(rec_reply):
+                    reply, used_model = rec_reply, rec_model
         finally:
             stop_hb.set()
             hb_task.cancel()
@@ -1977,6 +2022,16 @@ class McpCallReq(BaseModel):
 @app.get("/api/mcp/tools")
 async def mcp_tools(user_id: str = Depends(get_current_user)) -> dict:
     return {"tools": mcp_hub.listar_ferramentas()}
+
+
+@app.post("/api/mcp/rpc")
+async def mcp_rpc(request: Request, user_id: str = Depends(get_current_user)):
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(mcp_server._err(None, -32700, "Parse error"))
+    res = await asyncio.to_thread(mcp_server.handle, body)
+    return Response(status_code=202) if res is None else JSONResponse(res)
 
 
 @app.post("/api/mcp/call")

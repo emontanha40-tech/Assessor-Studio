@@ -19,7 +19,7 @@ class TestAssessorStudio(unittest.TestCase):
         self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
         t = self.client.get("/api/mcp/tools")
         self.assertEqual(t.status_code, 200)
-        self.assertEqual(len(t.json()["tools"]), 4)
+        self.assertEqual(len(t.json()["tools"]), 5)
         r = self.client.post("/api/mcp/call", json={"tool": "systemd_status", "params": {"servico": "sshd.service"}})
         self.assertFalse(r.json()["ok"])
 
@@ -260,6 +260,44 @@ class TestAssessorStudio(unittest.TestCase):
         finally:
             shutil.rmtree(proj_dir, ignore_errors=True)
             _history_file("esposa", proj_name).unlink(missing_ok=True)
+
+    def test_incomplete_waiting_reply_auto_recovery(self):
+        from app.main import _is_incomplete_waiting_reply
+
+        stale_reply = (
+            "Aguardando o smoke do Ollama.\n"
+            "Encerro a espera ociosa; o sistema me notifica.\n"
+            "Aguardo a notificação.\n"
+            "Já há um timer ativo; aguardo."
+        )
+        good_reply = (
+            "📌 **STATUS**\nSmoke test do Ollama concluído.\n"
+            "✅ **ETAPAS / ENTREGUE**\n• **Cache semântico:** validado.\n"
+            "➡️ **PRÓXIMO PASSO**\nRealizar o commit das alterações.\n"
+            "---VOZ---\nTeste concluído, pronto para o commit."
+        )
+        self.assertTrue(_is_incomplete_waiting_reply(stale_reply))
+        self.assertFalse(_is_incomplete_waiting_reply(good_reply))
+
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        calls = {"n": 0}
+
+        def fake_llm_recover(prompt, cwd, provider="auto", mode="executar"):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return stale_reply, "claude-sonnet-5-5-medium"
+            self.assertIn("RECUPERAÇÃO AUTOMÁTICA", prompt)
+            return good_reply, "claude-sonnet-5-5-medium"
+
+        with patch("app.main._run_llm_sync", side_effect=fake_llm_recover):
+            r = self.client.post(
+                "/api/chat",
+                json={"message": "Execute o smoke test do Ollama", "project": "", "mode": "executar"},
+            )
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(calls["n"], 2)
+        self.assertIn("PRÓXIMO PASSO", r.json()["reply"])
+        self.assertNotIn("Já há um timer ativo", r.json()["reply"])
 
 
 if __name__ == "__main__":

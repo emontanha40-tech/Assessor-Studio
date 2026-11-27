@@ -1199,8 +1199,9 @@
       </div>
       <div class="scroll-pane">
         <div class="card" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="proj-chip active" id="agTabCatalog" onclick="switchAgentsTab('catalog')">Catálogo de Poderes</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="proj-chip active" id="agTabCatalog" onclick="switchAgentsTab('catalog')">Catálogo</button>
+            <button type="button" class="proj-chip" id="agTabHr" onclick="switchAgentsTab('hr')">RH de Agentes</button>
             <button type="button" class="proj-chip" id="agTabEvo" onclick="switchAgentsTab('evolution')">Sala de Evolução</button>
           </div>
           <span id="agentsTotalBadge" style="font-size:11.5px;font-weight:700;color:var(--muted);">0 agentes</span>
@@ -1216,6 +1217,31 @@
             <input id="agentsSearchInput" type="text" placeholder="Buscar agente, habilidade, cargo ou projeto..." oninput="renderAgentsGrid()" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
           </div>
           <div id="agentsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px;"></div>
+        </div>
+
+        <div id="agentsHrPane" style="display:none;flex-direction:column;gap:10px;">
+          <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#9333ea,#4c1d95);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex-shrink:0;">RH</div>
+                <div>
+                  <div style="font-size:13px;font-weight:800;color:var(--text);">Head de RH & Talentos IA</div>
+                  <div style="font-size:11px;color:var(--muted);">Conte sua ideia: eu consulto a Direção Geral, refino o visual/função e crio o agente certo.</div>
+                </div>
+              </div>
+              <button type="button" onclick="clearHrChat()" style="padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);color:var(--muted);font-size:11px;font-weight:700;cursor:pointer;">Limpar</button>
+            </div>
+            <div id="hrChatFeed" style="display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;padding:10px;background:#f5f7fa;border-radius:12px;border:1px solid var(--border);">
+              <div style="align-self:flex-start;max-width:92%;background:#fff;border:1px solid var(--border);border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.45;color:var(--text);">
+                Olá! Sou o <b>Head de RH de Agentes</b>. Me conte sua ideia (site cinematográfico, app, automação, cores, animações...) que eu consulto nosso time atual e desenho o especialista ideal para você contratar em 1 clique.
+              </div>
+            </div>
+            <div id="hrBlueprintCard" style="display:none;"></div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <input id="hrAskInput" type="text" placeholder="Descreva sua ideia ou o agente que você precisa..." onkeydown="if(event.key==='Enter') sendHrMessage()" style="flex:1;min-width:0;padding:10px 13px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
+              <button type="button" id="hrAskBtn" onclick="sendHrMessage()" style="height:38px;padding:0 16px;border-radius:999px;border:none;background:#7c3aed;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;">Enviar</button>
+            </div>
+          </div>
         </div>
 
         <div id="agentsEvolutionPane" style="display:none;flex-direction:column;gap:10px;">
@@ -2019,15 +2045,121 @@
       }
     }
 
+    let hrChatHistory = [];
+    let hrLastBlueprint = null;
+
     function switchAgentsTab(tab) {
+      const isCat = tab === 'catalog';
+      const isHr = tab === 'hr';
       const isEvo = tab === 'evolution';
-      document.getElementById('agTabCatalog')?.classList.toggle('active', !isEvo);
+      document.getElementById('agTabCatalog')?.classList.toggle('active', isCat);
+      document.getElementById('agTabHr')?.classList.toggle('active', isHr);
       document.getElementById('agTabEvo')?.classList.toggle('active', isEvo);
       const cat = document.getElementById('agentsCatalogPane');
+      const hr = document.getElementById('agentsHrPane');
       const evo = document.getElementById('agentsEvolutionPane');
-      if (cat) cat.style.display = isEvo ? 'none' : 'flex';
+      if (cat) cat.style.display = isCat ? 'flex' : 'none';
+      if (hr) hr.style.display = isHr ? 'flex' : 'none';
       if (evo) evo.style.display = isEvo ? 'flex' : 'none';
       if (isEvo) loadAgentsEvolution();
+    }
+
+    function clearHrChat() {
+      hrChatHistory = [];
+      hrLastBlueprint = null;
+      const feed = document.getElementById('hrChatFeed');
+      const bp = document.getElementById('hrBlueprintCard');
+      if (bp) { bp.style.display = 'none'; bp.innerHTML = ''; }
+      if (feed) {
+        feed.innerHTML = '<div style="align-self:flex-start;max-width:92%;background:#fff;border:1px solid var(--border);border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.45;color:var(--text);">Conversa limpa! Conte sua próxima ideia que eu consulto o time e desenho o especialista ideal.</div>';
+      }
+    }
+
+    async function sendHrMessage() {
+      const inp = document.getElementById('hrAskInput');
+      const btn = document.getElementById('hrAskBtn');
+      const feed = document.getElementById('hrChatFeed');
+      const msg = (inp?.value || '').trim();
+      if (!msg) return;
+      const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      inp.value = '';
+      if (btn) { btn.disabled = true; btn.textContent = '...'; }
+      hrChatHistory.push({ who: 'user', text: msg });
+      if (feed) {
+        feed.insertAdjacentHTML('beforeend', `<div style="align-self:flex-end;max-width:88%;background:#0284c7;color:#fff;border-radius:12px;padding:8px 12px;font-size:12.5px;line-height:1.45;">${esc(msg)}</div>`);
+        feed.scrollTop = feed.scrollHeight;
+      }
+      try {
+        const r = await fetch('/api/agents/hr/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: msg, history: hrChatHistory.slice(-8) }),
+        });
+        const d = await r.json();
+        const replyTxt = d.reply || 'Não consegui analisar agora.';
+        hrChatHistory.push({ who: 'bot', text: replyTxt });
+        if (feed) {
+          feed.insertAdjacentHTML('beforeend', `<div style="align-self:flex-start;max-width:94%;background:#fff;border:1px solid var(--border);border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.5;color:var(--text);white-space:pre-wrap;">${esc(replyTxt)}</div>`);
+          feed.scrollTop = feed.scrollHeight;
+        }
+        if (d.blueprint) {
+          hrLastBlueprint = d.blueprint;
+          renderHrBlueprint(d.blueprint);
+        }
+      } catch (e) {
+        if (feed) {
+          feed.insertAdjacentHTML('beforeend', '<div style="align-self:flex-start;background:#fef2f2;color:#b91c1c;border-radius:10px;padding:8px 12px;font-size:12px;">Erro de conexão com o RH de Agentes.</div>');
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Enviar'; }
+      }
+    }
+
+    function renderHrBlueprint(bp) {
+      const wrap = document.getElementById('hrBlueprintCard');
+      if (!wrap || !bp) return;
+      const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      wrap.style.display = 'block';
+      wrap.innerHTML = `
+        <div style="border:2px solid #9333ea;background:#faf5ff;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div style="width:40px;height:40px;border-radius:12px;background:${esc(bp.avatar_bg || 'linear-gradient(135deg,#9333ea,#4c1d95)')};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;">${esc(bp.avatar_initials || 'AG')}</div>
+              <div>
+                <div style="font-size:13.5px;font-weight:800;color:#3b0764;">Proposta de Contratação: ${esc(bp.name)}</div>
+                <div style="font-size:11.5px;color:#6b21a8;">${esc(bp.role)} • ${esc(bp.level || 'Sênior')} • ${esc(bp.area || 'Direção Geral')}</div>
+              </div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:#1e1b4b;line-height:1.45;">${esc(bp.summary)}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${(bp.skills || []).map(s => `<span style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:#e9d5ff;color:#581c87;">${esc(s)}</span>`).join('')}
+          </div>
+          <button type="button" id="hireBpBtn" onclick="hireBlueprintAgent()" style="margin-top:2px;padding:10px 14px;border-radius:10px;border:none;background:#7c3aed;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;">Contratar & Adicionar ao QG</button>
+        </div>
+      `;
+    }
+
+    async function hireBlueprintAgent() {
+      if (!hrLastBlueprint) return;
+      const btn = document.getElementById('hireBpBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Contratando...'; }
+      try {
+        const r = await fetch('/api/agents/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(hrLastBlueprint),
+        });
+        if (r.ok) {
+          if (btn) { btn.textContent = 'Contratado e ativo no QG ✅'; btn.style.background = '#059669'; }
+          await loadAgentsRegistry();
+        } else if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Tentar novamente';
+        }
+      } catch (e) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Erro — tentar novamente'; }
+      }
     }
 
     async function loadAgentsEvolution() {

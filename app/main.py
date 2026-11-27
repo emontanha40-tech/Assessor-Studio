@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -1897,6 +1898,13 @@ async def run_agents_retrospective(user_id: str = Depends(get_current_user)) -> 
             "Aguardar porta HTTP ativa após reinício de serviço antes de confirmar deploy ao usuário.",
             3,
         ),
+        (
+            "rh-agentes",
+            "guardiao-qa",
+            "Detecção Proativa de Lacunas de Agentes",
+            f"Em parceria RH + Controle de Qualidade ({done_jobs} entregas / {err_jobs} alertas): mapear gargalos recorrentes entre todos os projetos e sinalizar quando criar um novo especialista.",
+            2,
+        ),
     ]
 
     log = _load_evolution_log()
@@ -1965,6 +1973,128 @@ async def approve_agent_evolution(req: dict[str, Any], user_id: str = Depends(ge
     target_prop["approved_at"] = time.strftime("%d/%m %H:%M UTC", time.gmtime())
     _save_evolution_log(log)
     return {"ok": True, "agent": updated_agent, "proposal": target_prop}
+
+
+@app.post("/api/agents/hr/chat")
+async def agents_hr_chat(req: dict[str, Any], user_id: str = Depends(get_current_user)) -> dict:
+    """Chat consultivo com o Head de RH & Talentos IA para refinar ideias e desenhar/contratar novos agentes."""
+    msg = str(req.get("message") or "").strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="Mensagem vazia")
+    history = req.get("history") if isinstance(req.get("history"), list) else []
+
+    reg_path = _agents_dir() / "registry.json"
+    agents: list[dict[str, Any]] = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
+    roster_lines = [
+        f"- {a.get('name')} ({a.get('role')} | Área: {a.get('area')} | Nível: {a.get('level')} | Skills: {', '.join(a.get('skills') or [])})"
+        for a in agents
+    ]
+    hist_lines = [
+        f"{'Usuário' if h.get('who') == 'user' else 'RH de Agentes'}: {str(h.get('text') or '')[:500]}"
+        for h in history[-8:]
+    ]
+
+    # Visão global da empresa: lê fluxo recente de tarefas e alertas QA em todos os projetos
+    company_flow_lines: list[str] = []
+    try:
+        with _jobs_db_conn() as conn:
+            rows = conn.execute(
+                "SELECT project, status, message FROM chat_jobs ORDER BY updated_at DESC LIMIT 12"
+            ).fetchall()
+            for r in rows:
+                p_lbl = r["project"] or "Geral"
+                company_flow_lines.append(f"- [{p_lbl}] ({r['status']}): {str(r['message'] or '')[:110]}")
+    except Exception:
+        pass
+    company_flow_txt = (
+        "[FLUXO RECENTE DA EMPRESA — VISÃO GLOBAL RH + GUARDIÃO QA]\n"
+        + "\n".join(company_flow_lines)
+        + "\n\n"
+        if company_flow_lines
+        else ""
+    )
+
+    hr_prompt = (
+        "[HEAD DE RH & TALENTOS IA — CONNECT / DIREÇÃO GERAL + PARCERIA GUARDIÃO QA]\n"
+        "Você é o Head de RH especialista em criar, planejar e contratar agentes de IA de nível Big Tech.\n"
+        "Você faz parte da Direção Geral e trabalha junto com o Guardião QA (Controle de Qualidade) observando o fluxo diário de TODAS as áreas e projetos da empresa.\n"
+        "SEU PAPEL:\n"
+        "1. Analise o time atual e o fluxo recente da empresa abaixo para identificar gargalos, necessidades transversais ou se JÁ EXISTE um agente capaz de atender a ideia.\n"
+        "2. Ajude o usuário a refinar a ideia com precisão (estilo visual, cores, ícones, animações interativas, arquitetura, automações, nome e cargo).\n"
+        "3. Seja objetivo, estruturado em bullets curtos (estilo Telegram/mobile) e faça no máximo 2 perguntas cirúrgicas se faltar algum detalhe de gosto pessoal.\n"
+        "4. Sempre que já houver clareza suficiente para propor um novo agente, inclua ao final EXATAMENTE um bloco:\n"
+        "```agent_blueprint\n"
+        "{\"id\":\"slug-unico\",\"name\":\"Nome do Agente\",\"role\":\"Cargo curto\",\"area\":\"Direção Geral ou nome-do-projeto\","
+        "\"level\":\"Pleno ou Sênior\",\"level_score\":86,\"avatar_bg\":\"linear-gradient(135deg,#0284c7,#0f172a)\","
+        "\"avatar_initials\":\"NA\",\"summary\":\"Resumo objetivo em 1-2 frases\","
+        "\"skills\":[\"Skill 1\",\"Skill 2\",\"Skill 3\"],\"tools_models\":[\"Ferramenta/Modelo 1\",\"Ferramenta 2\"],"
+        "\"projects\":[\"Projeto 1\"]}\n"
+        "```\n"
+        "NUNCA crie timers nem aguarde notificações. Responda de forma síncrona.\n\n"
+        f"[TIME ATUAL ({len(agents)} agentes)]\n" + "\n".join(roster_lines) + "\n\n"
+        + company_flow_txt
+        + ("[HISTÓRICO RECENTE DO RH]\n" + "\n".join(hist_lines) + "\n\n" if hist_lines else "")
+        + f"[IDEIA / PEDIDO DO USUÁRIO]\n{msg}"
+    )
+
+    ws_root = USERS[user_id]["workspace"]
+    raw_reply, used_model = await asyncio.to_thread(_invoke_llm_sync, hr_prompt, ws_root, "auto", "orientar", "neon")
+
+    blueprint: dict[str, Any] | None = None
+    clean_reply = raw_reply or ""
+    m = re.search(r"```agent_blueprint\s*(\{.*?\})\s*```", clean_reply, flags=re.DOTALL)
+    if m:
+        try:
+            parsed = json.loads(m.group(1))
+            if isinstance(parsed, dict) and parsed.get("name"):
+                blueprint = parsed
+                clean_reply = (clean_reply[: m.start()] + clean_reply[m.end() :]).strip()
+        except Exception:
+            blueprint = None
+
+    return {"ok": True, "reply": clean_reply or "Proposta pronta para revisão.", "blueprint": blueprint, "model": used_model}
+
+
+@app.post("/api/agents/create")
+async def create_agent_in_registry(req: dict[str, Any], user_id: str = Depends(get_current_user)) -> dict:
+    """Contrata/cria um novo agente no catálogo oficial agents/registry.json."""
+    name = str(req.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Nome do agente é obrigatório")
+
+    raw_id = str(req.get("id") or name).strip().lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", raw_id).strip("-") or f"agente-{int(time.time())}"
+    score = max(50, min(100, int(req.get("level_score") or 82)))
+    initials = str(req.get("avatar_initials") or "").strip().upper()[:2]
+    if not initials:
+        initials = "".join(w[0] for w in name.split()[:2]).upper() or "AG"
+
+    new_agent = {
+        "id": slug,
+        "name": name,
+        "role": str(req.get("role") or "Especialista IA").strip(),
+        "area": str(req.get("area") or "Direção Geral").strip(),
+        "level": str(req.get("level") or _score_to_level(score)).strip(),
+        "level_score": score,
+        "avatar_bg": str(req.get("avatar_bg") or "linear-gradient(135deg,#9333ea,#3b0764)").strip(),
+        "avatar_initials": initials,
+        "summary": str(req.get("summary") or f"Agente especialista {name} criado via Head de RH.").strip(),
+        "skills": [str(s).strip() for s in (req.get("skills") or ["Execução Especializada"]) if str(s).strip()][:8],
+        "tools_models": [str(t).strip() for t in (req.get("tools_models") or ["Claude / Gemini"]) if str(t).strip()][:6],
+        "projects": [str(p).strip() for p in (req.get("projects") or ["Direção Geral"]) if str(p).strip()][:6],
+        "status": "ativo",
+    }
+
+    reg_path = _agents_dir() / "registry.json"
+    agents: list[dict[str, Any]] = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
+    existing_idx = next((i for i, a in enumerate(agents) if str(a.get("id")) == slug), None)
+    if existing_idx is not None:
+        agents[existing_idx] = new_agent
+    else:
+        agents.append(new_agent)
+
+    reg_path.write_text(json.dumps(agents, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"ok": True, "agent": new_agent, "count": len(agents)}
 
 
 @app.get("/api/agents/registry")

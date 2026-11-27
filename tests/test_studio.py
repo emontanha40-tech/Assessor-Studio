@@ -342,6 +342,42 @@ class TestAssessorStudio(unittest.TestCase):
             else:
                 evo_path.write_text(orig_evo, encoding="utf-8")
 
+    def test_agents_hr_chat_and_create(self):
+        from pathlib import Path
+
+        self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
+        reg_path = Path(__file__).resolve().parent.parent / "agents" / "registry.json"
+        orig_reg = reg_path.read_text(encoding="utf-8")
+        try:
+            fake_hr_reply = (
+                "📌 **ANÁLISE DO RH**\nVale contratar um Diretor Cinematográfico Web.\n"
+                "```agent_blueprint\n"
+                '{"id":"diretor-cinema-web","name":"Diretor Cinema Web","role":"UX Cinematográfico & Animações",'
+                '"area":"Direção Geral","level":"Sênior","level_score":89,'
+                '"avatar_bg":"linear-gradient(135deg,#0ea5e9,#1e1b4b)","avatar_initials":"DC",'
+                '"summary":"Cria ambientes web interativos cinematográficos com animações fluidas.",'
+                '"skills":["Animações Web","Direção Visual","Cores & Ícones"],'
+                '"tools_models":["Three.js","GSAP","Imagen 3"],"projects":["Todos os Projetos"]}\n'
+                "```"
+            )
+            with patch("app.main._run_llm_sync", return_value=(fake_hr_reply, "claude-sonnet-5-5-medium")):
+                r_hr = self.client.post(
+                    "/api/agents/hr/chat",
+                    json={"message": "Quero um agente para criar sites cinematográficos com animações", "history": []},
+                )
+            self.assertEqual(r_hr.status_code, 200)
+            d_hr = r_hr.json()
+            self.assertTrue(d_hr["ok"])
+            self.assertIsNotNone(d_hr["blueprint"])
+            self.assertEqual(d_hr["blueprint"]["id"], "diretor-cinema-web")
+
+            r_create = self.client.post("/api/agents/create", json=d_hr["blueprint"])
+            self.assertEqual(r_create.status_code, 200)
+            self.assertTrue(r_create.json()["ok"])
+            self.assertEqual(r_create.json()["agent"]["name"], "Diretor Cinema Web")
+        finally:
+            reg_path.write_text(orig_reg, encoding="utf-8")
+
 
 if __name__ == "__main__":
     unittest.main()

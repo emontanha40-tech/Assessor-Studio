@@ -9,9 +9,24 @@
     "avatar_bg": "linear-gradient(135deg,#0284c7,#0f172a)",
     "avatar_initials": "AS",
     "summary": "Líder técnico do time Connect. Planeja, constrói, depura, valida e entrega funcionalidades de ponta a ponta em qualquer projeto.",
-    "skills": ["Arquitetura Full-Stack", "Python & TypeScript", "Debug & Auto-Cura", "Deploy Seguro"],
-    "tools_models": ["Claude Sonnet", "Gemini Pro", "Terminal Bash", "Git Worktree"],
-    "projects": ["Todos os Projetos", "Assessor-Studio", "Assessor-Programacao", "Pulpito-IASD"],
+    "skills": [
+      "Arquitetura Full-Stack",
+      "Python & TypeScript",
+      "Debug & Auto-Cura",
+      "Deploy Seguro"
+    ],
+    "tools_models": [
+      "Claude Sonnet",
+      "Gemini Pro",
+      "Terminal Bash",
+      "Git Worktree"
+    ],
+    "projects": [
+      "Todos os Projetos",
+      "Assessor-Studio",
+      "Assessor-Programacao",
+      "Pulpito-IASD"
+    ],
     "status": "ativo"
   },
   {
@@ -24,9 +39,21 @@
     "avatar_bg": "linear-gradient(135deg,#4f46e5,#1e1b4b)",
     "avatar_initials": "AM",
     "summary": "Classifica a intenção de cada pedido em 0 tokens, define se o fluxo é consulta, plano ou construção e estrutura micro-fatias seguras.",
-    "skills": ["Classificação de Intenção", "Desenho de Sistemas", "Roteamento Zero-Token", "Micro-Fatias"],
-    "tools_models": ["assessor/arquiteto.py", "Análise Semântica Local"],
-    "projects": ["Direção Geral", "Assessor-Programacao", "Todos os Projetos"],
+    "skills": [
+      "Classificação de Intenção",
+      "Desenho de Sistemas",
+      "Roteamento Zero-Token",
+      "Micro-Fatias"
+    ],
+    "tools_models": [
+      "assessor/arquiteto.py",
+      "Análise Semântica Local"
+    ],
+    "projects": [
+      "Direção Geral",
+      "Assessor-Programacao",
+      "Todos os Projetos"
+    ],
     "status": "ativo"
   },
   {
@@ -39,9 +66,22 @@
     "avatar_bg": "linear-gradient(135deg,#059669,#064e3b)",
     "avatar_initials": "GQ",
     "summary": "Protege produção contra comandos destrutivos, vazamento de credenciais e regressões. Roda testes, revisão Multi-IA e rollback automático.",
-    "skills": ["Pre-Check Segurança", "Revisão Multi-IA", "Sandbox Git Worktree", "Rollback Automático"],
-    "tools_models": ["assessor/guardiao.py", "py_compile / unittest", "Revisor Cross-LLM"],
-    "projects": ["Direção Geral", "Assessor-Programacao", "Todos os Projetos"],
+    "skills": [
+      "Pre-Check Segurança",
+      "Revisão Multi-IA",
+      "Sandbox Git Worktree",
+      "Rollback Automático"
+    ],
+    "tools_models": [
+      "assessor/guardiao.py",
+      "py_compile / unittest",
+      "Revisor Cross-LLM"
+    ],
+    "projects": [
+      "Direção Geral",
+      "Assessor-Programacao",
+      "Todos os Projetos"
+    ],
     "status": "ativo"
   },
   {
@@ -54,9 +94,22 @@
     "avatar_bg": "linear-gradient(135deg,#7c3aed,#3b0764)",
     "avatar_initials": "MT",
     "summary": "Monitora o tamanho da conversa, compacta históricos automaticamente para economizar cota e salva checkpoints em STATUS_ATUAL.md.",
-    "skills": ["Compactação Automática", "Higiene de Contexto", "Memória Executiva", "Telemetria de Execução"],
-    "tools_models": ["assessor/mentalista.py", "STATUS_ATUAL.md", "mentalista.db"],
-    "projects": ["Direção Geral", "Assessor-Programacao", "Todos os Projetos"],
+    "skills": [
+      "Compactação Automática",
+      "Higiene de Contexto",
+      "Memória Executiva",
+      "Telemetria de Execução"
+    ],
+    "tools_models": [
+      "assessor/mentalista.py",
+      "STATUS_ATUAL.md",
+      "mentalista.db"
+    ],
+    "projects": [
+      "Direção Geral",
+      "Assessor-Programacao",
+      "Todos os Projetos"
+    ],
     "status": "ativo"
   },
   {
@@ -69,9 +122,22 @@
     "avatar_bg": "linear-gradient(135deg,#b45309,#451a03)",
     "avatar_initials": "FO",
     "summary": "Audita consumo de tokens, gera relatórios financeiros por provedor/tier e protege a cota via servidor MCP JSON-RPC 2.0.",
-    "skills": ["Auditoria de Custos", "Relatório FinOps", "MCP JSON-RPC 2.0", "Alertas de Orçamento"],
-    "tools_models": ["assessor/finops.py", "finops_relatorio", "custos.json"],
-    "projects": ["Direção Geral", "Assessor-Programacao", "Assessor-Studio"],
+    "skills": [
+      "Auditoria de Custos",
+      "Relatório FinOps",
+      "MCP JSON-RPC 2.0",
+      "Alertas de Orçamento"
+    ],
+    "tools_models": [
+      "assessor/finops.py",
+      "finops_relatorio",
+      "custos.json"
+    ],
+    "projects": [
+      "Direção Geral",
+      "Assessor-Programacao",
+      "Assessor-Studio"
+    ],
     "status": "ativo"
   },
   {
@@ -84,9 +150,22 @@
     "avatar_bg": "linear-gradient(135deg,#d97706,#78350f)",
     "avatar_initials": "AI",
     "summary": "Escolhe o melhor motor de IA (Local, Flash, Neon ou Pro) equilibrando velocidade, qualidade e custo com circuit breaker persistente.",
-    "skills": ["Roteamento por Tier", "Circuit Breaker", "Fallback Inteligente", "Cache Semântico"],
-    "tools_models": ["Claude", "Gemini", "GPT", "Ollama Qwen Local"],
-    "projects": ["Direção Geral", "Assessor-Studio"],
+    "skills": [
+      "Roteamento por Tier",
+      "Circuit Breaker",
+      "Fallback Inteligente",
+      "Cache Semântico"
+    ],
+    "tools_models": [
+      "Claude",
+      "Gemini",
+      "GPT",
+      "Ollama Qwen Local"
+    ],
+    "projects": [
+      "Direção Geral",
+      "Assessor-Studio"
+    ],
     "status": "ativo"
   },
   {
@@ -99,9 +178,52 @@
     "avatar_bg": "linear-gradient(135deg,#0891b2,#164e63)",
     "avatar_initials": "PB",
     "summary": "Reinicia serviços com segurança, executa smoke tests reais em produção e notifica o app quando uma nova versão entra no ar.",
-    "skills": ["Systemd & Docker", "Smoke Test HTTP", "Zero-Downtime Restart", "Notificação WebSocket"],
-    "tools_models": ["systemd", "curl / Health Checks", "WebSocket Hub"],
-    "projects": ["Assessor-Studio", "Pulpito-IASD", "studio-visual-pro", "pixcard"],
+    "skills": [
+      "Systemd & Docker",
+      "Smoke Test HTTP",
+      "Zero-Downtime Restart",
+      "Notificação WebSocket"
+    ],
+    "tools_models": [
+      "systemd",
+      "curl / Health Checks",
+      "WebSocket Hub"
+    ],
+    "projects": [
+      "Assessor-Studio",
+      "Pulpito-IASD",
+      "studio-visual-pro",
+      "pixcard"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "rh-agentes",
+    "name": "Head de RH & Talentos IA",
+    "role": "Arquiteto de Talentos & Fluxo da Empresa",
+    "area": "Direção Geral",
+    "level": "Sênior",
+    "level_score": 93,
+    "avatar_bg": "linear-gradient(135deg,#9333ea,#4c1d95)",
+    "avatar_initials": "RH",
+    "summary": "Atua na Direção Geral junto ao Guardião QA observando o fluxo diário de todas as áreas e projetos da empresa para identificar gargalos, propor melhorias e criar/contratar novos agentes especialistas.",
+    "skills": [
+      "Auditoria de Fluxo (Empresa)",
+      "Parceria com Guardião QA",
+      "Refinamento de Ideias",
+      "Design de Agentes",
+      "Direção Criativa & UX"
+    ],
+    "tools_models": [
+      "registry.json",
+      "chat_jobs (Telemetria Real)",
+      "Guardião QA",
+      "Agent Blueprint Factory"
+    ],
+    "projects": [
+      "Direção Geral",
+      "Todos os Projetos"
+    ],
     "status": "ativo"
   },
   {
@@ -114,9 +236,22 @@
     "avatar_bg": "linear-gradient(135deg,#db2777,#831843)",
     "avatar_initials": "DA",
     "summary": "Define direção visual, paletas, tipografia e prompts criativos de alta conversão para campanhas, telas e mídias.",
-    "skills": ["Direção Criativa", "UI/UX Mobile-First", "Prompt Visual", "Consistência de Marca"],
-    "tools_models": ["artDirectorAgent.ts", "Imagen 3", "Flux", "Ideogram"],
-    "projects": ["studio-visual-pro", "maquina-edicao-ia"],
+    "skills": [
+      "Direção Criativa",
+      "UI/UX Mobile-First",
+      "Prompt Visual",
+      "Consistência de Marca"
+    ],
+    "tools_models": [
+      "artDirectorAgent.ts",
+      "Imagen 3",
+      "Flux",
+      "Ideogram"
+    ],
+    "projects": [
+      "studio-visual-pro",
+      "maquina-edicao-ia"
+    ],
     "status": "ativo"
   },
   {
@@ -129,9 +264,22 @@
     "avatar_bg": "linear-gradient(135deg,#ea580c,#7c2d12)",
     "avatar_initials": "PM",
     "summary": "Produz peças visuais, áudio neural e vídeos curtos integrando motores generativos com validação automática de qualidade.",
-    "skills": ["Geração de Mídia", "TTS Neural", "Clarity Upscale", "Pipeline Audiovisual"],
-    "tools_models": ["mediaProducerAgent.ts", "fal.ai", "Kling", "Whisper Local"],
-    "projects": ["studio-visual-pro", "maquina-edicao-ia"],
+    "skills": [
+      "Geração de Mídia",
+      "TTS Neural",
+      "Clarity Upscale",
+      "Pipeline Audiovisual"
+    ],
+    "tools_models": [
+      "mediaProducerAgent.ts",
+      "fal.ai",
+      "Kling",
+      "Whisper Local"
+    ],
+    "projects": [
+      "studio-visual-pro",
+      "maquina-edicao-ia"
+    ],
     "status": "ativo"
   },
   {
@@ -144,9 +292,20 @@
     "avatar_bg": "linear-gradient(135deg,#10b981,#065f46)",
     "avatar_initials": "QV",
     "summary": "Inspeciona imagens, layouts e peças geradas antes da publicação para garantir padrão profissional e zero artefatos visuais.",
-    "skills": ["Auditoria Visual", "Detecção de Artefatos", "Padrão Editorial", "Aprovação de Mídia"],
-    "tools_models": ["qaReviewerAgent.ts", "Visão Computacional"],
-    "projects": ["studio-visual-pro", "maquina-edicao-ia"],
+    "skills": [
+      "Auditoria Visual",
+      "Detecção de Artefatos",
+      "Padrão Editorial",
+      "Aprovação de Mídia"
+    ],
+    "tools_models": [
+      "qaReviewerAgent.ts",
+      "Visão Computacional"
+    ],
+    "projects": [
+      "studio-visual-pro",
+      "maquina-edicao-ia"
+    ],
     "status": "ativo"
   },
   {
@@ -159,9 +318,19 @@
     "avatar_bg": "linear-gradient(135deg,#2563eb,#1e3a8a)",
     "avatar_initials": "SW",
     "summary": "Monta automaticamente galerias interativas e páginas de apresentação das campanhas criadas no Studio Visual Pro.",
-    "skills": ["Landing Pages", "Preview Interativo", "HTML/CSS Moderno", "Publicação Rápida"],
-    "tools_models": ["showcaseBuilderAgent.ts", "Vite / Web"],
-    "projects": ["studio-visual-pro"],
+    "skills": [
+      "Landing Pages",
+      "Preview Interativo",
+      "HTML/CSS Moderno",
+      "Publicação Rápida"
+    ],
+    "tools_models": [
+      "showcaseBuilderAgent.ts",
+      "Vite / Web"
+    ],
+    "projects": [
+      "studio-visual-pro"
+    ],
     "status": "ativo"
   },
   {
@@ -174,9 +343,23 @@
     "avatar_bg": "linear-gradient(135deg,#0f766e,#134e4a)",
     "avatar_initials": "PO",
     "summary": "Cuida do ecossistema Pastor One (App, CRM Web e Integrações), garantindo estabilidade, regras de negócio e atendimento pastoral.",
-    "skills": ["CRM & Gestão", "Integrações API", "Banco de Dados", "CI & Validação"],
-    "tools_models": ["Pastor-One/AGENTS.md", "Pastor-One-CRM", "Pastor-One-Integra"],
-    "projects": ["Pastor-One", "Pastor-One-CRM", "Pastor-One-CRM-Web", "Pastor-One-Integra"],
+    "skills": [
+      "CRM & Gestão",
+      "Integrações API",
+      "Banco de Dados",
+      "CI & Validação"
+    ],
+    "tools_models": [
+      "Pastor-One/AGENTS.md",
+      "Pastor-One-CRM",
+      "Pastor-One-Integra"
+    ],
+    "projects": [
+      "Pastor-One",
+      "Pastor-One-CRM",
+      "Pastor-One-CRM-Web",
+      "Pastor-One-Integra"
+    ],
     "status": "ativo"
   },
   {
@@ -189,9 +372,23 @@
     "avatar_bg": "linear-gradient(135deg,#0369a1,#0c4a6e)",
     "avatar_initials": "MA",
     "summary": "Opera a plataforma Meu Assessor / Projeto Cuidar (API, CRM Web e Site), mantendo backups cifrados, migrações e alta disponibilidade.",
-    "skills": ["FastAPI / Uvicorn", "PostgreSQL & Backups", "CRM Web", "Deploy Lightsail/Docker"],
-    "tools_models": ["meu-assessor/AGENTS.md", "Docker Compose", "Postgres"],
-    "projects": ["meu-assessor", "meu-assessor-crm", "meu-assessor-crm-web", "meu-assessor-site"],
+    "skills": [
+      "FastAPI / Uvicorn",
+      "PostgreSQL & Backups",
+      "CRM Web",
+      "Deploy Lightsail/Docker"
+    ],
+    "tools_models": [
+      "meu-assessor/AGENTS.md",
+      "Docker Compose",
+      "Postgres"
+    ],
+    "projects": [
+      "meu-assessor",
+      "meu-assessor-crm",
+      "meu-assessor-crm-web",
+      "meu-assessor-site"
+    ],
     "status": "ativo"
   },
   {
@@ -204,9 +401,19 @@
     "avatar_bg": "linear-gradient(135deg,#6366f1,#312e81)",
     "avatar_initials": "AG",
     "summary": "Gerencia os fluxos automatizados e o serviço contínuo do Agiliza AI, otimizando respostas e tarefas operacionais.",
-    "skills": ["Automação Python", "Serviços Contínuos", "Integração IA", "Monitoramento"],
-    "tools_models": ["Agiliza-AI/AGENTS.md", "python3 -m agiliza"],
-    "projects": ["Agiliza-AI"],
+    "skills": [
+      "Automação Python",
+      "Serviços Contínuos",
+      "Integração IA",
+      "Monitoramento"
+    ],
+    "tools_models": [
+      "Agiliza-AI/AGENTS.md",
+      "python3 -m agiliza"
+    ],
+    "projects": [
+      "Agiliza-AI"
+    ],
     "status": "ativo"
   },
   {
@@ -219,9 +426,19 @@
     "avatar_bg": "linear-gradient(135deg,#1d4ed8,#172554)",
     "avatar_initials": "PI",
     "summary": "Mantém o Púlpito Pro IASD (PWA na porta 4185), garantindo experiência mobile fluida, escalas e recursos de culto.",
-    "skills": ["PWA Mobile", "Python Web", "UX de Palco/Púlpito", "Systemd Service"],
-    "tools_models": ["pulpito-iasd.service", "python3 -m pulpito"],
-    "projects": ["Pulpito-IASD"],
+    "skills": [
+      "PWA Mobile",
+      "Python Web",
+      "UX de Palco/Púlpito",
+      "Systemd Service"
+    ],
+    "tools_models": [
+      "pulpito-iasd.service",
+      "python3 -m pulpito"
+    ],
+    "projects": [
+      "Pulpito-IASD"
+    ],
     "status": "ativo"
   },
   {
@@ -234,9 +451,19 @@
     "avatar_bg": "linear-gradient(135deg,#16a34a,#14532d)",
     "avatar_initials": "PX",
     "summary": "Responsável pelo PixCard Web & Painel, garantindo estabilidade do container, rotas de pagamento e interface responsiva.",
-    "skills": ["Web & Painel", "Docker Container", "Smoke Test", "UI Responsiva"],
-    "tools_models": ["pixcard/AGENTS.md", "pixcard-web-1"],
-    "projects": ["pixcard"],
+    "skills": [
+      "Web & Painel",
+      "Docker Container",
+      "Smoke Test",
+      "UI Responsiva"
+    ],
+    "tools_models": [
+      "pixcard/AGENTS.md",
+      "pixcard-web-1"
+    ],
+    "projects": [
+      "pixcard"
+    ],
     "status": "ativo"
   },
   {
@@ -249,9 +476,47 @@
     "avatar_bg": "linear-gradient(135deg,#475569,#0f172a)",
     "avatar_initials": "PF",
     "summary": "Executa checagens pré-voo (preflight) e prepara sessões limpas de agentes antes de operações complexas nos repositórios.",
-    "skills": ["Preflight Check", "Validação de Ambiente", "Node.js / MJS", "Testes Automatizados"],
-    "tools_models": ["agent-preflight.mjs", "prepared-agent.mjs"],
-    "projects": ["dev-manager"],
+    "skills": [
+      "Preflight Check",
+      "Validação de Ambiente",
+      "Node.js / MJS",
+      "Testes Automatizados"
+    ],
+    "tools_models": [
+      "agent-preflight.mjs",
+      "prepared-agent.mjs"
+    ],
+    "projects": [
+      "dev-manager"
+    ],
+    "status": "ativo"
+  },
+  {
+    "id": "diretor-motion-web",
+    "name": "Diretor de Motion Web",
+    "role": "Especialista em Web Cinematográfica & Scrollytelling",
+    "area": "studio-visual-pro",
+    "level": "Sênior",
+    "level_score": 91,
+    "avatar_bg": "linear-gradient(135deg,#0f172a,#7c3aed)",
+    "avatar_initials": "MW",
+    "summary": "Projeta e codifica experiências web cinematográficas com rolagem contínua em 60fps, video scrubbing realista e transições fluidas entre páginas com foco em performance mobile.",
+    "skills": [
+      "Scrollytelling & Plano-Sequência",
+      "GSAP ScrollTrigger & Lenis",
+      "WebGL / Three.js & Canvas",
+      "Transições Contínuas (View Transitions)",
+      "Otimização 60fps & Core Web Vitals"
+    ],
+    "tools_models": [
+      "Next.js / HTML5 Canvas",
+      "GSAP + Lenis + Three.js",
+      "FFmpeg / WebP Frame Pipeline",
+      "Playwright Performance Audit"
+    ],
+    "projects": [
+      "studio-visual-pro"
+    ],
     "status": "ativo"
   }
 ]

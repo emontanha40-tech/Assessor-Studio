@@ -2025,6 +2025,7 @@
             };
             el.appendChild(rb);
           }
+          appendCeoCopyIcon(el, m.content || '');
           box.appendChild(el);
         });
         box.scrollTop = box.scrollHeight;
@@ -2069,6 +2070,18 @@
         }
       } catch {}
     }
+    function appendCeoCopyIcon(el, rawText) {
+      const cSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+      const kSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+      const cb = document.createElement('button');
+      cb.type = 'button'; cb.title = 'Copiar'; cb.innerHTML = cSvg;
+      cb.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;margin-top:5px;width:22px;height:22px;border:0;background:transparent;color:inherit;cursor:pointer;opacity:.55;float:right;';
+      cb.onclick = async () => {
+        try { await navigator.clipboard.writeText(String(rawText || '')); cb.innerHTML = kSvg; cb.style.opacity = '1'; setTimeout(() => { cb.innerHTML = cSvg; cb.style.opacity = '.55'; }, 1300); } catch {}
+      };
+      el.appendChild(document.createElement('br'));
+      el.appendChild(cb);
+    }
     async function clearCeoChat() {
       try { await fetch('/api/ceo/clear', { method: 'POST' }); } catch {}
       ceoChatHist = [];
@@ -2103,6 +2116,7 @@
       const u = document.createElement('div');
       u.style.cssText = 'align-self:flex-end;max-width:86%;padding:10px 13px;border-radius:14px;background:#0284c7;color:#fff;font-size:13.5px;white-space:pre-wrap;';
       u.textContent = (wasAudio ? '🎙️ ' : '') + txt;
+      appendCeoCopyIcon(u, txt);
       box.appendChild(u);
       box.scrollTop = box.scrollHeight;
       ceoChatHist.push({ role: 'user', content: txt });
@@ -2152,6 +2166,7 @@
           };
           b.appendChild(btn);
         }
+        appendCeoCopyIcon(b, d.reply || '');
         box.appendChild(b);
         box.scrollTop = box.scrollHeight;
         ceoChatHist.push({ role: 'assistant', content: d.reply || '' });
@@ -2207,6 +2222,7 @@
             };
             el.appendChild(rb);
           }
+          appendCeoCopyIcon(el, m.content || '');
           box.appendChild(el);
         });
         box.scrollTop = box.scrollHeight;

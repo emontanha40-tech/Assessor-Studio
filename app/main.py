@@ -2986,12 +2986,10 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
                 f"Responda em português claro, executivo e direto (sem JSON cru, apenas a resposta limpa para o fundador)."
             )
             rep_txt, used_m = await asyncio.to_thread(
-                _invoke_llm_sync, full_prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "local"
+                _invoke_llm_sync, full_prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "rapida"
             )
             if used_m == "erro" or not rep_txt:
-                rep_txt, used_m = await asyncio.to_thread(
-                    _invoke_llm_sync, full_prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "rapida"
-                )
+                rep_txt = "Estou online, Eduardo! O motor principal oscilou agora — tente reenviar em 5 segundos."
             _append_ceo_hist("assistant", rep_txt)
             return {"ok": True, "reply": rep_txt, "dispatch": None, "decision_card": None, "model": used_m}
         except Exception as exc:

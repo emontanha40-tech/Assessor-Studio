@@ -2120,11 +2120,17 @@
       box.appendChild(u);
       box.scrollTop = box.scrollHeight;
       ceoChatHist.push({ role: 'user', content: txt });
+      const typing = document.createElement('div');
+      typing.style.cssText = 'align-self:flex-start;padding:9px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:12.5px;color:var(--muted);';
+      typing.textContent = 'CEO analisando...';
+      box.appendChild(typing);
+      box.scrollTop = box.scrollHeight;
       try {
         const r = await fetch('/api/ceo/chat', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: txt, history: ceoChatHist, from_audio: wasAudio })
         });
+        typing.remove();
         const d = await r.json();
         const b = document.createElement('div');
         b.style.cssText = 'align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);white-space:pre-wrap;';

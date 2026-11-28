@@ -2022,6 +2022,7 @@
             el.className = 'msg bot';
             el.style.cssText = 'align-self:flex-start;max-width:92%;';
             el.innerHTML = '<div class="msg-agent-head"><div class="msg-agent-id"><span class="msg-agent-name">CEO Executivo</span></div><div class="msg-agent-tags"><span class="msg-agent-role">Presidência</span></div></div>' + formatBotHtml(m.content || '');
+            appendCeoQuickOptions(el, m.content || '');
           }
           if (m.dispatch && m.dispatch.image_url) {
             const lk = document.createElement('a');
@@ -2089,6 +2090,35 @@
         }
       } catch {}
     }
+    function appendCeoQuickOptions(el, rawText) {
+      const txt = String(rawText || '');
+      const matches = [...txt.matchAll(/(?:^|\n)\s*(?:•|-|\*|\d+[\.\)])?\s*\**(?:⭐\s*)?(Opção\s+\d+[^:\n]{0,60})/gi)];
+      if (!matches.length) return;
+      const seen = new Set();
+      const opts = [];
+      for (const m of matches) {
+        const clean = m[1].replace(/\*/g, '').trim();
+        if (clean && !seen.has(clean.toLowerCase())) { seen.add(clean.toLowerCase()); opts.push(clean); }
+        if (opts.length >= 4) break;
+      }
+      if (!opts.length) return;
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;';
+      opts.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = (idx === 0 ? '▶ ' : '') + opt;
+        btn.style.cssText = idx === 0
+          ? 'padding:8px 13px;border-radius:10px;border:0;background:var(--brand-dark);color:#fff;font-size:12px;font-weight:800;cursor:pointer;text-align:left;'
+          : 'padding:8px 13px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;text-align:left;';
+        btn.onclick = () => {
+          const inp = document.getElementById('ceoInput');
+          if (inp) { inp.value = opt; sendCeoMsg(); }
+        };
+        wrap.appendChild(btn);
+      });
+      el.appendChild(wrap);
+    }
     function appendCeoCopyIcon(el, rawText) {
       const cSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
       const kSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
@@ -2155,6 +2185,7 @@
         b.className = 'msg bot';
         b.style.cssText = 'align-self:flex-start;max-width:92%;';
         b.innerHTML = '<div class="msg-agent-head"><div class="msg-agent-id"><span class="msg-agent-name">CEO Executivo</span></div><div class="msg-agent-tags"><span class="msg-agent-role">Presidência</span></div></div>' + formatBotHtml(d.reply || 'Entendido!');
+        appendCeoQuickOptions(b, d.reply || '');
         // Regra: se você mandou por áudio, entrega texto + botão de ouvir áudio abaixo
         if (wasAudio && d.reply) {
           const ab = document.createElement('button');
@@ -2244,6 +2275,7 @@
             el.className = 'msg bot';
             el.style.cssText = 'align-self:flex-start;max-width:92%;';
             el.innerHTML = '<div class="msg-agent-head"><div class="msg-agent-id"><span class="msg-agent-name">CEO Executivo</span></div><div class="msg-agent-tags"><span class="msg-agent-role">Presidência</span></div></div>' + formatBotHtml(m.content || '');
+            appendCeoQuickOptions(el, m.content || '');
           }
           if (m.dispatch && m.dispatch.image_url) {
             const lk = document.createElement('a');

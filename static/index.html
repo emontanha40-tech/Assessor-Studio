@@ -2002,12 +2002,14 @@
             : 'align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);white-space:pre-wrap;';
           el.textContent = m.content || '';
           if (m.dispatch && m.dispatch.image_url) {
-            const im = document.createElement('img');
-            im.src = m.dispatch.image_url;
-            im.alt = 'Print iPhone';
-            im.style.cssText = 'display:block;margin-top:8px;max-width:210px;border-radius:10px;cursor:pointer;border:1px solid rgba(255,255,255,.35);';
-            im.onclick = () => window.open(m.dispatch.image_url, '_blank');
-            el.appendChild(im);
+            const lk = document.createElement('a');
+            lk.href = m.dispatch.image_url;
+            lk.target = '_blank';
+            lk.rel = 'noopener';
+            lk.textContent = '📎 Abrir imagem ↗';
+            lk.style.cssText = 'display:inline-flex;align-items:center;gap:5px;margin-top:7px;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.22);color:#fff;font-size:11.5px;font-weight:700;text-decoration:none;';
+            el.appendChild(document.createElement('br'));
+            el.appendChild(lk);
           }
           if (m.dispatch && m.dispatch.reverse_file) {
             const rb = document.createElement('button');
@@ -2174,12 +2176,14 @@
             : 'align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);white-space:pre-wrap;';
           el.textContent = m.content || '';
           if (m.dispatch && m.dispatch.image_url) {
-            const im = document.createElement('img');
-            im.src = m.dispatch.image_url;
-            im.alt = 'Print iPhone';
-            im.style.cssText = 'display:block;margin-top:8px;max-width:210px;border-radius:10px;cursor:pointer;border:1px solid rgba(255,255,255,.35);';
-            im.onclick = () => window.open(m.dispatch.image_url, '_blank');
-            el.appendChild(im);
+            const lk = document.createElement('a');
+            lk.href = m.dispatch.image_url;
+            lk.target = '_blank';
+            lk.rel = 'noopener';
+            lk.textContent = '📎 Abrir imagem ↗';
+            lk.style.cssText = 'display:inline-flex;align-items:center;gap:5px;margin-top:7px;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.22);color:#fff;font-size:11.5px;font-weight:700;text-decoration:none;';
+            el.appendChild(document.createElement('br'));
+            el.appendChild(lk);
           }
           if (m.dispatch && m.dispatch.reverse_file) {
             const rb = document.createElement('button');

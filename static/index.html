@@ -1123,7 +1123,10 @@
             <div style="font-size:14px;font-weight:800;color:var(--text);">CEO Executivo</div>
             <div style="font-size:11.5px;color:var(--muted);">Comando estratégico, reuniões e despacho para o time.</div>
           </div>
-          <span style="font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#ecfdf5;color:#059669;flex-shrink:0;">● Online</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <span style="font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#ecfdf5;color:#059669;">● Online</span>
+            <button type="button" onclick="clearCeoChat()" title="Limpar conversa (memória permanente preservada)" style="font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);color:var(--muted);cursor:pointer;">Limpar</button>
+          </div>
         </div>
         <div id="ceoMsgs" style="flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch;">
           <div style="align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);">Olá, Eduardo. Sou o <strong>CEO Executivo da Connect</strong>. Pode falar suas ideias, pedir balanço ou me dizer o que quer construir que eu organizo e despacho para o time.</div>
@@ -2065,6 +2068,14 @@
           }
         }
       } catch {}
+    }
+    async function clearCeoChat() {
+      try { await fetch('/api/ceo/clear', { method: 'POST' }); } catch {}
+      ceoChatHist = [];
+      const box = document.getElementById('ceoMsgs');
+      if (box) {
+        box.innerHTML = '<div style="align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);">Conversa limpa. Minha memória permanente sobre você e a Connect segue 100% ativa. Como posso ajudar agora?</div>';
+      }
     }
     let ceoFromAudio = false;
     function onCeoFilePick(inp) {

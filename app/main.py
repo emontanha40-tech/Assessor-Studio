@@ -2942,6 +2942,14 @@ async def ceo_history(user_id: str = Depends(get_current_user)) -> dict:
     return {"ok": True, "messages": _load_ceo_hist()}
 
 
+@app.post("/api/ceo/clear")
+async def ceo_clear_history(user_id: str = Depends(get_current_user)) -> dict:
+    """Limpa apenas a tela de mensagens do CEO; mantém data/ceo_memory.json 100% intacta."""
+    if CEO_HIST_FILE.is_file():
+        CEO_HIST_FILE.write_text("[]", encoding="utf-8")
+    return {"ok": True, "memoria_preservada": len(_load_ceo_mem())}
+
+
 @app.post("/api/ceo/chat")
 async def ceo_executive_chat(request: Request, user_id: str = Depends(get_current_user)) -> dict:
     """Chat conversacional econômico com o CEO Executivo da Connect (separa estratégia da fila de código)."""

@@ -2980,10 +2980,16 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
     if not api_key:
         # Fallback direto para o motor unificado já autenticado (Gemini/Claude/GPT/Ollama) — zero chave extra!
         try:
+            recent_lines = []
+            for h in (hist or [])[-12:]:
+                if isinstance(h, dict) and h.get("content"):
+                    who = "Fundador" if h.get("role") == "user" else "CEO"
+                    recent_lines.append(f"{who}: {str(h['content'])[:1200]}")
+            hist_block = ("\n\n[HISTÓRICO RECENTE DESTA CONVERSA]\n" + "\n".join(recent_lines)) if recent_lines else ""
             full_prompt = (
-                f"{sys_prompt}\n\n"
-                f"[MENSAGEM DO FUNDADOR]\n{msg[:3000]}\n\n"
-                f"Responda em português claro, executivo e direto (sem JSON cru, apenas a resposta limpa para o fundador)."
+                f"{sys_prompt}{hist_block}\n\n"
+                f"[MENSAGEM ATUAL DO FUNDADOR]\n{msg[:3000]}\n\n"
+                f"Responda em português claro, executivo e direto mantendo 100% de continuidade com o histórico acima (sem JSON cru)."
             )
             rep_txt, used_m = await asyncio.to_thread(
                 _invoke_llm_sync, full_prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "rapida"

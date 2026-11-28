@@ -2978,7 +2978,24 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
     )
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
-        return {"ok": True, "reply": "CEO Executivo online! Configure OPENAI_API_KEY para ativar respostas avançadas.", "dispatch": None}
+        # Fallback direto para o motor unificado já autenticado (Gemini/Claude/GPT/Ollama) — zero chave extra!
+        try:
+            full_prompt = (
+                f"{sys_prompt}\n\n"
+                f"[MENSAGEM DO FUNDADOR]\n{msg[:3000]}\n\n"
+                f"Responda em português claro, executivo e direto (sem JSON cru, apenas a resposta limpa para o fundador)."
+            )
+            rep_txt, used_m = await asyncio.to_thread(
+                _invoke_llm_sync, full_prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "local"
+            )
+            if used_m == "erro" or not rep_txt:
+                rep_txt, used_m = await asyncio.to_thread(
+                    _invoke_llm_sync, full_prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "rapida"
+                )
+            _append_ceo_hist("assistant", rep_txt)
+            return {"ok": True, "reply": rep_txt, "dispatch": None, "decision_card": None, "model": used_m}
+        except Exception as exc:
+            return {"ok": False, "reply": f"Falha temporária no motor do CEO: {exc}", "dispatch": None}
     try:
         from openai import OpenAI
         client = OpenAI(api_key=api_key, timeout=25)

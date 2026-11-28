@@ -426,7 +426,7 @@ async def get_history(project: str = "", user_id: str = Depends(get_current_user
             tail_lines = [ln for ln in raw.splitlines() if ln.strip()][-10:]
             resumo = "\n".join(tail_lines)
             msgs = [{
-                "who": "assistant",
+                "who": "bot",
                 "meta": f"📍 Retomada Automática · {project}",
                 "text": (
                     f"📌 **DE ONDE PARAMOS ({project})**\n"

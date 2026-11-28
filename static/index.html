@@ -1131,7 +1131,7 @@
         <div id="ceoMsgs" style="flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch;">
           <div style="align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);">Olá, Eduardo. Sou o <strong>CEO Executivo da Connect</strong>. Pode falar suas ideias, pedir balanço ou me dizer o que quer construir que eu organizo e despacho para o time.</div>
         </div>
-        <footer class="composer" style="flex-shrink:0;margin:8px 12px calc(env(safe-area-inset-bottom) + 10px);">
+        <footer class="composer" style="flex-shrink:0;height:auto;min-height:48px;align-items:flex-end;overflow:visible;padding:8px 10px;margin:6px 12px calc(env(safe-area-inset-bottom) + 12px);">
           <input type="file" id="ceoFileInput" style="display:none" accept="image/*,.pdf,.txt,.md,.json" onchange="onCeoFilePick(this)" />
           <button type="button" class="btn-ico" onclick="document.getElementById('ceoFileInput').click()" title="Anexar foto ou arquivo">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
@@ -1986,6 +1986,20 @@
       closeExecMenu();
       loadCeoPanel();
       loadCeoHistory();
+      if (window.visualViewport && !window.__ceoVpBound) {
+        window.__ceoVpBound = true;
+        const syncCeoVp = () => {
+          const vc = document.getElementById('view-ceo');
+          if (!vc || !vc.classList.contains('active')) return;
+          const hdrH = document.querySelector('header')?.offsetHeight || 58;
+          vc.style.height = Math.max(220, Math.round(window.visualViewport.height - hdrH)) + 'px';
+          const msgs = document.getElementById('ceoMsgs');
+          if (msgs) msgs.scrollTop = msgs.scrollHeight;
+        };
+        window.visualViewport.addEventListener('resize', syncCeoVp);
+        window.visualViewport.addEventListener('scroll', syncCeoVp);
+        syncCeoVp();
+      }
     }
     async function loadCeoHistory() {
       const box = document.getElementById('ceoMsgs');
@@ -2189,6 +2203,20 @@
       document.getElementById('ceoNfTitle').value = '';
       loadCeoPanel();
       loadCeoHistory();
+      if (window.visualViewport && !window.__ceoVpBound) {
+        window.__ceoVpBound = true;
+        const syncCeoVp = () => {
+          const vc = document.getElementById('view-ceo');
+          if (!vc || !vc.classList.contains('active')) return;
+          const hdrH = document.querySelector('header')?.offsetHeight || 58;
+          vc.style.height = Math.max(220, Math.round(window.visualViewport.height - hdrH)) + 'px';
+          const msgs = document.getElementById('ceoMsgs');
+          if (msgs) msgs.scrollTop = msgs.scrollHeight;
+        };
+        window.visualViewport.addEventListener('resize', syncCeoVp);
+        window.visualViewport.addEventListener('scroll', syncCeoVp);
+        syncCeoVp();
+      }
     }
     async function loadCeoHistory() {
       const box = document.getElementById('ceoMsgs');

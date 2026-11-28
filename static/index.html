@@ -2330,48 +2330,6 @@
         box.scrollTop = box.scrollHeight;
       } catch {}
     }
-    let ceoMediaRec = null;
-    let ceoAudioChunks = [];
-    async function dictateCeoMsg() {
-      const btn = document.getElementById('ceoMicBtn');
-      const box = document.getElementById('ceoInput');
-      if (ceoMediaRec && ceoMediaRec.state === 'recording') {
-        ceoMediaRec.stop();
-        if (btn) btn.style.color = '';
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        ceoAudioChunks = [];
-        ceoMediaRec = new MediaRecorder(stream);
-        ceoMediaRec.ondataavailable = (e) => { if (e.data && e.data.size) ceoAudioChunks.push(e.data); };
-        ceoMediaRec.onstop = async () => {
-          stream.getTracks().forEach(t => t.stop());
-          if (btn) btn.style.color = '';
-          const blob = new Blob(ceoAudioChunks, { type: ceoMediaRec.mimeType || 'audio/mp4' });
-          const fd = new FormData();
-          fd.append('file', blob, 'ceo_audio.webm');
-          if (box) box.placeholder = 'Transcrevendo áudio...';
-          try {
-            const r = await fetch('/api/transcribe', { method: 'POST', body: fd });
-            const d = await r.json();
-            if (box) box.placeholder = 'Fale com o CEO...';
-            if (d && d.text && box) {
-              ceoFromAudio = true;
-              box.value = d.text.trim();
-              sendCeoMsg();
-            }
-          } catch {
-            if (box) box.placeholder = 'Fale com o CEO...';
-          }
-        };
-        ceoMediaRec.start();
-        if (btn) btn.style.color = '#ef4444';
-      } catch (e) {
-        alert('Permita o microfone no Safari para enviar áudio ao CEO.');
-      }
-    }
-
     function loadSavedProfile() {
       try {
         const p = JSON.parse(localStorage.getItem('connect_user_profile') || '{}');

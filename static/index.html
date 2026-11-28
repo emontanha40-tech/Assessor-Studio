@@ -2014,10 +2014,14 @@
         box.innerHTML = '';
         msgs.forEach(m => {
           const el = document.createElement('div');
-          el.style.cssText = m.role === 'user'
-            ? 'align-self:flex-end;max-width:86%;padding:10px 13px;border-radius:14px;background:#0284c7;color:#fff;font-size:13.5px;white-space:pre-wrap;'
-            : 'align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);white-space:pre-wrap;';
-          el.textContent = m.content || '';
+          if (m.role === 'user') {
+            el.style.cssText = 'align-self:flex-end;max-width:86%;padding:10px 13px;border-radius:14px;background:#0284c7;color:#fff;font-size:13.5px;white-space:pre-wrap;';
+            el.textContent = m.content || '';
+          } else {
+            el.className = 'msg bot';
+            el.style.cssText = 'align-self:flex-start;max-width:92%;';
+            el.innerHTML = '<div class="msg-agent-head"><div class="msg-agent-id"><span class="msg-agent-name">CEO Executivo</span></div><div class="msg-agent-tags"><span class="msg-agent-role">Presidência</span></div></div>' + formatBotHtml(m.content || '');
+          }
           if (m.dispatch && m.dispatch.image_url) {
             const lk = document.createElement('a');
             lk.href = m.dispatch.image_url;
@@ -2147,8 +2151,9 @@
         typing.remove();
         const d = await r.json();
         const b = document.createElement('div');
-        b.style.cssText = 'align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);white-space:pre-wrap;';
-        b.textContent = d.reply || 'Entendido!';
+        b.className = 'msg bot';
+        b.style.cssText = 'align-self:flex-start;max-width:92%;';
+        b.innerHTML = '<div class="msg-agent-head"><div class="msg-agent-id"><span class="msg-agent-name">CEO Executivo</span></div><div class="msg-agent-tags"><span class="msg-agent-role">Presidência</span></div></div>' + formatBotHtml(d.reply || 'Entendido!');
         // Regra: se você mandou por áudio, entrega texto + botão de ouvir áudio abaixo
         if (wasAudio && d.reply) {
           const ab = document.createElement('button');
@@ -2231,10 +2236,14 @@
         box.innerHTML = '';
         msgs.forEach(m => {
           const el = document.createElement('div');
-          el.style.cssText = m.role === 'user'
-            ? 'align-self:flex-end;max-width:86%;padding:10px 13px;border-radius:14px;background:#0284c7;color:#fff;font-size:13.5px;white-space:pre-wrap;'
-            : 'align-self:flex-start;max-width:88%;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--text);white-space:pre-wrap;';
-          el.textContent = m.content || '';
+          if (m.role === 'user') {
+            el.style.cssText = 'align-self:flex-end;max-width:86%;padding:10px 13px;border-radius:14px;background:#0284c7;color:#fff;font-size:13.5px;white-space:pre-wrap;';
+            el.textContent = m.content || '';
+          } else {
+            el.className = 'msg bot';
+            el.style.cssText = 'align-self:flex-start;max-width:92%;';
+            el.innerHTML = '<div class="msg-agent-head"><div class="msg-agent-id"><span class="msg-agent-name">CEO Executivo</span></div><div class="msg-agent-tags"><span class="msg-agent-role">Presidência</span></div></div>' + formatBotHtml(m.content || '');
+          }
           if (m.dispatch && m.dispatch.image_url) {
             const lk = document.createElement('a');
             lk.href = m.dispatch.image_url;

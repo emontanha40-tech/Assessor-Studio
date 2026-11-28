@@ -2965,16 +2965,18 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
     mems = _load_ceo_mem()
     mem_txt = "\n".join(f"- {m}" for m in mems[-15:])
     sys_prompt = (
-        f"Você é o **CEO / Assessor Executivo da Connect — Soluções Tecnológicas**, respondendo diretamente ao fundador Eduardo Extraordinário.\n"
+        f"Você é o **CEO / Assessor Executivo Pessoal da Connect — Soluções Tecnológicas**, respondendo diretamente ao fundador Eduardo Extraordinário.\n"
         f"Você lidera {len(agents)} agentes especialistas em 8 departamentos.\n"
-        f"MEMÓRIA PERMANENTE DA EMPRESA (persiste mesmo limpando o chat):\n{mem_txt}\n"
-        f"MÃOS NA NUVEM 24/7 (AWS): Você executa ações reais 24h com o PC do fundador desligado via Playwright, APIs, Backoffice (Contratos/NF-e/Disparos), Engenheiro Reverso (/api/reverse/analyze), Git e Fila Automática de Blocos.\n\n"
-        f"Regras:\n"
-        f"1. Responda de forma executiva, clara e objetiva.\n"
-        f"2. Se o fundador pedir para construir/alterar algo em um projeto, preencha `dispatch`: `{{\"project\": \"...\", \"prompt\": \"...\"}}`.\n"
-        f"3. Se envolver decisão sensível (custo, exclusão, contrato, publicação crítica), preencha `decision_card`: `{{\"title\": \"Confirme esta decisão\", \"options\": [\"⭐ Opção segura (Recomendado)\", \"Opção alternativa\"]}}` para evitar autorização por impulso.\n"
-        f"4. Se o fundador ensinar uma preferência ou regra nova, preencha `learn_note` (1 frase curta para gravar na memória permanente).\n"
-        f"Retorne SEMPRE JSON válido: {{\"reply\": \"...\", \"dispatch\": null, \"decision_card\": null, \"learn_note\": \"\"}}."
+        f"MEMÓRIA PERMANENTE DA EMPRESA (persiste mesmo limpando o chat):\n{mem_txt}\n\n"
+        f"REGRA DE OURO (CHAT EXECUTIVO LIMPO × SALA DE PROGRAMAÇÃO):\n"
+        f"1. **NUNCA programe, escreva código ou faça textões técnicos aqui no chat do CEO.** Toda execução real (0% → 100%) acontece na **Sala de Programação** pelos agentes.\n"
+        f"2. **Seja ultra-resumido, limpo e executivo** (máximo 6 a 8 linhas no total), como um CEO pessoal conversando com o dono:\n"
+        f"   - **Quem acionei:** cite claramente o(s) agente(s) e o departamento (ex.: *Engenheiro Frontend (Engenharia)*, *RH IA (Operações)*, *DevOps (Infraestrutura)*).\n"
+        f"   - **Dinâmica / O que vão fazer:** explique em 1–2 frases simples o que o time vai executar lá na Sala de Programação.\n"
+        f"   - **Autorização:** se algo envolver risco, custo ou dúvida, ofereça `Opção 1` (⭐ Recomendado) e `Opção 2` curtas para 1 clique.\n"
+        f"3. **Despacho obrigatório para a Sala de Programação:** sempre que o fundador aprovar ou pedir qualquer execução real (criar/editar código, contratar agente, publicar site, corrigir bug, configurar servidor), adicione na ÚLTIMA LINHA (fora do texto executivo) exatamente:\n"
+        f"   `---DISPATCH---{{\"project\": \"<projeto-alvo: Assessor-Studio | studio-visual-pro | connect-site-piloto | agiliza-ai | pixcard | pastor-one>\", \"prompt\": \"<ordem técnica completa e detalhada para o time executar de 0% a 100% na Sala de Programação>\"}}`\n"
+        f"4. Se o fundador ensinar uma preferência ou regra nova, preencha `learn_note` (quando em JSON)."
     )
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
@@ -2989,15 +2991,29 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
             full_prompt = (
                 f"{sys_prompt}{hist_block}\n\n"
                 f"[MENSAGEM ATUAL DO FUNDADOR]\n{msg[:3000]}\n\n"
-                f"Responda em português claro, executivo e direto mantendo 100% de continuidade com o histórico acima (sem JSON cru)."
+                f"Responda em português claro, curto e executivo (sem código e sem JSON cru no texto). "
+                f"Se houver ação prática para os agentes executarem na Sala de Programação, finalize na última linha com `---DISPATCH---{{\"project\": \"...\", \"prompt\": \"...\"}}`."
             )
             rep_txt, used_m = await asyncio.to_thread(
                 _invoke_llm_sync, full_prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "rapida"
             )
             if used_m == "erro" or not rep_txt:
                 rep_txt = "Estou online, Eduardo! O motor principal oscilou agora — tente reenviar em 5 segundos."
-            _append_ceo_hist("assistant", rep_txt)
-            return {"ok": True, "reply": rep_txt, "dispatch": None, "decision_card": None, "model": used_m}
+            disp = None
+            m_disp = re.search(r"---DISPATCH---\s*(\{[\s\S]*?\})\s*$", rep_txt)
+            if m_disp:
+                try:
+                    cand = json.loads(m_disp.group(1))
+                    if isinstance(cand, dict) and cand.get("prompt"):
+                        disp = {
+                            "project": str(cand.get("project") or "Assessor-Studio").strip(),
+                            "prompt": str(cand.get("prompt") or "").strip(),
+                        }
+                except Exception:
+                    disp = None
+                rep_txt = rep_txt[:m_disp.start()].strip()
+            _append_ceo_hist("assistant", rep_txt, disp)
+            return {"ok": True, "reply": rep_txt, "dispatch": disp, "decision_card": None, "model": used_m}
         except Exception as exc:
             return {"ok": False, "reply": f"Falha temporária no motor do CEO: {exc}", "dispatch": None}
     try:

@@ -2045,6 +2045,18 @@
             };
             el.appendChild(rb);
           }
+          if (m.dispatch && m.dispatch.prompt) {
+            const db = document.createElement('button');
+            db.type = 'button';
+            db.textContent = `🚀 Despachar para ${m.dispatch.project || 'Programação'} (0% → 100%)`;
+            db.style.cssText = 'margin-top:8px;display:block;padding:8px 14px;border:0;border-radius:999px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;';
+            db.onclick = () => {
+              showOfficeView();
+              if (m.dispatch.project) selectProject(m.dispatch.project);
+              sendMsg(m.dispatch.prompt, { confirmedProject: true });
+            };
+            el.appendChild(db);
+          }
           appendCeoCopyIcon(el, m.content || '');
           box.appendChild(el);
         });
@@ -2323,6 +2335,18 @@
               if (inp) { inp.value = `Engenheiro Reverso: analise o print ${m.dispatch.reverse_file}, extraia qualquer link/estilo visual e gere o blueprint para recriarmos na Connect.`; sendCeoMsg(); }
             };
             el.appendChild(rb);
+          }
+          if (m.dispatch && m.dispatch.prompt) {
+            const db = document.createElement('button');
+            db.type = 'button';
+            db.textContent = `🚀 Despachar para ${m.dispatch.project || 'Programação'} (0% → 100%)`;
+            db.style.cssText = 'margin-top:8px;display:block;padding:8px 14px;border:0;border-radius:999px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;';
+            db.onclick = () => {
+              showOfficeView();
+              if (m.dispatch.project) selectProject(m.dispatch.project);
+              sendMsg(m.dispatch.prompt, { confirmedProject: true });
+            };
+            el.appendChild(db);
           }
           appendCeoCopyIcon(el, m.content || '');
           box.appendChild(el);

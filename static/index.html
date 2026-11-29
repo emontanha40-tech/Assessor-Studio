@@ -972,7 +972,7 @@
       </div>
 
       <!-- Botão Atualizar Página (PWA / Mobile) -->
-      <button class="menu-btn" id="refreshPageBtn" onclick="window.location.reload()" title="Atualizar Página" aria-label="Atualizar Página">
+      <button class="menu-btn" id="refreshPageBtn" onclick="refreshCurrentView()" title="Atualizar Ambiente Atual" aria-label="Atualizar Ambiente Atual">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
       </button>
 
@@ -3315,13 +3315,31 @@
       }
     }
 
+    function refreshCurrentView() {
+      try {
+        const active = document.querySelector('.view.active');
+        if (active && active.id) sessionStorage.setItem('assessor_return_view', active.id);
+      } catch {}
+      window.location.reload();
+    }
+
     async function checkAuth() {
       const r = await fetch('/api/me');
       if (r.ok) {
         const d = await r.json();
         document.getElementById('userName').textContent = d.name;
         document.getElementById('loginOverlay').style.display = 'none';
-        showOfficeView();
+        let retView = '';
+        try {
+          retView = sessionStorage.getItem('assessor_return_view') || '';
+          sessionStorage.removeItem('assessor_return_view');
+        } catch {}
+        if (retView === 'view-ceo') await showCeoView();
+        else if (retView === 'view-repos') showReposView();
+        else if (retView === 'view-brain') showBrainView();
+        else if (retView === 'view-prof') showProfView();
+        else if (retView === 'view-agents') showAgentsView();
+        else showOfficeView();
         updateAssistBtn();
         updateMenuLabels();
         try { currentProject = localStorage.getItem('assessor_last_project') || ''; } catch {}

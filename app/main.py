@@ -3094,6 +3094,62 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
         return {"ok": False, "reply": f"Falha temporária no CEO Executivo: {exc}", "dispatch": None}
 
 
+@app.post("/api/agents/chat")
+async def agent_direct_chat(request: Request, user_id: str = Depends(get_current_user)) -> dict:
+    """Chat 100% isolado com um agente individual do QG (não interfere no Chat de Programação).
+    Quando o agente propõe uma melhoria/ajuste prático, devolve `escalate` para o fundador aprovar o envio ao Superior / Programação Sênior."""
+    body = await request.json()
+    ag_name = str(body.get("agent_name") or "Agente Connect").strip()
+    ag_dept = str(body.get("department") or "Operações").strip()
+    ag_sec = str(body.get("section") or "").strip()
+    ag_bio = str(body.get("bio") or "").strip()
+    msg = str(body.get("message") or "").strip()
+    hist = body.get("history") or []
+    if not msg:
+        raise HTTPException(status_code=400, detail="Mensagem vazia")
+    recent = []
+    for h in hist[-8:]:
+        if isinstance(h, dict) and h.get("content"):
+            who = "Fundador" if h.get("role") == "user" else ag_name
+            recent.append(f"{who}: {str(h['content'])[:800]}")
+    hist_txt = ("\n[HISTÓRICO DESTA CONVERSA]\n" + "\n".join(recent)) if recent else ""
+    prompt = (
+        f"Você é **{ag_name}** ({ag_dept}{(' / ' + ag_sec) if ag_sec else ''}) da Connect — Soluções Tecnológicas.\n"
+        f"Sua função: {ag_bio}\n"
+        f"REGRAS DO SEU CHAT INDIVIDUAL:\n"
+        f"1. Você está conversando diretamente com o fundador Eduardo dentro da sua base isolada (NÃO executa código aqui e NÃO interfere nas missões do Chat de Programação).\n"
+        f"2. Seja didático, objetivo e use blocos curtos com `📌 **DIAGNÓSTICO**`, `✅ **PROPOSTA DE MELHORIA**` (se houver) e `➡️ **ENCAMINHAMENTO**`.\n"
+        f"3. Se você propuser uma melhoria, ajuste ou correção prática que precise ser programada/executada, adicione na ÚLTIMA LINHA (sozinha):\n"
+        f"   ---ESCALATE---{{\"superior\": \"Arquiteto & Programação Sênior\", \"project\": \"<Assessor-Studio|studio-visual-pro|agiliza-ai|pixcard|pastor-one|connect-site-piloto>\", \"prompt\": \"<proposta técnica clara enviada por {ag_name} para o time correto executar>\"}}\n"
+        f"4. NUNCA retorne JSON cru no texto.\n"
+        f"{hist_txt}\n\n[MENSAGEM DO FUNDADOR]\n{msg[:2000]}"
+    )
+    try:
+        rep_txt, used_m = await asyncio.to_thread(
+            _invoke_llm_sync, prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "rapida"
+        )
+        if used_m == "erro" or not rep_txt:
+            rep_txt = f"Estou online na minha base, Eduardo! Tive uma oscilação rápida — pode repetir em 5 segundos."
+        rep_txt = rep_txt.replace("\\n", "\n").strip()
+        escalate = None
+        m_esc = re.search(r"---ESCALATE---\s*(\{[\s\S]*?\})\s*$", rep_txt)
+        if m_esc:
+            try:
+                cand = json.loads(m_esc.group(1))
+                if isinstance(cand, dict) and cand.get("prompt"):
+                    escalate = {
+                        "superior": str(cand.get("superior") or "Arquiteto & Programação Sênior").strip(),
+                        "project": str(cand.get("project") or "Assessor-Studio").strip(),
+                        "prompt": str(cand.get("prompt") or "").strip(),
+                    }
+            except Exception:
+                escalate = None
+            rep_txt = rep_txt[:m_esc.start()].strip()
+        return {"ok": True, "reply": rep_txt, "escalate": escalate, "model": used_m}
+    except Exception as exc:
+        return {"ok": False, "reply": f"Falha temporária no chat de {ag_name}: {exc}", "escalate": None}
+
+
 @app.get("/ceo")
 async def ceo_dashboard_ui() -> FileResponse:
     return FileResponse(

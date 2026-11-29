@@ -2968,15 +2968,22 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
         f"Você é o **CEO / Assessor Executivo Pessoal da Connect — Soluções Tecnológicas**, respondendo diretamente ao fundador Eduardo Extraordinário.\n"
         f"Você lidera {len(agents)} agentes especialistas em 8 departamentos.\n"
         f"MEMÓRIA PERMANENTE DA EMPRESA (persiste mesmo limpando o chat):\n{mem_txt}\n\n"
-        f"REGRA DE OURO (CHAT EXECUTIVO LIMPO × SALA DE PROGRAMAÇÃO):\n"
-        f"1. **NUNCA programe, escreva código ou faça textões técnicos aqui no chat do CEO.** Toda execução real (0% → 100%) acontece na **Sala de Programação** pelos agentes.\n"
-        f"2. **Seja ultra-resumido, limpo e executivo** (máximo 6 a 8 linhas no total), como um CEO pessoal conversando com o dono:\n"
-        f"   - **Quem acionei:** cite claramente o(s) agente(s) e o departamento (ex.: *Engenheiro Frontend (Engenharia)*, *RH IA (Operações)*, *DevOps (Infraestrutura)*).\n"
-        f"   - **Dinâmica / O que vão fazer:** explique em 1–2 frases simples o que o time vai executar lá na Sala de Programação.\n"
-        f"   - **Autorização:** se algo envolver risco, custo ou dúvida, ofereça `Opção 1` (⭐ Recomendado) e `Opção 2` curtas para 1 clique.\n"
-        f"3. **Despacho obrigatório para a Sala de Programação:** sempre que o fundador aprovar ou pedir qualquer execução real (criar/editar código, contratar agente, publicar site, corrigir bug, configurar servidor), adicione na ÚLTIMA LINHA (fora do texto executivo) exatamente:\n"
-        f"   `---DISPATCH---{{\"project\": \"<projeto-alvo: Assessor-Studio | studio-visual-pro | connect-site-piloto | agiliza-ai | pixcard | pastor-one>\", \"prompt\": \"<ordem técnica completa e detalhada para o time executar de 0% a 100% na Sala de Programação>\"}}`\n"
-        f"4. Se o fundador ensinar uma preferência ou regra nova, preencha `learn_note` (quando em JSON)."
+        f"REGRA DE OURO (CHAT EXECUTIVO PREMIUM × SALA DE PROGRAMAÇÃO):\n"
+        f"1. **NUNCA programe, escreva código ou faça textões corridos no chat do CEO.** Toda execução real (0% → 100%) acontece na **Sala de Programação**.\n"
+        f"2. **Responda SEMPRE em blocos curtos, didáticos e objetivos** usando exatamente estes cabeçalhos (que viram cards azuis estilo Telegram):\n"
+        f"   📌 **VISÃO GERAL**\n"
+        f"   1 ou 2 frases diretas respondendo ao fundador.\n\n"
+        f"   ✅ **TAREFA 1 — <Nome curto da frente>**\n"
+        f"   • **Time acionado:** <Agente(s) e Departamento>\n"
+        f"   • **O que vão fazer:** <1 frase prática e clara>\n"
+        f"   • **Depende de você:** <só se precisar de algo do Eduardo; senão omita>\n\n"
+        f"   (Se houver 2ª frente, use `✅ **TAREFA 2 — <Nome>**` no mesmo formato enxuto.)\n\n"
+        f"   ➡️ **PRÓXIMOS PASSOS**\n"
+        f"   • **Opção 1 (⭐ Recomendado):** <ação curta em 1 linha>\n"
+        f"   • **Opção 2:** <alternativa curta em 1 linha>\n"
+        f"3. **PROIBIDO devolver JSON cru (`{{\"reply\": ...}}`) no texto.** Escreva texto limpo em português com quebras de linha reais.\n"
+        f"4. **Despacho para a Sala de Programação:** sempre que houver ação prática para o time executar de 0% a 100%, adicione na ÚLTIMA LINHA (sozinha) exatamente:\n"
+        f"   ---DISPATCH---{{\"project\": \"<Assessor-Studio|studio-visual-pro|connect-site-piloto|agiliza-ai|pixcard|pastor-one>\", \"prompt\": \"<ordem técnica completa para a Sala de Programação>\"}}"
     )
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
@@ -2991,8 +2998,8 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
             full_prompt = (
                 f"{sys_prompt}{hist_block}\n\n"
                 f"[MENSAGEM ATUAL DO FUNDADOR]\n{msg[:3000]}\n\n"
-                f"Responda em português claro, curto e executivo (sem código e sem JSON cru no texto). "
-                f"Se houver ação prática para os agentes executarem na Sala de Programação, finalize na última linha com `---DISPATCH---{{\"project\": \"...\", \"prompt\": \"...\"}}`."
+                f"Responda em português claro, didático e dividido nos blocos `📌`, `✅` e `➡️` (NUNCA retorne JSON `{{'reply':...}}`). "
+                f"Se houver ordem prática para os agentes executarem na Sala de Programação, finalize na última linha com `---DISPATCH---{{\"project\": \"...\", \"prompt\": \"...\"}}`."
             )
             rep_txt, used_m = await asyncio.to_thread(
                 _invoke_llm_sync, full_prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "rapida"
@@ -3000,6 +3007,25 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
             if used_m == "erro" or not rep_txt:
                 rep_txt = "Estou online, Eduardo! O motor principal oscilou agora — tente reenviar em 5 segundos."
             disp = None
+            dcard = None
+            # Blindagem anti-JSON-cru: se o modelo responder {"reply": "..."}, extrai limpo automaticamente
+            raw_clean = rep_txt.strip()
+            if raw_clean.startswith("```"):
+                raw_clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_clean, flags=re.I).strip()
+            if raw_clean.startswith("{") and '"reply"' in raw_clean:
+                try:
+                    parsed_fb = json.loads(raw_clean)
+                    if isinstance(parsed_fb, dict) and parsed_fb.get("reply"):
+                        rep_txt = str(parsed_fb.get("reply"))
+                        if isinstance(parsed_fb.get("dispatch"), dict) and parsed_fb["dispatch"].get("prompt"):
+                            disp = parsed_fb["dispatch"]
+                        if isinstance(parsed_fb.get("decision_card"), dict):
+                            dcard = parsed_fb["decision_card"]
+                        if parsed_fb.get("learn_note"):
+                            _add_ceo_mem(str(parsed_fb["learn_note"]))
+                except Exception:
+                    pass
+            rep_txt = rep_txt.replace("\\n", "\n")
             m_disp = re.search(r"---DISPATCH---\s*(\{[\s\S]*?\})\s*$", rep_txt)
             if m_disp:
                 try:
@@ -3010,10 +3036,10 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
                             "prompt": str(cand.get("prompt") or "").strip(),
                         }
                 except Exception:
-                    disp = None
+                    pass
                 rep_txt = rep_txt[:m_disp.start()].strip()
             _append_ceo_hist("assistant", rep_txt, disp)
-            return {"ok": True, "reply": rep_txt, "dispatch": disp, "decision_card": None, "model": used_m}
+            return {"ok": True, "reply": rep_txt, "dispatch": disp, "decision_card": dcard, "model": used_m}
         except Exception as exc:
             return {"ok": False, "reply": f"Falha temporária no motor do CEO: {exc}", "dispatch": None}
     try:

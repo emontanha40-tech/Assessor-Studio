@@ -4024,14 +4024,29 @@
     }
 
     function formatBotHtml(text) {
-      const lines = String(text || '').split(/\r?\n/);
+      let cleanText = String(text || '').trim();
+      // Blindagem no front para mensagens antigas salvas com {"reply": "..."}
+      if (cleanText.startsWith('{') && cleanText.includes('"reply"')) {
+        try {
+          const parsed = JSON.parse(cleanText);
+          if (parsed && typeof parsed.reply === 'string') cleanText = parsed.reply;
+        } catch {
+          const m = cleanText.match(/"reply"\s*:\s*"([\s\S]*?)(?:"\s*,\s*"|"\s*\})/);
+          if (m) cleanText = m[1];
+        }
+      }
+      cleanText = cleanText.replace(/\\n/g, '\n').replace(/\\"/g, '"');
+      const lines = cleanText.split(/\r?\n/);
       const out = [];
+      let inCard = false;
+      const closeCard = () => { if (inCard) { out.push('</div></div>'); inCard = false; } };
       for (const raw of lines) {
         const line = raw.trim();
-        if (!line) continue;
+        if (!line || line === '---') continue;
         // Markdown Image / Screenshot (![Legenda](url))
         const imgMatch = line.match(/^!\[(.*?)\]\((.*?)\)$/);
         if (imgMatch) {
+          closeCard();
           const cap = escapeHtml(imgMatch[1]);
           const src = escapeHtml(imgMatch[2]);
           out.push(`
@@ -4042,40 +4057,38 @@
           `);
           continue;
         }
-        // Cabeçalhos de seção sofisticados com ícones SVG minimalistas (sem emojis de desenho)
+        // Cabeçalhos de seção ou tarefas numeradas -> Cards Premium Clean Azuis (estilo Telegram)
         const secMatch = line.match(/^(?:###+\s*)?(📌|✅|➡️|➡|⚠️|⚠|💡|🧪|🧭|🔄|⏳)\s*(.+)$/);
-        if (secMatch && (line.length < 75 || line.startsWith('#') || /\*\*/.test(secMatch[2]) || /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ\s/]+$/.test(secMatch[2].replace(/\*/g, '')))) {
-          const ico = secMatch[1];
-          const title = secMatch[2].replace(/\*\*/g, '').replace(/:$/, '').trim();
-          let cls = '';
-          let svgIco = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+        const taskNumMatch = !secMatch && line.match(/^(?:\*\*)?(\d+)\)\s+(.+?)(?:\*\*)?$/);
+        if ((secMatch && (line.length < 95 || line.startsWith('#') || /\*\*/.test(secMatch[2]) || /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9\s/—–-]+$/.test(secMatch[2].replace(/\*/g, '')))) || (taskNumMatch && line.length < 95)) {
+          closeCard();
+          const ico = secMatch ? secMatch[1] : '✅';
+          const title = (secMatch ? secMatch[2] : `${taskNumMatch[1]}. ${taskNumMatch[2]}`).replace(/\*\*/g, '').replace(/:$/, '').trim();
+          let svgIco = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
           if (ico === '📌' || ico === '🧭') {
-            cls = 'sec-status';
-            svgIco = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>';
+            svgIco = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/></svg>';
           } else if (ico === '✅' || ico === '🧪') {
-            cls = 'sec-done';
-            svgIco = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+            svgIco = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
           } else if (ico === '➡️' || ico === '➡' || ico === '🔄') {
-            cls = 'sec-next';
-            svgIco = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+            svgIco = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
           } else if (ico === '⚠️' || ico === '⚠') {
-            cls = 'sec-warn';
-            svgIco = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+            svgIco = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
           } else if (ico === '💡' || ico === '⏳') {
-            cls = 'sec-tip';
-            svgIco = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>';
+            svgIco = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>';
           }
-          out.push(`<div class="sec-head ${cls}"><span style="display:inline-flex;align-items:center;">${svgIco}</span><span>${escapeHtml(title)}</span></div>`);
+          out.push(`<div class="tg-card" style="margin:8px 0;border:1px solid #dbeafe;border-radius:13px;background:#ffffff;overflow:hidden;box-shadow:0 1px 3px rgba(2,132,199,.06);"><div style="display:flex;align-items:center;gap:8px;padding:7px 11px;background:linear-gradient(90deg,#eff6ff 0%,#f0f9ff 100%);border-bottom:1px solid #e0f2fe;"><span style="width:22px;height:22px;border-radius:7px;background:#0284c7;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${svgIco}</span><span style="font-size:11.5px;font-weight:800;letter-spacing:.03em;color:#0369a1;text-transform:uppercase;">${escapeHtml(title)}</span></div><div style="padding:9px 11px;display:flex;flex-direction:column;gap:5px;">`);
+          inCard = true;
           continue;
         }
         // Tópicos com bullet (•, -, *)
         const bMatch = line.match(/^(?:•|-|\*)\s+(.+)$/);
         if (bMatch) {
-          out.push(`<div class="msg-bullet"><span class="msg-bullet-dot">•</span><span>${formatInlineMd(bMatch[1])}</span></div>`);
+          out.push(`<div class="msg-bullet" style="display:flex;align-items:flex-start;gap:7px;font-size:13px;line-height:1.45;color:#1e293b;"><span style="color:#0284c7;font-weight:900;flex-shrink:0;">•</span><span>${formatInlineMd(bMatch[1])}</span></div>`);
           continue;
         }
-        out.push(`<div class="msg-p">${formatInlineMd(line)}</div>`);
+        out.push(`<div class="msg-p" style="font-size:13px;line-height:1.48;color:#1e293b;">${formatInlineMd(line)}</div>`);
       }
+      closeCard();
       return out.join('').replace(/(?<!href=["']|src=["'])(https?:\/\/[^\s<)"']+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:#0284c7;text-decoration:underline;word-break:break-all;font-weight:600;">$1 ↗</a>');
     }
 

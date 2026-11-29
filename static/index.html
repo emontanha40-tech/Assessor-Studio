@@ -2251,19 +2251,22 @@
           b.appendChild(dc);
         }
         if (d.dispatch && d.dispatch.prompt) {
-          // Disparo REAL automático na Sala de Programação (0% -> 100%) para o fundador acompanhar ao vivo
+          // Disparo REAL automático na Sala de Programação (0% -> 100%) aguardando troca de projeto para não apagar o card
           const targetProj = d.dispatch.project || 'Assessor-Studio';
-          try {
-            if (targetProj) selectProject(targetProj);
-            sendMsg(d.dispatch.prompt, { confirmedProject: true });
-          } catch {}
+          (async () => {
+            try {
+              if (targetProj) await selectProject(targetProj);
+              await sendMsg(d.dispatch.prompt, { confirmedProject: true });
+            } catch {}
+          })();
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.textContent = `⚡ Missão rodando em ${targetProj} · Acompanhar (0% → 100%) ↗`;
           btn.style.cssText = 'margin-top:8px;display:block;padding:9px 14px;border:0;border-radius:999px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;box-shadow:0 2px 6px rgba(5,150,105,.25);';
-          btn.onclick = () => {
-            if (targetProj) selectProject(targetProj);
+          btn.onclick = async () => {
             showOfficeView();
+            if (targetProj && currentProject !== targetProj) await selectProject(targetProj);
+            await restoreActiveJob();
           };
           b.appendChild(btn);
         }
@@ -3331,10 +3334,10 @@
         connectWS();
         if (!window.__visBound) {
           window.__visBound = true;
-          document.addEventListener('visibilitychange', () => {
+          document.addEventListener('visibilitychange', async () => {
             if (document.visibilityState === 'visible') {
-              loadHistory();
-              restoreActiveJob();
+              await loadHistory();
+              await restoreActiveJob();
             }
           });
         }

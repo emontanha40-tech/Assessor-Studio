@@ -2250,14 +2250,19 @@
           b.appendChild(dc);
         }
         if (d.dispatch && d.dispatch.prompt) {
+          // Disparo REAL automático na Sala de Programação (0% -> 100%) para o fundador acompanhar ao vivo
+          const targetProj = d.dispatch.project || 'Assessor-Studio';
+          try {
+            if (targetProj) selectProject(targetProj);
+            sendMsg(d.dispatch.prompt, { confirmedProject: true });
+          } catch {}
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.textContent = `🚀 Despachar para ${d.dispatch.project || 'Engenharia'}`;
-          btn.style.cssText = 'margin-top:8px;display:block;padding:8px 14px;border:0;border-radius:999px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;';
+          btn.textContent = `⚡ Missão rodando em ${targetProj} · Acompanhar (0% → 100%) ↗`;
+          btn.style.cssText = 'margin-top:8px;display:block;padding:9px 14px;border:0;border-radius:999px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;box-shadow:0 2px 6px rgba(5,150,105,.25);';
           btn.onclick = () => {
+            if (targetProj) selectProject(targetProj);
             showOfficeView();
-            if (d.dispatch.project) selectProject(d.dispatch.project);
-            sendMsg(d.dispatch.prompt, { confirmedProject: true });
           };
           b.appendChild(btn);
         }

@@ -3038,6 +3038,29 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
                 except Exception:
                     pass
                 rep_txt = rep_txt[:m_disp.start()].strip()
+            # Fallback garantido: se o CEO disse que acionou/enviou ordem ao time mas omitiu ---DISPATCH---, cria automaticamente
+            if not disp:
+                low_rep = rep_txt.lower()
+                low_msg = msg.lower()
+                ceo_triggered = any(k in low_rep for k in ("time acionado", "ordem de execução", "acionei", "disparei", "enviei ao time", "mandei os agentes", "mandei o time"))
+                user_ordered = any(k in low_msg for k in ("pode", "faça", "faca", "execute", "dispare", "acione", "mande", "opção", "opcao", "autorizo", "crie", "corrija", "publique", "suba", "contrate"))
+                if ceo_triggered and user_ordered:
+                    combo = f"{low_msg} {low_rep}"
+                    proj_guess = "Assessor-Studio"
+                    for pname, keys in (
+                        ("agiliza-ai", ("agiliza",)),
+                        ("pixcard", ("pixcard", "asaas", "celcoin")),
+                        ("studio-visual-pro", ("studio visual", "studio-visual-pro", "svp")),
+                        ("pastor-one", ("pastor one", "pastor-one")),
+                        ("connect-site-piloto", ("connect-site", "site da connect", "site piloto")),
+                    ):
+                        if any(k in combo for k in keys):
+                            proj_guess = pname
+                            break
+                    disp = {
+                        "project": proj_guess,
+                        "prompt": f"[Ordem do CEO Executivo] Pedido do fundador: {msg[:600]}\nDiretriz do CEO: {rep_txt[:900]}",
+                    }
             _append_ceo_hist("assistant", rep_txt, disp)
             return {"ok": True, "reply": rep_txt, "dispatch": disp, "decision_card": dcard, "model": used_m}
         except Exception as exc:

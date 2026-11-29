@@ -216,7 +216,7 @@
     "role": "DevOps & Release Manager",
     "area": "Direção Geral",
     "level": "Principal",
-    "level_score": 99,
+    "level_score": 100,
     "avatar_bg": "linear-gradient(135deg,#0891b2,#164e63)",
     "avatar_initials": "PB",
     "summary": "Reinicia serviços com segurança, executa smoke tests reais em produção e notifica o app quando uma nova versão entra no ar.",

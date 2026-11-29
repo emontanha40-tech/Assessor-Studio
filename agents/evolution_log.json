@@ -269,7 +269,8 @@
     "new_skill": "Execução Síncrona & Validação Direta",
     "insight": "Baseado em 75 entregas e 8 interrupções: reforçar checagem síncrona com smoke test antes de encerrar o turno.",
     "score_delta": 2,
-    "status": "pendente"
+    "status": "aprovado",
+    "approved_at": "29/11 10:52 UTC"
   },
   {
     "id": "evo-1795799883787-seleto",
@@ -281,7 +282,8 @@
     "new_skill": "Otimização Preditiva de Cota",
     "insight": "Cruzar histórico compactado com tier de modelo para reduzir chamadas desnecessárias em tarefas simples.",
     "score_delta": 3,
-    "status": "pendente"
+    "status": "aprovado",
+    "approved_at": "29/11 10:52 UTC"
   },
   {
     "id": "evo-1795799883787-public",
@@ -293,7 +295,8 @@
     "new_skill": "Health-Check Pós-Restart Automático",
     "insight": "Aguardar porta HTTP ativa após reinício de serviço antes de confirmar deploy ao usuário.",
     "score_delta": 3,
-    "status": "pendente"
+    "status": "aprovado",
+    "approved_at": "29/11 10:52 UTC"
   },
   {
     "id": "evo-1795799883787-guardi",
@@ -305,6 +308,163 @@
     "new_skill": "Detecção Proativa de Lacunas de Agentes",
     "insight": "Em parceria RH + Controle de Qualidade (75 entregas / 8 alertas): mapear gargalos recorrentes entre todos os projetos e sinalizar quando criar um novo especialista.",
     "score_delta": 2,
-    "status": "pendente"
+    "status": "aprovado",
+    "approved_at": "29/11 10:52 UTC"
+  },
+  {
+    "id": "evo-1795949570265-assess",
+    "created_at": "29/11 10:52 UTC",
+    "from_id": "guardiao-qa",
+    "from_name": "Guardião QA",
+    "target_id": "assessor-senior",
+    "target_name": "Assessor Sênior",
+    "new_skill": "Execução Síncrona & Validação Direta",
+    "insight": "Baseado em 95 entregas e 12 interrupções: reforçar checagem síncrona com smoke test antes de encerrar o turno.",
+    "score_delta": 2,
+    "status": "aprovado",
+    "approved_at": "29/11 10:52 UTC"
+  },
+  {
+    "id": "evo-1795949570265-seleto",
+    "created_at": "29/11 10:52 UTC",
+    "from_id": "mentalista",
+    "from_name": "Mentalista",
+    "target_id": "seletor-ia",
+    "target_name": "AI Selector",
+    "new_skill": "Otimização Preditiva de Cota",
+    "insight": "Cruzar histórico compactado com tier de modelo para reduzir chamadas desnecessárias em tarefas simples.",
+    "score_delta": 3,
+    "status": "aprovado",
+    "approved_at": "29/11 10:52 UTC"
+  },
+  {
+    "id": "evo-1795949570265-public",
+    "created_at": "29/11 10:52 UTC",
+    "from_id": "assessor-senior",
+    "from_name": "Assessor Sênior",
+    "target_id": "publicador",
+    "target_name": "Publicador / Atualizador",
+    "new_skill": "Health-Check Pós-Restart Automático",
+    "insight": "Aguardar porta HTTP ativa após reinício de serviço antes de confirmar deploy ao usuário.",
+    "score_delta": 3,
+    "status": "aprovado",
+    "approved_at": "29/11 10:52 UTC"
+  },
+  {
+    "id": "evo-1795949570265-guardi",
+    "created_at": "29/11 10:52 UTC",
+    "from_id": "rh-agentes",
+    "from_name": "Head de RH & Talentos IA",
+    "target_id": "guardiao-qa",
+    "target_name": "Guardião QA",
+    "new_skill": "Detecção Proativa de Lacunas de Agentes",
+    "insight": "Em parceria RH + Controle de Qualidade (95 entregas / 12 alertas): mapear gargalos recorrentes entre todos os projetos e sinalizar quando criar um novo especialista.",
+    "score_delta": 2,
+    "status": "aprovado",
+    "approved_at": "29/11 10:52 UTC"
+  },
+  {
+    "id": "evo-1795949578454-assess",
+    "created_at": "29/11 10:52 UTC",
+    "from_id": "guardiao-qa",
+    "from_name": "Guardião QA",
+    "target_id": "assessor-senior",
+    "target_name": "Assessor Sênior",
+    "new_skill": "Execução Síncrona & Validação Direta",
+    "insight": "Baseado em 95 entregas e 12 interrupções: reforçar checagem síncrona com smoke test antes de encerrar o turno.",
+    "score_delta": 2,
+    "status": "aprovado",
+    "approved_at": "29/11 10:53 UTC"
+  },
+  {
+    "id": "evo-1795949578454-seleto",
+    "created_at": "29/11 10:52 UTC",
+    "from_id": "mentalista",
+    "from_name": "Mentalista",
+    "target_id": "seletor-ia",
+    "target_name": "AI Selector",
+    "new_skill": "Otimização Preditiva de Cota",
+    "insight": "Cruzar histórico compactado com tier de modelo para reduzir chamadas desnecessárias em tarefas simples.",
+    "score_delta": 3,
+    "status": "aprovado",
+    "approved_at": "29/11 10:53 UTC"
+  },
+  {
+    "id": "evo-1795949578454-public",
+    "created_at": "29/11 10:52 UTC",
+    "from_id": "assessor-senior",
+    "from_name": "Assessor Sênior",
+    "target_id": "publicador",
+    "target_name": "Publicador / Atualizador",
+    "new_skill": "Health-Check Pós-Restart Automático",
+    "insight": "Aguardar porta HTTP ativa após reinício de serviço antes de confirmar deploy ao usuário.",
+    "score_delta": 3,
+    "status": "aprovado",
+    "approved_at": "29/11 10:53 UTC"
+  },
+  {
+    "id": "evo-1795949578454-guardi",
+    "created_at": "29/11 10:52 UTC",
+    "from_id": "rh-agentes",
+    "from_name": "Head de RH & Talentos IA",
+    "target_id": "guardiao-qa",
+    "target_name": "Guardião QA",
+    "new_skill": "Detecção Proativa de Lacunas de Agentes",
+    "insight": "Em parceria RH + Controle de Qualidade (95 entregas / 12 alertas): mapear gargalos recorrentes entre todos os projetos e sinalizar quando criar um novo especialista.",
+    "score_delta": 2,
+    "status": "aprovado",
+    "approved_at": "29/11 10:53 UTC"
+  },
+  {
+    "id": "evo-1795949586830-assess",
+    "created_at": "29/11 10:53 UTC",
+    "from_id": "guardiao-qa",
+    "from_name": "Guardião QA",
+    "target_id": "assessor-senior",
+    "target_name": "Assessor Sênior",
+    "new_skill": "Execução Síncrona & Validação Direta",
+    "insight": "Baseado em 95 entregas e 12 interrupções: reforçar checagem síncrona com smoke test antes de encerrar o turno.",
+    "score_delta": 2,
+    "status": "aprovado",
+    "approved_at": "29/11 10:53 UTC"
+  },
+  {
+    "id": "evo-1795949586830-seleto",
+    "created_at": "29/11 10:53 UTC",
+    "from_id": "mentalista",
+    "from_name": "Mentalista",
+    "target_id": "seletor-ia",
+    "target_name": "AI Selector",
+    "new_skill": "Otimização Preditiva de Cota",
+    "insight": "Cruzar histórico compactado com tier de modelo para reduzir chamadas desnecessárias em tarefas simples.",
+    "score_delta": 3,
+    "status": "aprovado",
+    "approved_at": "29/11 10:53 UTC"
+  },
+  {
+    "id": "evo-1795949586830-public",
+    "created_at": "29/11 10:53 UTC",
+    "from_id": "assessor-senior",
+    "from_name": "Assessor Sênior",
+    "target_id": "publicador",
+    "target_name": "Publicador / Atualizador",
+    "new_skill": "Health-Check Pós-Restart Automático",
+    "insight": "Aguardar porta HTTP ativa após reinício de serviço antes de confirmar deploy ao usuário.",
+    "score_delta": 3,
+    "status": "aprovado",
+    "approved_at": "29/11 10:53 UTC"
+  },
+  {
+    "id": "evo-1795949586830-guardi",
+    "created_at": "29/11 10:53 UTC",
+    "from_id": "rh-agentes",
+    "from_name": "Head de RH & Talentos IA",
+    "target_id": "guardiao-qa",
+    "target_name": "Guardião QA",
+    "new_skill": "Detecção Proativa de Lacunas de Agentes",
+    "insight": "Em parceria RH + Controle de Qualidade (95 entregas / 12 alertas): mapear gargalos recorrentes entre todos os projetos e sinalizar quando criar um novo especialista.",
+    "score_delta": 2,
+    "status": "aprovado",
+    "approved_at": "29/11 10:53 UTC"
   }
 ]

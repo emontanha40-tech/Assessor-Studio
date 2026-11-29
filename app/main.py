@@ -929,7 +929,9 @@ def _run_llm_sync(
     agy_mode = "plan" if mode == "planejar" else None
     pref = (provider or "auto").strip().lower()
     allow_local = mode in ("orientar", "planejar") or tier == "local" or pref == "local"
-    dyn_timeout = 300 if (len(prompt) > 1200 or mode == "work") else 180
+    dyn_timeout = int(os.environ.get("STUDIO_LLM_TIMEOUT_LONG", "300")) if (len(prompt) > 1200 or mode == "work") else int(os.environ.get("STUDIO_LLM_TIMEOUT", "180"))
+    if "MODO NOTURNO" in prompt.upper():
+        dyn_timeout = max(dyn_timeout, int(os.environ.get("STUDIO_LLM_TIMEOUT_NIGHT", "900")))
     res = provedores.motor_llm.executar_roteado(
         prompt=prompt,
         tier=tier,
@@ -1637,9 +1639,96 @@ def _job_db_active(user_id: str) -> dict | None:
 _jobs_db_init()
 
 
-async def _run_chat_job(job_id: str, req: ChatReq, user_id: str) -> None:
+PROJECT_LOCKS: dict[str, asyncio.Lock] = {}
+JOB_HEARTBEAT_SECS = float(os.environ.get("STUDIO_JOB_HEARTBEAT_SECS", "15"))
+
+
+def _project_lock(project: str) -> asyncio.Lock:
+    """Mutex por projeto: impede dois jobs simultâneos no mesmo repositório (conflitos de worktree/merge)."""
+    key = project or "_global"
+    lock = PROJECT_LOCKS.get(key)
+    if lock is None:
+        lock = PROJECT_LOCKS[key] = asyncio.Lock()
+    return lock
+
+
+async def _run_with_project_lock(project: str, coro_factory, on_queued=None, on_acquired=None):
+    """Executa coro_factory sob mutex por projeto.
+    Se a task chamadora for cancelada enquanto uma thread/operação interna (ex.: asyncio.to_thread)
+    ainda roda, mantém o mutex retido até a execução interna concluir de fato, impedindo que o
+    próximo job altere o mesmo repositório em paralelo.
+    """
+    lock = _project_lock(project)
+    if lock.locked() and on_queued is not None:
+        on_queued()
+    await lock.acquire()
+    inner_task: asyncio.Task | None = None
+    handed_off = False
     try:
-        result = await _process_chat_pipeline(req, user_id, job_id=job_id)
+        if on_acquired is not None:
+            on_acquired()
+        inner_task = asyncio.create_task(coro_factory())
+        return await asyncio.shield(inner_task)
+    except asyncio.CancelledError:
+        if inner_task is not None and not inner_task.done():
+            handed_off = True
+
+            def _release_after_inner(t: asyncio.Task) -> None:
+                try:
+                    t.exception()
+                except (asyncio.CancelledError, Exception):
+                    pass
+                try:
+                    lock.release()
+                except RuntimeError:
+                    pass
+
+            inner_task.add_done_callback(_release_after_inner)
+        elif inner_task is not None and inner_task.done():
+            try:
+                inner_task.exception()
+            except (asyncio.CancelledError, Exception):
+                pass
+        raise
+    finally:
+        if not handed_off:
+            lock.release()
+
+
+async def _job_heartbeat(job_id: str, user_id: str, req_message: str) -> None:
+    """Atualiza updated_at/step_label em data/jobs.db enquanto o job roda (progresso real)."""
+    started = time.time()
+    while True:
+        await asyncio.sleep(JOB_HEARTBEAT_SECS)
+        j = CHAT_JOBS.get(job_id)
+        if not j or j.get("status") != "running":
+            return
+        label = j.get("step_label") or "Executando tarefa..."
+        _job_db_upsert(job_id, user_id, j.get("project", ""), req_message, "running", label, created_at=j.get("created_at"))
+        j["heartbeat_at"] = time.time()
+        j["elapsed_secs"] = int(time.time() - started)
+
+
+async def _run_chat_job(job_id: str, req: ChatReq, user_id: str) -> None:
+    hb: asyncio.Task | None = None
+    try:
+        proj = CHAT_JOBS.get(job_id, {}).get("project", "")
+        hb = asyncio.create_task(_job_heartbeat(job_id, user_id, req.message))
+
+        def _mark_queued() -> None:
+            qlabel = f"Na fila: aguardando outra tarefa em {proj or 'projeto'} terminar..."
+            CHAT_JOBS[job_id]["step_label"] = qlabel
+            _job_db_upsert(job_id, user_id, proj, req.message, "running", qlabel, created_at=CHAT_JOBS[job_id].get("created_at"))
+
+        def _mark_running() -> None:
+            CHAT_JOBS[job_id]["step_label"] = "Executando agora..."
+
+        result = await _run_with_project_lock(
+            proj,
+            lambda: _process_chat_pipeline(req, user_id, job_id=job_id),
+            on_queued=_mark_queued,
+            on_acquired=_mark_running,
+        )
         CHAT_JOBS[job_id].update({"status": "done", "result": result, "finished_at": time.time(), "step_label": "Concluído"})
         _job_db_upsert(job_id, user_id, CHAT_JOBS[job_id].get("project", ""), req.message, "done", "Concluído", result=result, created_at=CHAT_JOBS[job_id].get("created_at"))
         await hub.emit_chat_result(user_id, job_id, result)
@@ -1655,6 +1744,8 @@ async def _run_chat_job(job_id: str, req: ChatReq, user_id: str) -> None:
         _job_db_upsert(job_id, user_id, CHAT_JOBS[job_id].get("project", ""), req.message, "error", "Erro", error=err, created_at=CHAT_JOBS[job_id].get("created_at"))
         await hub.emit_chat_error(user_id, job_id, err)
     finally:
+        if hb:
+            hb.cancel()
         CHAT_JOB_TASKS.pop(job_id, None)
 
 
@@ -1703,11 +1794,11 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     texto = req.message.strip()
     if not texto:
         raise HTTPException(status_code=400, detail="Mensagem vazia")
+    ws_root = USERS[user_id]["workspace"]
+    detected_proj = _auto_detect_project(texto, ws_root, req.project)
     if req.async_mode:
         _prune_old_jobs()
         job_id = secrets.token_hex(6)
-        ws_root = USERS[user_id]["workspace"]
-        detected_proj = _auto_detect_project(texto, ws_root, req.project)
         eta_label, eta_secs = _estimate_task_eta(texto, detected_proj)
         now = time.time()
         CHAT_JOBS[job_id] = {
@@ -1724,7 +1815,10 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
         _job_db_upsert(job_id, user_id, detected_proj, texto, "running", f"Entendi seu pedido — executando agora ({eta_label})...", created_at=now)
         CHAT_JOB_TASKS[job_id] = asyncio.create_task(_run_chat_job(job_id, req, user_id))
         return {"ok": True, "async": True, "job_id": job_id, "project": detected_proj, "eta_label": eta_label, "eta_secs": eta_secs}
-    return await _process_chat_pipeline(req, user_id)
+    return await _run_with_project_lock(
+        detected_proj,
+        lambda: _process_chat_pipeline(req, user_id),
+    )
 
 
 @app.get("/api/chat/active")
@@ -2658,7 +2752,11 @@ class McpCallReq(BaseModel):
 
 @app.get("/api/mcp/tools")
 async def mcp_tools(user_id: str = Depends(get_current_user)) -> dict:
-    return {"tools": mcp_hub.listar_ferramentas()}
+    try:
+        from app import mcp_observability
+        return {"tools": mcp_observability.listar_ferramentas()}
+    except Exception:
+        return {"tools": mcp_hub.listar_ferramentas()}
 
 
 @app.post("/api/mcp/rpc")
@@ -2667,13 +2765,21 @@ async def mcp_rpc(request: Request, user_id: str = Depends(get_current_user)):
         body = await request.json()
     except Exception:
         return JSONResponse(mcp_server._err(None, -32700, "Parse error"))
-    res = await asyncio.to_thread(mcp_server.handle, body)
+    try:
+        from app import mcp_observability
+        res = await asyncio.to_thread(mcp_observability.handle_rpc, body)
+    except Exception:
+        res = await asyncio.to_thread(mcp_server.handle, body)
     return Response(status_code=202) if res is None else JSONResponse(res)
 
 
 @app.post("/api/mcp/call")
 async def mcp_call(req: McpCallReq, user_id: str = Depends(get_current_user)) -> dict:
-    return await asyncio.to_thread(mcp_hub.executar_ferramenta, req.tool, req.params)
+    try:
+        from app import mcp_observability
+        return await asyncio.to_thread(mcp_observability.executar_ferramenta, req.tool, req.params)
+    except Exception:
+        return await asyncio.to_thread(mcp_hub.executar_ferramenta, req.tool, req.params)
 
 
 @app.post("/api/decisao")

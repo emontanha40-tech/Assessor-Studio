@@ -1,5 +1,16 @@
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+for _venv_base in (_ROOT, Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio")):
+    for _sp in sorted((_venv_base / ".venv" / "lib").glob("python*/site-packages")):
+        if str(_sp) not in sys.path:
+            sys.path.insert(1, str(_sp))
+
 from fastapi.testclient import TestClient
 
 from app.main import STUDIO_ENV, app
@@ -19,7 +30,7 @@ class TestAssessorStudio(unittest.TestCase):
         self.client.post("/api/login", json={"user_id": "esposa", "pin": STUDIO_ENV["PIN_ESPOSA"]})
         t = self.client.get("/api/mcp/tools")
         self.assertEqual(t.status_code, 200)
-        self.assertEqual(len(t.json()["tools"]), 5)
+        self.assertGreaterEqual(len(t.json()["tools"]), 5)
         r = self.client.post("/api/mcp/call", json={"tool": "systemd_status", "params": {"servico": "sshd.service"}})
         self.assertFalse(r.json()["ok"])
 

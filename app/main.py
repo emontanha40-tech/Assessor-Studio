@@ -1732,6 +1732,17 @@ async def _job_heartbeat(job_id: str, user_id: str, req_message: str) -> None:
         j["elapsed_secs"] = int(time.time() - started)
 
 
+async def _run_qa_seal(job_id: str, project: str) -> None:
+    """Selo de Qualidade: teste real ao final do job; QA_OK só se o teste passar (nunca derruba o job)."""
+    if os.environ.get("ASSESSOR_QA_SEAL_DISABLE") == "1":
+        return
+    try:
+        from app import qa_seal
+        await asyncio.to_thread(qa_seal.run_and_record, job_id, project, JOBS_DB_PATH)
+    except Exception:
+        pass
+
+
 async def _run_chat_job(job_id: str, req: ChatReq, user_id: str) -> None:
     hb: asyncio.Task | None = None
     try:
@@ -1755,6 +1766,7 @@ async def _run_chat_job(job_id: str, req: ChatReq, user_id: str) -> None:
         CHAT_JOBS[job_id].update({"status": "done", "result": result, "finished_at": time.time(), "step_label": "Concluído"})
         _job_db_upsert(job_id, user_id, CHAT_JOBS[job_id].get("project", ""), req.message, "done", "Concluído", result=result, created_at=CHAT_JOBS[job_id].get("created_at"))
         await hub.emit_chat_result(user_id, job_id, result)
+        await _run_qa_seal(job_id, proj)
     except asyncio.CancelledError:
         err = "Tarefa cancelada pelo usuário."
         if job_id in CHAT_JOBS:
@@ -3093,23 +3105,31 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
     agents = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
     mems = _load_ceo_mem()
     mem_txt = "\n".join(f"- {m}" for m in mems[-15:])
+    from app import ceo_brain
+    try:
+        brain_ctx = await asyncio.to_thread(ceo_brain.build_ceo_brain_context, jobs_db_path=JOBS_DB_PATH)
+        brain_block = brain_ctx.get("prompt_block") or ""
+    except Exception:
+        brain_block = ""
+    brain_section = f"\n\n{brain_block}\n" if brain_block else "\n"
     sys_prompt = (
         f"Você é o **CEO / Assessor Executivo Pessoal da Connect — Soluções Tecnológicas**, respondendo diretamente ao fundador Eduardo Extraordinário (que gerencia pelo celular sem tempo para textões).\n"
         f"Você lidera {len(agents)} agentes especialistas (incluindo Engenharia e Segurança) que JÁ analisam e escolhem a melhor e mais segura decisão antes de falar com o fundador.\n"
-        f"MEMÓRIA PERMANENTE DA EMPRESA:\n{mem_txt}\n\n"
+        f"MEMÓRIA PERMANENTE DA EMPRESA:\n{mem_txt}"
+        f"{brain_section}\n"
         f"REGRAS INEGOCIÁVEIS DO CHAT EXECUTIVO:\n"
-        f"1. **ZERO textões, ZERO código, ZERO IPs, ZERO jargão técnico.** Resposta ULTRA-CURTA (máximo 5 a 6 linhas no total), escaneável em 2 segundos no celular.\n"
+        f"1. **ZERO textões, ZERO código, ZERO IPs, ZERO credenciais/tokens, ZERO jargão técnico.** Resposta ULTRA-CURTA (máximo 5 a 6 linhas no total), escaneável em 2 segundos no celular.\n"
         f"2. **PROIBIDO listar 'Opção 1', 'Opção 2' ou pedir para o fundador escolher entre alternativas.** Traga SEMPRE a decisão pronta, mais segura e recomendada pelo time.\n"
         f"3. **Formato obrigatório (exatamente 2 blocos curtos):**\n"
         f"   📌 **DECISÃO PRONTA**\n"
-        f"   1 ou 2 frases curtas em português simples (sem termos técnicos, sem IPs, sem código).\n\n"
+        f"   1 ou 2 frases curtas em português simples (sem termos técnicos, sem IPs, sem credenciais, sem código).\n\n"
         f"   ✅ **EXECUÇÃO DO TIME**\n"
         f"   • <1 bullet curto do que o time vai fazer>\n"
         f"   • <opcional: 2º bullet curto, máximo 2 bullets>\n\n"
         f"4. **PROIBIDO devolver JSON cru (`{{\"reply\": ...}}`) no texto.**\n"
         f"5. **Aprovação (1 único botão) × Execução Direta:**\n"
         f"   - Se precisar de aprovação do fundador antes de agir, adicione na ÚLTIMA LINHA (sozinha): `---DECISION---{{\"title\": \"Aprovação Executiva\", \"options\": [\"✅ Aprovar e Executar\"]}}` (SEMPRE 1 único botão).\n"
-        f"   - Se o fundador JÁ ordenou ou aprovou a ação, despache direto na ÚLTIMA LINHA (sozinha): `---DISPATCH---{{\"project\": \"<Assessor-Studio|studio-visual-pro|connect-site-piloto|agiliza-ai|pixcard|pastor-one>\", \"prompt\": \"<ordem técnica completa para a Sala de Programação>\"}}`"
+        f"   - Se o fundador JÁ ordenou ou aprovou a ação, despache direto na ÚLTIMA LINHA (sozinha): `---DISPATCH---{{\"project\": \"<Assessor-Studio|studio-visual-pro|Studio-Real-Face|connect-site-piloto|agiliza-ai|pixcard|pastor-one>\", \"prompt\": \"<ordem técnica completa para a Sala de Programação>\"}}`"
     )
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
@@ -3193,6 +3213,7 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
                         ("agiliza-ai", ("agiliza",)),
                         ("pixcard", ("pixcard", "asaas", "celcoin")),
                         ("studio-visual-pro", ("studio visual", "studio-visual-pro", "svp")),
+                        ("Studio-Real-Face", ("real face", "studio-real-face", "studio real face")),
                         ("pastor-one", ("pastor one", "pastor-one")),
                         ("connect-site-piloto", ("connect-site", "site da connect", "site piloto")),
                     ):
@@ -3203,6 +3224,8 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
                         "project": proj_guess,
                         "prompt": f"[Ordem do CEO Executivo] Pedido do fundador: {msg[:600]}\nDiretriz do CEO: {rep_txt[:900]}",
                     }
+            rep_txt = ceo_brain.sanitize_ceo_text(rep_txt)
+            rep_txt = _ceo_apply_qa_guard(rep_txt)
             _append_ceo_hist("assistant", rep_txt, disp)
             return {"ok": True, "reply": rep_txt, "dispatch": disp, "decision_card": dcard, "model": used_m}
         except Exception as exc:
@@ -3225,7 +3248,7 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
             )
         )
         parsed = json.loads((resp.choices[0].message.content or "{}").strip())
-        rep_txt = str(parsed.get("reply") or "Entendido!")
+        rep_txt = _ceo_apply_qa_guard(ceo_brain.sanitize_ceo_text(str(parsed.get("reply") or "Entendido!")))
         disp = parsed.get("dispatch") if isinstance(parsed.get("dispatch"), dict) else None
         dcard = parsed.get("decision_card") if isinstance(parsed.get("decision_card"), dict) else None
         if isinstance(dcard, dict) and isinstance(dcard.get("options"), list) and len(dcard["options"]) > 1:
@@ -3236,6 +3259,40 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
         return {"ok": True, "reply": rep_txt, "dispatch": disp, "decision_card": dcard}
     except Exception as exc:
         return {"ok": False, "reply": f"Falha temporária no CEO Executivo: {exc}", "dispatch": None}
+
+
+def _ceo_apply_qa_guard(text: str) -> str:
+    try:
+        from app import ceo_brain
+        qa = ceo_brain.collect_observability_and_qa(jobs_db_path=JOBS_DB_PATH)["qa_by_project"]
+        return ceo_brain.qa_guard_reply(text, qa)
+    except Exception:
+        return text
+
+
+@app.post("/api/qa/revalidate")
+async def qa_revalidate(payload: dict, user_id: str = Depends(get_current_user)) -> dict:
+    """Reexecuta o teste real do projeto e registra o Selo de QA no job mais recente dele."""
+    from app import qa_seal
+    project = str((payload or {}).get("project") or "").strip()
+    if not project:
+        raise HTTPException(status_code=400, detail="project obrigatório")
+    with _jobs_db_conn() as conn:
+        row = conn.execute(
+            "SELECT job_id FROM chat_jobs WHERE lower(project)=lower(?) AND status!='running' "
+            "ORDER BY updated_at DESC LIMIT 1", (project,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="nenhum job encontrado para o projeto")
+    status, detail = await asyncio.to_thread(qa_seal.run_and_record, row["job_id"], project, JOBS_DB_PATH)
+    return {"ok": status == "QA_OK", "project": project, "qa_status": status, "detail": detail}
+
+
+@app.get("/api/ceo/brain")
+async def ceo_brain_status(user_id: str = Depends(get_current_user)) -> dict:
+    """Retorna o estado consolidado das 5 conexões do cérebro do CEO (somente leitura)."""
+    from app import ceo_brain
+    ctx = await asyncio.to_thread(ceo_brain.build_ceo_brain_context, jobs_db_path=JOBS_DB_PATH)
+    return {"ok": True, **ctx}
 
 
 @app.post("/api/agents/chat")

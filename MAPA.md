@@ -17,3 +17,5 @@
 ## Regra de Contexto Isolado
 - Trabalhe **estritamente dentro desta pasta** (consumindo `Assessor-Programacao` como biblioteca).
 - Leia primeiro `MAPA.md` e `STATUS_ATUAL.md`.
+- `app/qa_seal.py` — Selo de Qualidade: teste real ao fim de cada job (QA_OK / QA_ALERTA / QA_PENDENTE_OU_ERRO) em `qa_seals`; usado por `app/ceo_brain.py`
+- `app/ceo_brain.py` — Cérebro do CEO (5 conexões + Selo de QA por projeto)

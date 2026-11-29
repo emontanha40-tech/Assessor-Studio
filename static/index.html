@@ -2235,16 +2235,16 @@
           b.appendChild(document.createElement('br'));
           b.appendChild(ab);
         }
-        // Card de Decisão Sensível (anti-impulso)
+        // Card de Decisão Pronta (1 único botão de aprovação executiva)
         if (d.decision_card && Array.isArray(d.decision_card.options) && d.decision_card.options.length) {
           const dc = document.createElement('div');
           dc.style.cssText = 'margin-top:10px;padding:10px;border-radius:12px;background:#fffbeb;border:1px solid #fcd34d;display:flex;flex-direction:column;gap:6px;';
-          dc.innerHTML = `<div style="font-size:11.5px;font-weight:800;color:#92400e;">🛡️ ${escapeHtml(d.decision_card.title || 'Confirme sua decisão')}</div>`;
-          d.decision_card.options.forEach(opt => {
+          dc.innerHTML = `<div style="font-size:11.5px;font-weight:800;color:#92400e;">🛡️ ${escapeHtml(d.decision_card.title || 'Aprovação Executiva')}</div>`;
+          d.decision_card.options.slice(0, 1).forEach(opt => {
             const ob = document.createElement('button');
             ob.type = 'button';
             ob.textContent = opt;
-            ob.style.cssText = 'text-align:left;padding:7px 10px;border-radius:8px;border:1px solid #fde68a;background:#fff;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;';
+            ob.style.cssText = 'text-align:center;padding:9px 14px;border-radius:10px;border:0;background:#0284c7;color:#fff;font-size:12.5px;font-weight:800;cursor:pointer;box-shadow:0 2px 6px rgba(2,132,199,.25);';
             ob.onclick = () => { inp.value = opt; sendCeoMsg(); };
             dc.appendChild(ob);
           });
@@ -4181,7 +4181,10 @@
         out.push(`<div class="msg-p" style="font-size:13px;line-height:1.48;color:#1e293b;">${formatInlineMd(line)}</div>`);
       }
       closeCard();
-      return out.join('').replace(/(?<!href=["']|src=["'])(https?:\/\/[^\s<)"']+)/g, '<a href="$1" target="_blank" rel="noopener" style="color:#0284c7;text-decoration:underline;word-break:break-all;font-weight:600;">$1 ↗</a>');
+      return out.join('').replace(/(<a\b[^>]*>[\s\S]*?<\/a>|<[^>]+>)|(https?:\/\/[^\s<)"']+)/gi, (m, tag, url) => {
+        if (tag) return tag;
+        return `<a href="${url}" target="_blank" rel="noopener" style="color:#0284c7;text-decoration:underline;word-break:break-all;font-weight:600;">${url} ↗</a>`;
+      });
     }
 
     function addMsg(text, who, meta = '') {
@@ -4191,7 +4194,8 @@
       if (who === 'bot') {
         const bodyNoFooter = String(text || '').split('Otimização Automática')[0].toLowerCase();
         let agKey = 'programador', agName = 'Assessor Sênior', agRole = 'Engenharia';
-        if (bodyNoFooter.includes('guardião') || bodyNoFooter.includes('auditoria')) { agKey = 'guardiao'; agName = 'Guardião QA'; agRole = 'Segurança'; }
+        if (String(meta || '').includes('Briefing da Missão') || bodyNoFooter.includes('missão em execução')) { agKey = 'arquiteto'; agName = 'Briefing da Missão'; agRole = 'Plano ao Vivo'; }
+        else if (bodyNoFooter.includes('guardião') || bodyNoFooter.includes('auditoria')) { agKey = 'guardiao'; agName = 'Guardião QA'; agRole = 'Segurança'; }
         else if (bodyNoFooter.includes('atualizador') || bodyNoFooter.includes('reiniciado')) { agKey = 'atualizador'; agName = 'Atualizador'; agRole = 'Deploy'; }
         else if (bodyNoFooter.includes('arquiteto') || bodyNoFooter.includes('arquitetura') || bodyNoFooter.includes('plano')) { agKey = 'arquiteto'; agName = 'Arquiteto'; agRole = 'Arquitetura'; }
         else if (String(meta || '').includes('voice') || String(text || '').length < 110) { agKey = 'seletor'; agName = 'Assessor'; agRole = 'Direto'; }
@@ -4305,6 +4309,27 @@
       document.getElementById('bubbleBar').textContent = 'Anexo pronto. Envie sua mensagem.';
     }
 
+    function buildMissionBriefing(text, project) {
+      const projLabel = String(project || 'Geral').trim() || 'Geral';
+      let raw = String(text || '').replace(/\s+/g, ' ').trim();
+      raw = raw.replace(/^\[[^\]]+\]\s*/, '');
+      raw = raw.replace(/^Autorizado\s*\([^)]*\)\s*:\s*/i, '');
+      const summary = raw
+        ? (raw.length > 190 ? raw.slice(0, 190).replace(/[\s,;:]+$/, '') + '...' : raw)
+        : 'Executar a melhoria solicitada com segurança no projeto.';
+      return (
+        `🎯 **MISSÃO EM EXECUÇÃO — ${projLabel}**\n` +
+        `${summary}\n\n` +
+        `👥 **TIME ACIONADO**\n` +
+        `• **Arquiteto:** organiza a tarefa em blocos seguros e define o plano.\n` +
+        `• **Engenheiro Sênior:** executa as alterações no código e valida cada etapa.\n` +
+        `• **Guardião / QA:** testa e confirma que tudo subiu sem erro.\n` +
+        `• **Assessor:** consolida e entrega o resumo final pronto para uso.\n\n` +
+        `📦 **ENTREGA PREVISTA**\n` +
+        `Alteração aplicada, testada e validada no projeto **${projLabel}**, com resumo claro do que mudou ao atingir 100%.`
+      );
+    }
+
     async function sendMsg(overrideText = null, opts = {}) {
       showOfficeView();
       const inp = document.getElementById('msgInput');
@@ -4373,6 +4398,7 @@
       if (!opts.silent) {
         addMsg(opts.displayText || finalMsg, 'user', `${metaParts.length ? metaParts.join(' • ') + ' • ' : ''}${nowStr} ✓✓`);
       }
+      addMsg(buildMissionBriefing(finalMsg, currentProject), 'bot', '🎯 Briefing da Missão');
 
       if (liveProgressEl) liveProgressEl.remove();
       liveProgressEl = document.createElement('div');

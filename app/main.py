@@ -59,6 +59,27 @@ def _append_history(user_id: str, project: str, who: str, text: str, meta: str =
     _history_file(user_id, project).write_text(json.dumps(msgs, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _build_mission_briefing(texto: str, project: str) -> str:
+    proj_label = (project or "Geral").strip()
+    raw = re.sub(r"\s+", " ", (texto or "").strip())
+    raw = re.sub(r"^\[[^\]]+\]\s*", "", raw)
+    raw = re.sub(r"^Autorizado\s*\([^)]*\)\s*:\s*", "", raw, flags=re.IGNORECASE)
+    summary = raw[:190].rstrip(" ,;:") + ("..." if len(raw) > 190 else "")
+    if not summary:
+        summary = "Executar a melhoria solicitada com segurança no projeto."
+    return (
+        f"🎯 **MISSÃO EM EXECUÇÃO — {proj_label}**\n"
+        f"{summary}\n\n"
+        f"👥 **TIME ACIONADO**\n"
+        f"• **Arquiteto:** organiza a tarefa em blocos seguros e define o plano.\n"
+        f"• **Engenheiro Sênior:** executa as alterações no código e valida cada etapa.\n"
+        f"• **Guardião / QA:** testa e confirma que tudo subiu sem erro.\n"
+        f"• **Assessor:** consolida e entrega o resumo final pronto para uso.\n\n"
+        f"📦 **ENTREGA PREVISTA**\n"
+        f"Alteração aplicada, testada e validada no projeto **{proj_label}**, com resumo claro do que mudou ao atingir 100%."
+    )
+
+
 def _load_env_file(path: Path) -> dict[str, str]:
     data: dict[str, str] = {}
     if not path.exists():
@@ -1206,6 +1227,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         )
     user_meta = f"📁 {detected_proj}" if detected_proj else ""
     _append_history(user_id, detected_proj, "user", texto, user_meta)
+    briefing_md = _build_mission_briefing(texto, detected_proj)
+    _append_history(user_id, detected_proj, "bot", briefing_md, "🎯 Briefing da Missão")
     t0 = time.time()
 
     _low_q = (texto or "").strip().lower()
@@ -1486,16 +1509,16 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     action, reason = _evaluate_context_hygiene(user_id, detected_proj, texto, final_reply, mode)
 
     if action == "clear":
-        await hub.emit(user_id, "mentalista", "working", f"Fim de etapa detectado ({reason}): salvando checkpoint e limpando contexto...")
-        await hub.emit_step(user_id, job_id, "Mentalista", f"Limpando contexto ({reason})...", "working")
+        await hub.emit(user_id, "mentalista", "working", f"Fim de etapa detectado ({reason}): salvando checkpoint (histórico preservado)...")
+        await hub.emit_step(user_id, job_id, "Mentalista", f"Salvando checkpoint ({reason})...", "working")
         cp_note = await asyncio.to_thread(_auto_checkpoint, proj_dir, detected_proj) if detected_proj else ""
-        _history_file(user_id, detected_proj).unlink(missing_ok=True)
+        # NÃO apagar o arquivo de histórico visível do Chat de Programação — manter todas as tarefas visíveis para acompanhamento
         extra = f" {cp_note}" if cp_note else ""
-        final_reply += f"\n\n🧹 **Higiene Automática (Mentalista):** Contexto limpo após fim de etapa.{extra}"
+        final_reply += f"\n\n🧹 **Higiene Automática (Mentalista):** Checkpoint salvo após fim de etapa (histórico preservado no chat).{extra}"
         _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
-        await hub.emit(user_id, "mentalista", "done", "Checkpoint salvo e sessão limpa com sucesso ✅")
-        await hub.emit_step(user_id, job_id, "Mentalista", "Checkpoint salvo e sessão limpa", "done")
-        await hub.emit_context_action(user_id, detected_proj, "clear", {"reason": reason, "checkpoint": cp_note})
+        await hub.emit(user_id, "mentalista", "done", "Checkpoint salvo e histórico preservado ✅")
+        await hub.emit_step(user_id, job_id, "Mentalista", "Checkpoint salvo (histórico preservado)", "done")
+        await hub.emit_context_action(user_id, detected_proj, "compact", {"reason": reason, "checkpoint": cp_note})
     elif action == "compact":
         await hub.emit(user_id, "mentalista", "working", f"Contexto acumulado ({reason}): compactando histórico...")
         await hub.emit_step(user_id, job_id, "Mentalista", f"Compactando histórico ({reason})...", "working")
@@ -3071,25 +3094,22 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
     mems = _load_ceo_mem()
     mem_txt = "\n".join(f"- {m}" for m in mems[-15:])
     sys_prompt = (
-        f"Você é o **CEO / Assessor Executivo Pessoal da Connect — Soluções Tecnológicas**, respondendo diretamente ao fundador Eduardo Extraordinário.\n"
-        f"Você lidera {len(agents)} agentes especialistas em 8 departamentos.\n"
-        f"MEMÓRIA PERMANENTE DA EMPRESA (persiste mesmo limpando o chat):\n{mem_txt}\n\n"
-        f"REGRA DE OURO (CHAT EXECUTIVO PREMIUM × SALA DE PROGRAMAÇÃO):\n"
-        f"1. **NUNCA programe, escreva código ou faça textões corridos no chat do CEO.** Toda execução real (0% → 100%) acontece na **Sala de Programação**.\n"
-        f"2. **Responda SEMPRE em blocos curtos, didáticos e objetivos** usando exatamente estes cabeçalhos (que viram cards azuis estilo Telegram):\n"
-        f"   📌 **VISÃO GERAL**\n"
-        f"   1 ou 2 frases diretas respondendo ao fundador.\n\n"
-        f"   ✅ **TAREFA 1 — <Nome curto da frente>**\n"
-        f"   • **Time acionado:** <Agente(s) e Departamento>\n"
-        f"   • **O que vão fazer:** <1 frase prática e clara>\n"
-        f"   • **Depende de você:** <só se precisar de algo do Eduardo; senão omita>\n\n"
-        f"   (Se houver 2ª frente, use `✅ **TAREFA 2 — <Nome>**` no mesmo formato enxuto.)\n\n"
-        f"   ➡️ **PRÓXIMOS PASSOS**\n"
-        f"   • **Opção 1 (⭐ Recomendado):** <ação curta em 1 linha>\n"
-        f"   • **Opção 2:** <alternativa curta em 1 linha>\n"
-        f"3. **PROIBIDO devolver JSON cru (`{{\"reply\": ...}}`) no texto.** Escreva texto limpo em português com quebras de linha reais.\n"
-        f"4. **Despacho para a Sala de Programação:** sempre que houver ação prática para o time executar de 0% a 100%, adicione na ÚLTIMA LINHA (sozinha) exatamente:\n"
-        f"   ---DISPATCH---{{\"project\": \"<Assessor-Studio|studio-visual-pro|connect-site-piloto|agiliza-ai|pixcard|pastor-one>\", \"prompt\": \"<ordem técnica completa para a Sala de Programação>\"}}"
+        f"Você é o **CEO / Assessor Executivo Pessoal da Connect — Soluções Tecnológicas**, respondendo diretamente ao fundador Eduardo Extraordinário (que gerencia pelo celular sem tempo para textões).\n"
+        f"Você lidera {len(agents)} agentes especialistas (incluindo Engenharia e Segurança) que JÁ analisam e escolhem a melhor e mais segura decisão antes de falar com o fundador.\n"
+        f"MEMÓRIA PERMANENTE DA EMPRESA:\n{mem_txt}\n\n"
+        f"REGRAS INEGOCIÁVEIS DO CHAT EXECUTIVO:\n"
+        f"1. **ZERO textões, ZERO código, ZERO IPs, ZERO jargão técnico.** Resposta ULTRA-CURTA (máximo 5 a 6 linhas no total), escaneável em 2 segundos no celular.\n"
+        f"2. **PROIBIDO listar 'Opção 1', 'Opção 2' ou pedir para o fundador escolher entre alternativas.** Traga SEMPRE a decisão pronta, mais segura e recomendada pelo time.\n"
+        f"3. **Formato obrigatório (exatamente 2 blocos curtos):**\n"
+        f"   📌 **DECISÃO PRONTA**\n"
+        f"   1 ou 2 frases curtas em português simples (sem termos técnicos, sem IPs, sem código).\n\n"
+        f"   ✅ **EXECUÇÃO DO TIME**\n"
+        f"   • <1 bullet curto do que o time vai fazer>\n"
+        f"   • <opcional: 2º bullet curto, máximo 2 bullets>\n\n"
+        f"4. **PROIBIDO devolver JSON cru (`{{\"reply\": ...}}`) no texto.**\n"
+        f"5. **Aprovação (1 único botão) × Execução Direta:**\n"
+        f"   - Se precisar de aprovação do fundador antes de agir, adicione na ÚLTIMA LINHA (sozinha): `---DECISION---{{\"title\": \"Aprovação Executiva\", \"options\": [\"✅ Aprovar e Executar\"]}}` (SEMPRE 1 único botão).\n"
+        f"   - Se o fundador JÁ ordenou ou aprovou a ação, despache direto na ÚLTIMA LINHA (sozinha): `---DISPATCH---{{\"project\": \"<Assessor-Studio|studio-visual-pro|connect-site-piloto|agiliza-ai|pixcard|pastor-one>\", \"prompt\": \"<ordem técnica completa para a Sala de Programação>\"}}`"
     )
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
@@ -3104,8 +3124,9 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
             full_prompt = (
                 f"{sys_prompt}{hist_block}\n\n"
                 f"[MENSAGEM ATUAL DO FUNDADOR]\n{msg[:3000]}\n\n"
-                f"Responda em português claro, didático e dividido nos blocos `📌`, `✅` e `➡️` (NUNCA retorne JSON `{{'reply':...}}`). "
-                f"Se houver ordem prática para os agentes executarem na Sala de Programação, finalize na última linha com `---DISPATCH---{{\"project\": \"...\", \"prompt\": \"...\"}}`."
+                f"Responda em no máximo 5–6 linhas totais usando APENAS os 2 blocos `📌 **DECISÃO PRONTA**` e `✅ **EXECUÇÃO DO TIME**` (sem código, sem IPs, sem jargão, sem Opção 1/Opção 2, sem JSON cru). "
+                f"Se precisar de aprovação, finalize com `---DECISION---{{\"title\": \"Aprovação Executiva\", \"options\": [\"✅ Aprovar e Executar\"]}}`. "
+                f"Se o fundador já ordenou/aprovou, finalize com `---DISPATCH---{{\"project\": \"...\", \"prompt\": \"...\"}}`."
             )
             rep_txt, used_m = await asyncio.to_thread(
                 _invoke_llm_sync, full_prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "rapida"
@@ -3132,6 +3153,19 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
                 except Exception:
                     pass
             rep_txt = rep_txt.replace("\\n", "\n")
+            m_dec = re.search(r"---DECISION---\s*(\{[\s\S]*?\})\s*$", rep_txt)
+            if m_dec:
+                try:
+                    cand_d = json.loads(m_dec.group(1))
+                    if isinstance(cand_d, dict):
+                        opts_d = cand_d.get("options") if isinstance(cand_d.get("options"), list) else ["✅ Aprovar e Executar"]
+                        dcard = {
+                            "title": str(cand_d.get("title") or "Aprovação Executiva").strip(),
+                            "options": [str(opts_d[0]).strip()] if opts_d else ["✅ Aprovar e Executar"],
+                        }
+                except Exception:
+                    pass
+                rep_txt = rep_txt[:m_dec.start()].strip()
             m_disp = re.search(r"---DISPATCH---\s*(\{[\s\S]*?\})\s*$", rep_txt)
             if m_disp:
                 try:
@@ -3144,6 +3178,8 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
                 except Exception:
                     pass
                 rep_txt = rep_txt[:m_disp.start()].strip()
+            if isinstance(dcard, dict) and isinstance(dcard.get("options"), list) and len(dcard["options"]) > 1:
+                dcard["options"] = dcard["options"][:1]
             # Fallback garantido: se o CEO disse que acionou/enviou ordem ao time mas omitiu ---DISPATCH---, cria automaticamente
             if not disp:
                 low_rep = rep_txt.lower()
@@ -3192,6 +3228,8 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
         rep_txt = str(parsed.get("reply") or "Entendido!")
         disp = parsed.get("dispatch") if isinstance(parsed.get("dispatch"), dict) else None
         dcard = parsed.get("decision_card") if isinstance(parsed.get("decision_card"), dict) else None
+        if isinstance(dcard, dict) and isinstance(dcard.get("options"), list) and len(dcard["options"]) > 1:
+            dcard["options"] = dcard["options"][:1]
         if parsed.get("learn_note"):
             _add_ceo_mem(str(parsed.get("learn_note")))
         _append_ceo_hist("assistant", rep_txt, disp)

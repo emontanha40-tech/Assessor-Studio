@@ -17,7 +17,7 @@ jobs:
       - name: Verificar sintaxe de todos os módulos
         run: python -m py_compile app/*.py
       - name: Testes que não dependem do Assessor-Programacao
-        run: python -m unittest tests.test_security tests.test_block_queue tests.test_logging tests.test_evolution tests.test_night_factory tests.test_sem_erros_silenciosos -v
+        run: python -m unittest tests.test_security tests.test_block_queue tests.test_logging tests.test_evolution tests.test_night_factory tests.test_sem_erros_silenciosos tests.test_mcp_auth -v
       # Os demais testes (test_studio, test_ceo_brain, test_mcp_observability, ...) precisam da
       # biblioteca Assessor-Programacao (repositório separado). Quando ela puder ser baixada aqui,
       # troque o comando acima por: python -m unittest discover -s tests -v

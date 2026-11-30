@@ -441,28 +441,35 @@ async def health() -> dict:
 
 
 LOGIN_LIMITER = security.LoginLimiter()
+# Limite "global" por usuário (qualquer IP): protege contra quem troca de IP para continuar tentando.
+LOGIN_USER_LIMITER = security.LoginLimiter(max_failures=20, window=15 * 60, lock=5 * 60)
 
 
 def _client_ip(request: Request) -> str:
-    fwd = request.headers.get("x-forwarded-for", "")
-    return fwd.split(",")[0].strip() or (request.client.host if request.client else "desconhecido")
+    """IP real do cliente; `X-Forwarded-For` só vale vindo de proxy de confiança (STUDIO_TRUSTED_PROXIES)."""
+    peer = request.client.host if request.client else None
+    return security.client_ip(peer, request.headers.get("x-forwarded-for"))
 
 
 @app.post("/api/login")
 async def login(req: LoginReq, request: Request, response: Response) -> dict:
     key = f"{_client_ip(request)}|{req.user_id}"
-    wait = LOGIN_LIMITER.retry_after(key)
+    user_key = f"*|{req.user_id}"
+    wait = max(LOGIN_LIMITER.retry_after(key), LOGIN_USER_LIMITER.retry_after(user_key))
     if wait:
         _log.warning("Login bloqueado por excesso de tentativas (usuário=%s, ip=%s).", req.user_id, _client_ip(request))
         raise HTTPException(status_code=429, detail=f"Muitas tentativas. Tente novamente em {wait}s.", headers={"Retry-After": str(wait)})
     u = USERS.get(req.user_id)
     if not u or not hmac.compare_digest(req.pin.strip(), u["pin"]):
         bloqueou = LOGIN_LIMITER.register_failure(key)
+        bloqueou = LOGIN_USER_LIMITER.register_failure(user_key) or bloqueou
         _log.warning("PIN inválido (usuário=%s, ip=%s)%s.", req.user_id, _client_ip(request), " — bloqueio ativado" if bloqueou else "")
         raise HTTPException(status_code=401, detail="PIN inválido")
     LOGIN_LIMITER.register_success(key)
+    LOGIN_USER_LIMITER.register_success(user_key)
     token = _sign_session(req.user_id)
-    https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    peer = request.client.host if request.client else None
+    https = security.forwarded_proto(peer, request.headers.get("x-forwarded-proto"), request.url.scheme) == "https"
     response.set_cookie("studio_session", token, httponly=True, samesite="lax", secure=https, max_age=security.SESSION_MAX_AGE)
     _log.info("Login realizado (usuário=%s).", req.user_id)
     return {"ok": True, "user_id": req.user_id, "name": u["name"]}
@@ -2786,7 +2793,7 @@ class DecisaoReq(BaseModel):
     impact: str = "alto"
 
 
-app.include_router(create_mcp_router(get_current_user))
+app.include_router(create_mcp_router(get_current_user, JOBS_DB_PATH))
 
 
 @app.post("/api/decisao")

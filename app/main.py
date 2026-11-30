@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.config import ASSESSOR_ROOT, PROJECTS_ROOT, PROJECTS_ROOT_ESPOSA
-from app import cli_session, evolution, guided, security
+from app import cli_session, evolution, fatias, guided, security
 from app.routes_evolution import create_evolution_router
 from app.logging_setup import get_logger
 _log = get_logger(__name__)
@@ -1208,6 +1208,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     await hub.emit_step(user_id, job_id, "Seletor", f"Motor selecionado ({camada} → {modelo_alvo})", "done")
 
     # 4. Programador Sênior (autonomia total: agentes planejam, constroem e corrigem sozinhos)
+    _vago = False
+    _fatias_registradas = False
     req_mode_raw = (req.mode or "auto").strip().lower()
     if req_mode_raw in ("work", "autonomo", "pavh"):
         mode = "work"
@@ -1216,7 +1218,13 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     elif req_mode_raw in ("executar", "build", "construir"):
         mode = "executar"
     else:
-        if route.mode == arquiteto.MODE_PLAN or intencao == "planejamento":
+        _vago = fatias.pedido_vago(texto, intencao, comp_req)
+        if _vago:
+            mode = "planejar"
+            if camada in (None, "", "local"):
+                camada = "neon"      # planejar bem exige mais que o modelo local grátis
+            await hub.emit_step(user_id, job_id, "Arquiteto", "Pedido pouco claro — vou propor um plano com opções antes de mexer em algo", "done")
+        elif route.mode == arquiteto.MODE_PLAN or intencao == "planejamento":
             mode = "planejar"
         elif route.mode == arquiteto.MODE_PLAN_BUILD or intencao == "construir_complexo":
             mode = "plano+construir"
@@ -1248,6 +1256,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             "O Arquiteto identificou intenção de planejamento/alinhamento.\n"
             "Entregue: objetivo, passos numerados, arquivos/serviços tocados, riscos e validação (máximo 8 bullets objetivos). Não altere arquivos.\n"
         )
+        if _vago:
+            mode_directive += fatias.DIRETIVA_VAGO
     elif mode == "plano+construir":
         await hub.emit(user_id, "programador", "working", f"Planejando e construindo {detected_proj or 'Projetos'}...")
         await hub.emit_progress(user_id, f"⚡ Ciclo completo em andamento: planejando e construindo de ponta a ponta em {detected_proj or 'Projetos'}...", job_id)
@@ -1447,27 +1457,55 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                     q_blocks = await asyncio.to_thread(split_freeform_with_architect, texto)
                     if q_blocks:
                         await hub.emit_step(user_id, job_id, "Arquiteto", f"Ideia organizada em {len(q_blocks)} blocos", "done")
+                if not q_blocks and mode not in ("orientar", "planejar"):
+                    q_blocks = fatias.fatiar_offline(texto)   # sem chave da OpenAI: divide em etapas sem gastar IA
+                    if q_blocks:
+                        await hub.emit_step(user_id, job_id, "Arquiteto", f"Pedido grande organizado em {len(q_blocks)} etapas", "done")
                 if len(q_blocks) >= 2:
                     for qb in q_blocks:
                         await hub.emit_step(user_id, job_id, f"Bloco {qb['index']}/{qb['total']}", f"{qb['title']} — Na fila", "working")
                     block_outputs: list[str] = []
                     used_model = "auto"
+                    _fatias_registradas = True
+                    _qa_testes = None
+                    if os.getenv("STUDIO_QA_FATIA", "sintaxe").strip().lower() == "testes":
+                        from app import qa_seal as _qa_seal
+                        _qa_testes = lambda d: _qa_seal.run_real_qa(Path(d), timeout=90)
                     for qb in q_blocks:
                         b_label = f"Bloco {qb['index']}/{qb['total']}"
-                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Executando...", "working")
+                        # Seletor por fatia: o ajudante mais barato que dá conta desta etapa
+                        sel_b = await asyncio.to_thread(
+                            fatias.camada_da_fatia, qb["prompt"], camada, ver_pre.risco, intencao,
+                            classify=arquiteto.classify, escolher=seletor.escolher,
+                        )
+                        if sel_b["bloqueado"]:
+                            await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Parado: {sel_b['motivo']}", "alert")
+                            block_outputs.append(f"⚠️ **{b_label} ({qb['title']}):** parado — {sel_b['motivo']}")
+                            break
+                        ajudante = fatias.rotulo_ajudante(sel_b["tier"])
+                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Executando (ajudante {ajudante})...", "working")
+                        _log.info("Etapa %s/%s: ajudante=%s complexidade=%s motivo=%s", qb["index"], qb["total"], sel_b["tier"], sel_b["complexidade"], sel_b["motivo"])
                         bt0 = time.time()
                         prev_ctx = ("\n\n[BLOCOS ANTERIORES CONCLUÍDOS]\n" + "\n".join(block_outputs[-2:])) if block_outputs else ""
                         b_prompt = prompt_senior.replace(f"[PEDIDO DO USUÁRIO]\n{texto}", f"[PEDIDO DO USUÁRIO]\n{qb['prompt']}{prev_ctx}")
-                        b_reply, b_model = await asyncio.to_thread(_invoke_llm_sync, b_prompt, exec_cwd, provider, mode, camada)
+                        b_reply, b_model = await asyncio.to_thread(_invoke_llm_sync, b_prompt, exec_cwd, provider, mode, sel_b["tier"])
                         bdur = round(time.time() - bt0, 1)
                         used_model = b_model
                         if b_model == "erro":
                             await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Pausado por segurança ({bdur}s)", "alert")
                             block_outputs.append(f"⚠️ **{b_label} ({qb['title']}):** pausado por segurança — {b_reply[:240]}")
                             break
-                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — OK ({bdur}s)", "done")
+                        seletor.registrar(sel_b["tier"], sel_b["estimativa"])
+                        # QA antes de seguir: sintaxe dos arquivos alterados (e testes, se STUDIO_QA_FATIA=testes)
+                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Conferindo a etapa...", "working")
+                        qa_b = await asyncio.to_thread(fatias.qa_da_fatia, exec_cwd, guardiao.validar_projeto_pos_edicao, _qa_testes)
+                        if not qa_b["ok"]:
+                            await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — A conferência reprovou ({bdur}s)", "alert")
+                            block_outputs.append(f"⚠️ **{b_label} ({qb['title']}):** a conferência reprovou e a fila parou — {'; '.join(qa_b['erros'])[:240]}")
+                            break
+                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Conferido ({bdur}s)", "done")
                         clean_b = b_reply.split("---VOZ---")[0].strip()
-                        block_outputs.append(f"✅ **{b_label} ({qb['title']} · {bdur}s):**\n{clean_b[:700]}")
+                        block_outputs.append(f"✅ **{b_label} ({qb['title']} · {bdur}s · ajudante {ajudante} · {qa_b['verificados']} arquivo(s) conferido(s)):**\n{clean_b[:700]}")
                     reply = (
                         f"📌 **STATUS**\nFila automática executada ({len(block_outputs)}/{len(q_blocks)} blocos processados em {detected_proj or 'Projetos'}).\n\n"
                         f"✅ **O QUE FOI FEITO**\n" + "\n\n".join(block_outputs) + "\n\n"
@@ -1593,7 +1631,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     try:
         tier_real = provedores.model_to_tier(used_model) if used_model != "erro" else str(camada)
         if used_model != "erro":
-            seletor.registrar(tier_real, sel.estimativa)
+            if not _fatias_registradas:
+                seletor.registrar(tier_real, sel.estimativa)
         mentalista.registrar_execucao(intencao, tier_real, used_model, used_model != "erro", 1, dur)
     except Exception:
         _log.warning("Falha ignorada em _run_fast_http", exc_info=True)

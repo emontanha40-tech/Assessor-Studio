@@ -1,3 +1,9 @@
+<!-- constituicao-design-motion-v1 -->
+## Padrão Obrigatório de Interface, Design & Motion (Web/SaaS)
+
+Todo projeto web ou SaaS gerado ou evoluído pelos agentes deve aplicar permanentemente a Constituição Padrão de Interface, Design & Motion (`docs/CONSTITUICAO-DESIGN-MOTION.md`): Glassmorphism no header, Hero com Stagger e Blur-to-Sharp, Scroll Cinematográfico com `IntersectionObserver`, Micro-interações táteis/glow com `cubic-bezier(0.16, 1, 0.3, 1)`, contraste WCAG AA, responsividade sem overflow mobile e fail-safe para `prefers-reduced-motion` / `?static=true`.
+<!-- /constituicao-design-motion-v1 -->
+
 <!-- regras-engenheiro-senior-v1 -->
 ## Regras de Engenharia Sênior (obrigatórias)
 
@@ -10,9 +16,3 @@ Ao iniciar, leia `docs/REGRAS_ENGENHEIRO_SENIOR.md` e `docs/REGRAS_ENGENHEIRO.md
 - Ao final, audite: sintaxe, testes e ausência de segredos; responda de forma resumida.
 - Ações com efeito fora do projeto (enviar ao GitHub, juntar Pull Request, reiniciar produção) pedem confirmação do pastor Eduardo.
 <!-- /regras-engenheiro-senior-v1 -->
-
-<!-- constituicao-design-motion-v1 -->
-## Padrão Obrigatório de Interface, Design & Motion (Web/SaaS)
-
-Todo projeto web ou SaaS gerado ou evoluído pelos agentes deve aplicar permanentemente a Constituição Padrão de Interface, Design & Motion (`docs/CONSTITUICAO-DESIGN-MOTION.md`): Glassmorphism no header, Hero com Stagger e Blur-to-Sharp, Scroll Cinematográfico com `IntersectionObserver`, Micro-interações táteis/glow com `cubic-bezier(0.16, 1, 0.3, 1)`, contraste WCAG AA, responsividade sem overflow mobile e fail-safe para `prefers-reduced-motion` / `?static=true`.
-<!-- /constituicao-design-motion-v1 -->

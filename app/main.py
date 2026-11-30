@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+from app.config import ASSESSOR_ROOT, PROJECTS_ROOT, PROJECTS_ROOT_ESPOSA
+from app import evolution, security
+from app.routes_evolution import create_evolution_router
+from app.logging_setup import get_logger
+_log = get_logger(__name__)
+
 import asyncio
 import hashlib
 import hmac
@@ -21,11 +27,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-ASSESSOR_ROOT = Path("/home/ubuntu/workspaces/Projetos/Assessor-Programacao")
 if str(ASSESSOR_ROOT) not in sys.path:
     sys.path.insert(0, str(ASSESSOR_ROOT))
 
 from assessor import arquiteto, guardiao, mcp_hub, mcp_server, mentalista, provedores, regras, sandbox, seletor  # noqa: E402
+
+from app.routes_mcp import create_mcp_router  # noqa: E402  (precisa do caminho do `assessor` já configurado)
 
 STUDIO_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = STUDIO_ROOT / "static"
@@ -99,12 +106,11 @@ def _ensure_studio_env() -> dict[str, str]:
     if "STUDIO_SECRET" not in env:
         env["STUDIO_SECRET"] = secrets.token_hex(24)
         changed = True
-    if "PIN_ADMIN" not in env:
-        env["PIN_ADMIN"] = "2026"
-        changed = True
-    if "PIN_ESPOSA" not in env:
-        env["PIN_ESPOSA"] = "2027"
-        changed = True
+    for chave, rotulo in (("PIN_ADMIN", "admin"), ("PIN_ESPOSA", "esposa")):
+        if chave not in env:
+            env[chave] = security.generate_pin()
+            changed = True
+            _log.warning("PIN do usuário '%s' não estava definido: foi gerado um PIN aleatório e salvo em .env (veja o arquivo).", rotulo)
     if changed:
         ENV_FILE.write_text("\n".join(f"{k}={v}" for k, v in env.items()) + "\n", encoding="utf-8")
         os.chmod(ENV_FILE, 0o600)
@@ -112,6 +118,11 @@ def _ensure_studio_env() -> dict[str, str]:
 
 
 STUDIO_ENV = _ensure_studio_env()
+for _chave in ("PIN_ADMIN", "PIN_ESPOSA"):
+    if security.is_weak_pin(STUDIO_ENV[_chave]):
+        _log.warning("%s é fraco (menos de 6 dígitos ou muito comum). Troque no arquivo .env por um PIN de 6+ dígitos.", _chave)
+        if os.getenv("STUDIO_REQUIRE_STRONG_PIN") == "1":
+            raise SystemExit(f"{_chave} fraco e STUDIO_REQUIRE_STRONG_PIN=1: defina um PIN forte no .env.")
 BOT_ENV = _load_env_file(Path("/srv/antigravity-telegram-bot/.env"))
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY") or STUDIO_ENV.get("OPENAI_API_KEY") or BOT_ENV.get("OPENAI_API_KEY", "")
 
@@ -119,30 +130,23 @@ USERS: dict[str, dict[str, Any]] = {
     "admin": {
         "name": "Você",
         "pin": STUDIO_ENV["PIN_ADMIN"],
-        "workspace": Path("/home/ubuntu/workspaces/Projetos"),
+        "workspace": PROJECTS_ROOT,
     },
     "esposa": {
         "name": "Esposa",
         "pin": STUDIO_ENV["PIN_ESPOSA"],
-        "workspace": Path("/home/ubuntu/workspaces/Projetos-Esposa"),
+        "workspace": PROJECTS_ROOT_ESPOSA,
     },
 }
 USERS["esposa"]["workspace"].mkdir(parents=True, exist_ok=True)
 
 
 def _sign_session(user_id: str) -> str:
-    sig = hmac.new(STUDIO_ENV["STUDIO_SECRET"].encode(), user_id.encode(), hashlib.sha256).hexdigest()[:24]
-    return f"{user_id}.{sig}"
+    return security.sign_session(STUDIO_ENV["STUDIO_SECRET"], user_id)
 
 
 def _verify_session(token: str | None) -> str | None:
-    if not token or "." not in token:
-        return None
-    user_id, sig = token.split(".", 1)
-    if user_id not in USERS:
-        return None
-    expected = hmac.new(STUDIO_ENV["STUDIO_SECRET"].encode(), user_id.encode(), hashlib.sha256).hexdigest()[:24]
-    return user_id if hmac.compare_digest(sig, expected) else None
+    return security.verify_session(STUDIO_ENV["STUDIO_SECRET"], token, set(USERS))
 
 
 def get_current_user(studio_session: str | None = Cookie(default=None)) -> str:
@@ -278,6 +282,13 @@ class OfficeHub:
 hub = OfficeHub()
 CHAT_JOBS: dict[str, dict[str, Any]] = {}
 app = FastAPI(title="Connect — Soluções Tecnológicas")
+
+
+@app.exception_handler(Exception)
+async def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Registra qualquer erro não tratado (antes ele sumia sem deixar rastro)."""
+    _log.error("Erro não tratado em %s %s", request.method, request.url.path, exc_info=exc)
+    return JSONResponse(status_code=500, content={"detail": "Erro interno. Já foi registrado no log."})
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
@@ -362,7 +373,7 @@ async def prof_ask(req: ProfAskReq, user_id: str = Depends(get_current_user)) ->
             if rows:
                 past_ctx = "\n".join(f"- Aluno perguntou: {r['question'][:140]} | Explicado: {r['answer'][:160]}" for r in reversed(rows))
     except Exception:
-        pass
+        _log.warning("Falha ignorada em prof_ask", exc_info=True)
 
     sys_prompt = (
         "Você é o Prof. de Programação da Connect — mentor particular em português do Brasil que leva o aluno do básico ao nível Sênior. "
@@ -399,7 +410,7 @@ async def prof_ask(req: ProfAskReq, user_id: str = Depends(get_current_user)) ->
                         )
                         total_mem += 1
                 except Exception:
-                    pass
+                    _log.warning("Falha ignorada em _ask", exc_info=True)
                 return {"ok": True, "answer": ans, "total_learned": total_mem}
         except Exception as exc:
             raise HTTPException(status_code=503, detail=f"Professor temporariamente indisponível: {str(exc)[:120]}") from exc
@@ -411,13 +422,31 @@ async def health() -> dict:
     return {"status": "ok", "app": "Assessor-Studio", "jobs_db": JOBS_DB_PATH.exists(), "ts": int(time.time())}
 
 
+LOGIN_LIMITER = security.LoginLimiter()
+
+
+def _client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() or (request.client.host if request.client else "desconhecido")
+
+
 @app.post("/api/login")
-async def login(req: LoginReq, response: Response) -> dict:
+async def login(req: LoginReq, request: Request, response: Response) -> dict:
+    key = f"{_client_ip(request)}|{req.user_id}"
+    wait = LOGIN_LIMITER.retry_after(key)
+    if wait:
+        _log.warning("Login bloqueado por excesso de tentativas (usuário=%s, ip=%s).", req.user_id, _client_ip(request))
+        raise HTTPException(status_code=429, detail=f"Muitas tentativas. Tente novamente em {wait}s.", headers={"Retry-After": str(wait)})
     u = USERS.get(req.user_id)
     if not u or not hmac.compare_digest(req.pin.strip(), u["pin"]):
+        bloqueou = LOGIN_LIMITER.register_failure(key)
+        _log.warning("PIN inválido (usuário=%s, ip=%s)%s.", req.user_id, _client_ip(request), " — bloqueio ativado" if bloqueou else "")
         raise HTTPException(status_code=401, detail="PIN inválido")
+    LOGIN_LIMITER.register_success(key)
     token = _sign_session(req.user_id)
-    response.set_cookie("studio_session", token, httponly=True, samesite="lax", max_age=60 * 60 * 24 * 30)
+    https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    response.set_cookie("studio_session", token, httponly=True, samesite="lax", secure=https, max_age=security.SESSION_MAX_AGE)
+    _log.info("Login realizado (usuário=%s).", req.user_id)
     return {"ok": True, "user_id": req.user_id, "name": u["name"]}
 
 
@@ -436,7 +465,7 @@ async def me(user_id: str = Depends(get_current_user)) -> dict:
 async def get_history(project: str = "", user_id: str = Depends(get_current_user)) -> dict:
     msgs = _load_history(user_id, project)
     if not msgs and project:
-        ws = Path("/home/ubuntu/workspaces/Projetos")
+        ws = PROJECTS_ROOT
         candidates = [
             ws / project / "STATUS_ATUAL.md",
             ws / "maquina-edicao-ia" / project / "STATUS_ATUAL.md",
@@ -487,7 +516,7 @@ def _auto_checkpoint(proj_dir: Path, project: str) -> str:
         if cm.returncode == 0:
             return "Checkpoint local + commit salvos automaticamente."
     except Exception:
-        pass
+        _log.warning("Falha ignorada em _auto_checkpoint", exc_info=True)
     return ""
 
 
@@ -508,13 +537,13 @@ def _run_independent_qa(proj_dir: Path) -> str:
                     r = subprocess.run(["npm", "run", "check"], cwd=str(proj_dir), capture_output=True, text=True, timeout=45)
                     return "\n\n🧪 **QA Independente:** `npm run check` aprovado." if r.returncode == 0 else f"\n\n⚠️ **QA Independente:** `npm run check` falhou ({(r.stderr or r.stdout).strip()[:180]})."
             except Exception:
-                pass
+                _log.warning("Falha ignorada em _run_independent_qa", exc_info=True)
         py_files = [proj_dir / f for f in changed if f.endswith(".py") and (proj_dir / f).is_file()]
         if py_files:
             r = subprocess.run([sys.executable, "-m", "py_compile", *[str(p) for p in py_files[:10]]], capture_output=True, text=True, timeout=20)
             return "\n\n🧪 **QA Independente:** sintaxe Python validada." if r.returncode == 0 else f"\n\n⚠️ **QA Independente:** erro Python ({(r.stderr or r.stdout).strip()[:180]})."
     except Exception:
-        pass
+        _log.warning("Falha ignorada em _run_independent_qa", exc_info=True)
     return ""
 
 
@@ -844,7 +873,7 @@ async def text_to_speech(req: TtsReq, user_id: str = Depends(get_current_user)) 
             audio_bytes = await asyncio.to_thread(_gen_openai)
             return Response(content=audio_bytes, media_type="audio/mpeg")
         except Exception:
-            pass
+            _log.warning("Falha ignorada em _gen_openai", exc_info=True)
 
     # Fallback gratuito e neural em Português do Brasil via edge-tts (voz masculina padrão)
     try:
@@ -895,7 +924,7 @@ def _load_engineer_rules(proj_dir: Path) -> str:
         try:
             blocos.append("[REGRAS OFICIAIS — ASSESSOR DE PROGRAMAÇÃO]\n" + regras_base.read_text(encoding="utf-8", errors="ignore").strip()[:3500])
         except Exception:
-            pass
+            _log.warning("Falha ignorada em _load_engineer_rules", exc_info=True)
     for fname in ("CLAUDE.md", "AGENTS.md"):
         fpath = proj_dir / fname
         if fpath.is_file() and fpath.resolve() != (ASSESSOR_ROOT / "CLAUDE.md").resolve():
@@ -904,7 +933,7 @@ def _load_engineer_rules(proj_dir: Path) -> str:
                 if txt:
                     blocos.append(f"[HABILIDADES DO PROJETO — {fname}]\n{txt}")
             except Exception:
-                pass
+                _log.warning("Falha ignorada em _load_engineer_rules", exc_info=True)
     return "\n\n".join(blocos)
 
 
@@ -916,7 +945,7 @@ def _build_project_context(proj_dir: Path) -> str:
         if itens:
             partes.append("Arquivos/Pastas: " + ", ".join(itens))
     except Exception:
-        pass
+        _log.warning("Falha ignorada em _build_project_context", exc_info=True)
     for fname in ("STATUS_ATUAL.md", "MAPA.md"):
         fpath = proj_dir / fname
         if fpath.is_file():
@@ -925,13 +954,19 @@ def _build_project_context(proj_dir: Path) -> str:
                 if txt:
                     partes.append(f"--- {fname} ---\n{txt}")
             except Exception:
-                pass
+                _log.warning("Falha ignorada em _build_project_context", exc_info=True)
     try:
         mem = mentalista.consolidar_memoria_executiva(proj_dir.name)
         if mem:
             partes.append(mem)
     except Exception:
-        pass
+        _log.warning("Falha ignorada em _build_project_context", exc_info=True)
+    try:
+        licoes = evolution.lessons_digest(_agents_dir())
+        if licoes:
+            partes.append(licoes)
+    except Exception:
+        _log.warning("Falha ao ler as lições da equipe", exc_info=True)
     return "\n\n".join(partes)
 
 
@@ -984,7 +1019,7 @@ def _invoke_llm_sync(
         ):
             return _run_llm_sync(prompt, cwd, provider, mode, tier=tier)
     except Exception:
-        pass
+        _log.warning("Falha ignorada em _invoke_llm_sync", exc_info=True)
     return _run_llm_sync(prompt, cwd, provider, mode)
 
 
@@ -1317,7 +1352,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                             if txt:
                                 return txt, "gpt-4o-mini-voice"
                         except Exception:
-                            pass
+                            _log.warning("Falha ignorada em _run_fast_http", exc_info=True)
                     return "", ""
 
                 fast_reply, fast_model = await asyncio.to_thread(_run_fast_http)
@@ -1483,7 +1518,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             seletor.registrar(tier_real, sel.estimativa)
         mentalista.registrar_execucao(intencao, tier_real, used_model, used_model != "erro", 1, dur)
     except Exception:
-        pass
+        _log.warning("Falha ignorada em _run_fast_http", exc_info=True)
     await hub.emit(user_id, "mentalista", "done", "Memória atualizada!")
 
     voice_summary = ""
@@ -1576,12 +1611,14 @@ def _jobs_db_init() -> None:
                 """
             )
             # Jobs de um processo anterior que ficaram 'running' viram 'interrupted'
-            conn.execute(
+            cur = conn.execute(
                 "UPDATE chat_jobs SET status='error', error='Serviço reiniciado durante a tarefa.', updated_at=? WHERE status='running'",
                 (time.time(),),
             )
+            if cur.rowcount:
+                _log.warning("%d tarefa(s) estavam em andamento no reinício e foram marcadas como interrompidas.", cur.rowcount)
     except Exception:
-        pass
+        _log.warning("Falha ignorada em _jobs_db_init", exc_info=True)
 
 
 def _job_db_upsert(job_id: str, user_id: str, project: str, message: str, status: str, step_label: str = "", result: dict | None = None, error: str | None = None, created_at: float | None = None) -> None:
@@ -1613,7 +1650,7 @@ def _job_db_upsert(job_id: str, user_id: str, project: str, message: str, status
                 ),
             )
     except Exception:
-        pass
+        _log.warning("Falha ignorada em _job_db_upsert", exc_info=True)
 
 
 def _job_db_get(job_id: str) -> dict | None:
@@ -1740,7 +1777,7 @@ async def _run_qa_seal(job_id: str, project: str) -> None:
         from app import qa_seal
         await asyncio.to_thread(qa_seal.run_and_record, job_id, project, JOBS_DB_PATH)
     except Exception:
-        pass
+        _log.warning("Falha ignorada em _run_qa_seal", exc_info=True)
 
 
 async def _run_chat_job(job_id: str, req: ChatReq, user_id: str) -> None:
@@ -1818,10 +1855,32 @@ def _estimate_task_eta(texto: str, project: str = "") -> tuple[str, int]:
         if lats:
             est = int(max(45, min(260, (sum(lats) / len(lats)) * mult)))
     except Exception:
-        pass
+        _log.warning("Falha ignorada em _estimate_task_eta", exc_info=True)
     low_m = max(1, int(est // 60))
     high_m = max(low_m + 1, int((est * 1.35) // 60) + 1)
     return f"~{low_m}–{high_m} min", est
+
+
+def _start_async_chat_job(req: ChatReq, user_id: str, detected_proj: str, texto: str) -> tuple[str, str, int]:
+    """Cria e dispara um job de chat em segundo plano (usado pelo chat e pela Fábrica Noturna)."""
+    _prune_old_jobs()
+    job_id = secrets.token_hex(6)
+    eta_label, eta_secs = _estimate_task_eta(texto, detected_proj)
+    now = time.time()
+    CHAT_JOBS[job_id] = {
+        "status": "running",
+        "user_id": user_id,
+        "project": detected_proj,
+        "step_label": f"Entendi seu pedido — executando agora ({eta_label})...",
+        "eta_label": eta_label,
+        "eta_secs": eta_secs,
+        "created_at": now,
+        "result": None,
+        "error": None,
+    }
+    _job_db_upsert(job_id, user_id, detected_proj, texto, "running", f"Entendi seu pedido — executando agora ({eta_label})...", created_at=now)
+    CHAT_JOB_TASKS[job_id] = asyncio.create_task(_run_chat_job(job_id, req, user_id))
+    return job_id, eta_label, eta_secs
 
 
 @app.post("/api/chat")
@@ -1832,28 +1891,81 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     ws_root = USERS[user_id]["workspace"]
     detected_proj = _auto_detect_project(texto, ws_root, req.project)
     if req.async_mode:
-        _prune_old_jobs()
-        job_id = secrets.token_hex(6)
-        eta_label, eta_secs = _estimate_task_eta(texto, detected_proj)
-        now = time.time()
-        CHAT_JOBS[job_id] = {
-            "status": "running",
-            "user_id": user_id,
-            "project": detected_proj,
-            "step_label": f"Entendi seu pedido — executando agora ({eta_label})...",
-            "eta_label": eta_label,
-            "eta_secs": eta_secs,
-            "created_at": now,
-            "result": None,
-            "error": None,
-        }
-        _job_db_upsert(job_id, user_id, detected_proj, texto, "running", f"Entendi seu pedido — executando agora ({eta_label})...", created_at=now)
-        CHAT_JOB_TASKS[job_id] = asyncio.create_task(_run_chat_job(job_id, req, user_id))
+        job_id, eta_label, eta_secs = _start_async_chat_job(req, user_id, detected_proj, texto)
         return {"ok": True, "async": True, "job_id": job_id, "project": detected_proj, "eta_label": eta_label, "eta_secs": eta_secs}
     return await _run_with_project_lock(
         detected_proj,
         lambda: _process_chat_pipeline(req, user_id),
     )
+
+
+# ---------- Fábrica Noturna: executor (desligado por padrão) ----------
+NIGHT_TASK: asyncio.Task | None = None
+
+
+def _night_job_alive(job_id: str) -> bool:
+    return bool(job_id) and CHAT_JOBS.get(job_id, {}).get("status") == "running"
+
+
+async def _night_factory_tick() -> None:
+    from app import night_factory as nf
+    from app import qa_seal
+
+    for it in nf.items_with_status("executando"):
+        jid = it.get("job_id") or ""
+        if _night_job_alive(jid):
+            return  # uma tarefa por vez
+        job = CHAT_JOBS.get(jid) or _job_db_get(jid) or {}
+        st = job.get("status")
+        if st == "done":
+            seal = await asyncio.to_thread(qa_seal.get_seal, jid, JOBS_DB_PATH)
+            nf.update_item(it["id"], status="feito", qa=(seal or {}).get("status", "sem_selo"), finished_at=int(time.time()))
+            _log.info("Fábrica Noturna: '%s' concluída (QA=%s).", it.get("title"), (seal or {}).get("status"))
+        else:
+            nf.update_item(it["id"], status="erro", error=str(job.get("error") or "job não concluiu")[:200], finished_at=int(time.time()))
+            _log.warning("Fábrica Noturna: '%s' terminou com erro: %s", it.get("title"), job.get("error"))
+    if not nf.in_window(nf.local_hour()):
+        return
+    item = nf.claim_next()
+    if item is None:
+        return
+    admin_ws = USERS["admin"]["workspace"]
+    proj = _auto_detect_project(item["prompt"], admin_ws, item["project"])
+    if not (admin_ws / proj).is_dir():
+        nf.update_item(item["id"], status="erro", error=f"projeto '{item['project']}' não encontrado", finished_at=int(time.time()))
+        _log.warning("Fábrica Noturna: projeto '%s' não encontrado.", item["project"])
+        return
+    req = ChatReq(message=item["prompt"], project=proj, async_mode=True)
+    job_id, _, _ = _start_async_chat_job(req, "admin", proj, item["prompt"])
+    nf.update_item(item["id"], job_id=job_id)
+    _log.info("Fábrica Noturna: iniciou '%s' em %s (job %s).", item.get("title"), proj, job_id)
+
+
+async def _night_factory_loop() -> None:
+    from app import night_factory as nf
+
+    nf.recover_interrupted(lambda jid: _night_job_alive(jid) or (_job_db_get(jid) or {}).get("status") == "done")
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await _night_factory_tick()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            _log.error("Fábrica Noturna: falha no ciclo (segue no próximo).", exc_info=True)
+
+
+@app.on_event("startup")
+async def _start_night_factory() -> None:
+    global NIGHT_TASK
+    from app import night_factory as nf
+
+    if nf.enabled():
+        NIGHT_TASK = asyncio.create_task(_night_factory_loop())
+        _log.info("Fábrica Noturna ATIVA (janela %02dh–%02dh, fuso %s).", nf.WINDOW_START, nf.WINDOW_END, nf.TZ_NAME)
+    else:
+        _log.info("Fábrica Noturna desligada (defina STUDIO_NIGHT_FACTORY=1 para ativar).")
+
 
 
 @app.get("/api/chat/active")
@@ -2013,7 +2125,7 @@ def _auto_restart_project_service(project: str) -> str:
             )
             return "\n\n⚡ **Reinício seguro agendado:** `assessor-studio` será atualizado automaticamente em 2s após esta entrega."
         except Exception:
-            pass
+            _log.warning("Falha ignorada em _auto_restart_project_service", exc_info=True)
     elif project == "pixcard":
         try:
             r = subprocess.run(["docker", "restart", "pixcard-web-1"], capture_output=True, text=True, timeout=15)
@@ -2024,18 +2136,11 @@ def _auto_restart_project_service(project: str) -> str:
                     return f"\n\n⚡ **Contêiner atualizado e validado:** `pixcard-web-1` no ar ({det or 'OK'})."
                 return f"\n\n⚠️ `pixcard-web-1` reiniciado, mas smoke test falhou ({det})."
         except Exception:
-            pass
+            _log.warning("Falha ignorada em _auto_restart_project_service", exc_info=True)
     return ""
 
 
-def _score_to_level(score: int) -> str:
-    if score >= 95:
-        return "Principal"
-    if score >= 85:
-        return "Sênior"
-    if score >= 70:
-        return "Pleno"
-    return "Básico"
+_score_to_level = evolution.score_to_level
 
 
 def _agents_dir() -> Path:
@@ -2044,169 +2149,7 @@ def _agents_dir() -> Path:
     return d
 
 
-def _load_evolution_log() -> list[dict[str, Any]]:
-    fp = _agents_dir() / "evolution_log.json"
-    if not fp.is_file():
-        return []
-    try:
-        data = json.loads(fp.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
-
-
-def _save_evolution_log(items: list[dict[str, Any]]) -> None:
-    fp = _agents_dir() / "evolution_log.json"
-    fp.write_text(json.dumps(items[-60:], ensure_ascii=False, indent=2), encoding="utf-8")
-
-
-@app.get("/api/agents/evolution")
-async def get_agents_evolution(user_id: str = Depends(get_current_user)) -> dict:
-    """Retorna histórico de retrospectivas, propostas entre agentes e métricas reais recentes."""
-    stats = {"total_jobs": 0, "done_jobs": 0, "error_jobs": 0}
-    try:
-        with _jobs_db_conn() as conn:
-            row = conn.execute(
-                "SELECT COUNT(*) AS total, "
-                "SUM(CASE WHEN status='done' THEN 1 ELSE 0 END) AS ok_cnt, "
-                "SUM(CASE WHEN status='error' THEN 1 ELSE 0 END) AS err_cnt "
-                "FROM chat_jobs"
-            ).fetchone()
-            if row:
-                stats["total_jobs"] = int(row["total"] or 0)
-                stats["done_jobs"] = int(row["ok_cnt"] or 0)
-                stats["error_jobs"] = int(row["err_cnt"] or 0)
-    except Exception:
-        pass
-    log = _load_evolution_log()
-    return {"ok": True, "stats": stats, "proposals": list(reversed(log))}
-
-
-@app.post("/api/agents/retrospective")
-async def run_agents_retrospective(user_id: str = Depends(get_current_user)) -> dict:
-    """Executa uma Retrospectiva Controlada entre os agentes usando dados reais recentes e gera propostas de evolução."""
-    reg_path = _agents_dir() / "registry.json"
-    agents: list[dict[str, Any]] = []
-    if reg_path.is_file():
-        try:
-            agents = json.loads(reg_path.read_text(encoding="utf-8"))
-        except Exception:
-            agents = []
-
-    err_jobs = 0
-    done_jobs = 0
-    try:
-        with _jobs_db_conn() as conn:
-            row = conn.execute(
-                "SELECT SUM(CASE WHEN status='done' THEN 1 ELSE 0 END) AS ok_cnt, "
-                "SUM(CASE WHEN status='error' THEN 1 ELSE 0 END) AS err_cnt FROM chat_jobs"
-            ).fetchone()
-            if row:
-                done_jobs = int(row["ok_cnt"] or 0)
-                err_jobs = int(row["err_cnt"] or 0)
-    except Exception:
-        pass
-
-    by_id = {str(a.get("id")): a for a in agents}
-    now_ts = time.time()
-    stamp = time.strftime("%d/%m %H:%M UTC", time.gmtime(now_ts))
-    candidates = [
-        (
-            "guardiao-qa",
-            "assessor-senior",
-            "Execução Síncrona & Validação Direta",
-            f"Baseado em {done_jobs} entregas e {err_jobs} interrupções: reforçar checagem síncrona com smoke test antes de encerrar o turno.",
-            2,
-        ),
-        (
-            "mentalista",
-            "seletor-ia",
-            "Otimização Preditiva de Cota",
-            "Cruzar histórico compactado com tier de modelo para reduzir chamadas desnecessárias em tarefas simples.",
-            3,
-        ),
-        (
-            "assessor-senior",
-            "publicador",
-            "Health-Check Pós-Restart Automático",
-            "Aguardar porta HTTP ativa após reinício de serviço antes de confirmar deploy ao usuário.",
-            3,
-        ),
-        (
-            "rh-agentes",
-            "guardiao-qa",
-            "Detecção Proativa de Lacunas de Agentes",
-            f"Em parceria RH + Controle de Qualidade ({done_jobs} entregas / {err_jobs} alertas): mapear gargalos recorrentes entre todos os projetos e sinalizar quando criar um novo especialista.",
-            2,
-        ),
-    ]
-
-    log = _load_evolution_log()
-    existing_pending = {(p.get("target_id"), p.get("new_skill")) for p in log if p.get("status") == "pendente"}
-    created: list[dict[str, Any]] = []
-
-    for from_id, target_id, new_skill, insight, delta in candidates:
-        if target_id not in by_id or (target_id, new_skill) in existing_pending:
-            continue
-        from_ag = by_id.get(from_id, {"name": from_id})
-        tgt_ag = by_id[target_id]
-        prop = {
-            "id": f"evo-{int(now_ts * 1000)}-{target_id[:6]}",
-            "created_at": stamp,
-            "from_id": from_id,
-            "from_name": from_ag.get("name", from_id),
-            "target_id": target_id,
-            "target_name": tgt_ag.get("name", target_id),
-            "new_skill": new_skill,
-            "insight": insight,
-            "score_delta": delta,
-            "status": "pendente",
-        }
-        log.append(prop)
-        created.append(prop)
-
-    _save_evolution_log(log)
-    return {"ok": True, "created": len(created), "proposals": list(reversed(log))}
-
-
-@app.post("/api/agents/evolve")
-async def approve_agent_evolution(req: dict[str, Any], user_id: str = Depends(get_current_user)) -> dict:
-    """Aprova uma proposta da Sala de Evolução, adiciona a habilidade e promove o nível do agente no registry.json."""
-    prop_id = str(req.get("proposal_id") or "").strip()
-    if not prop_id:
-        raise HTTPException(status_code=400, detail="proposal_id obrigatório")
-
-    log = _load_evolution_log()
-    target_prop = next((p for p in log if p.get("id") == prop_id), None)
-    if not target_prop:
-        raise HTTPException(status_code=404, detail="Proposta não encontrada")
-    if target_prop.get("status") == "aprovado":
-        return {"ok": True, "already_approved": True, "proposal": target_prop}
-
-    reg_path = _agents_dir() / "registry.json"
-    agents: list[dict[str, Any]] = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
-    updated_agent = None
-    for ag in agents:
-        if ag.get("id") == target_prop.get("target_id"):
-            skills = list(ag.get("skills") or [])
-            ns = str(target_prop.get("new_skill") or "").strip()
-            if ns and ns not in skills:
-                skills.append(ns)
-            ag["skills"] = skills
-            new_score = min(100, int(ag.get("level_score") or 75) + int(target_prop.get("score_delta") or 2))
-            ag["level_score"] = new_score
-            ag["level"] = _score_to_level(new_score)
-            updated_agent = ag
-            break
-
-    if not updated_agent:
-        raise HTTPException(status_code=404, detail="Agente alvo não encontrado no registry")
-
-    reg_path.write_text(json.dumps(agents, ensure_ascii=False, indent=2), encoding="utf-8")
-    target_prop["status"] = "aprovado"
-    target_prop["approved_at"] = time.strftime("%d/%m %H:%M UTC", time.gmtime())
-    _save_evolution_log(log)
-    return {"ok": True, "agent": updated_agent, "proposal": target_prop}
+app.include_router(create_evolution_router(get_current_user, _agents_dir, JOBS_DB_PATH))
 
 
 def _hr_memory_path() -> Path:
@@ -2238,11 +2181,14 @@ def _append_hr_memory(user_id: str, note: str, tag: str = "conversa") -> None:
     items = data.get(user_id, [])
     if not isinstance(items, list):
         items = []
+    nota = note.strip()[:260]
+    if any(i.get("tag") == tag and i.get("note") == nota for i in items):
+        return  # mesma anotação já registrada: não duplicar
     items.append(
         {
             "ts": time.strftime("%d/%m %H:%M UTC", time.gmtime()),
             "tag": tag,
-            "note": note.strip()[:260],
+            "note": nota,
         }
     )
     data[user_id] = items[-30:]
@@ -2282,7 +2228,7 @@ async def agents_hr_chat(req: dict[str, Any], user_id: str = Depends(get_current
                 p_lbl = r["project"] or "Geral"
                 company_flow_lines.append(f"- [{p_lbl}] ({r['status']}): {str(r['message'] or '')[:110]}")
     except Exception:
-        pass
+        _log.warning("Falha ignorada em agents_hr_chat", exc_info=True)
     company_flow_txt = (
         "[FLUXO RECENTE DA EMPRESA — VISÃO GLOBAL RH + GUARDIÃO QA]\n"
         + "\n".join(company_flow_lines)
@@ -2362,7 +2308,7 @@ async def agents_hr_chat(req: dict[str, Any], user_id: str = Depends(get_current
                                 b64 = base64.b64encode(tmp_frame.read_bytes()).decode("ascii")
                                 user_content.append({"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}", "detail": "low"}})
                         except Exception:
-                            pass
+                            _log.warning("Falha ignorada em _run_hr_fast_http", exc_info=True)
                         finally:
                             tmp_frame.unlink(missing_ok=True)
                     else:
@@ -2390,7 +2336,7 @@ async def agents_hr_chat(req: dict[str, Any], user_id: str = Depends(get_current
                 if txt:
                     return txt, "gpt-4o-mini-hr"
             except Exception:
-                pass
+                _log.warning("Falha ignorada em _run_hr_fast_http", exc_info=True)
             return "", ""
 
         raw_reply, used_model = await asyncio.to_thread(_run_hr_fast_http)
@@ -2600,7 +2546,7 @@ async def list_git_repos(user_id: str = Depends(get_current_user)) -> dict:
                 for r in json.loads(resp.read().decode()):
                     remote_map[r["name"].lower()] = r
         except Exception:
-            pass
+            _log.warning("Falha ignorada em list_git_repos", exc_info=True)
 
     repos_info = []
     if ws.is_dir():
@@ -2780,41 +2726,7 @@ class DecisaoReq(BaseModel):
     impact: str = "alto"
 
 
-class McpCallReq(BaseModel):
-    tool: str
-    params: dict = {}
-
-
-@app.get("/api/mcp/tools")
-async def mcp_tools(user_id: str = Depends(get_current_user)) -> dict:
-    try:
-        from app import mcp_observability
-        return {"tools": mcp_observability.listar_ferramentas()}
-    except Exception:
-        return {"tools": mcp_hub.listar_ferramentas()}
-
-
-@app.post("/api/mcp/rpc")
-async def mcp_rpc(request: Request, user_id: str = Depends(get_current_user)):
-    try:
-        body = await request.json()
-    except Exception:
-        return JSONResponse(mcp_server._err(None, -32700, "Parse error"))
-    try:
-        from app import mcp_observability
-        res = await asyncio.to_thread(mcp_observability.handle_rpc, body)
-    except Exception:
-        res = await asyncio.to_thread(mcp_server.handle, body)
-    return Response(status_code=202) if res is None else JSONResponse(res)
-
-
-@app.post("/api/mcp/call")
-async def mcp_call(req: McpCallReq, user_id: str = Depends(get_current_user)) -> dict:
-    try:
-        from app import mcp_observability
-        return await asyncio.to_thread(mcp_observability.executar_ferramenta, req.tool, req.params)
-    except Exception:
-        return await asyncio.to_thread(mcp_hub.executar_ferramenta, req.tool, req.params)
+app.include_router(create_mcp_router(get_current_user))
 
 
 @app.post("/api/decisao")
@@ -2850,7 +2762,7 @@ async def site_builder_ai_copy(request: Request, user_id: str = Depends(get_curr
 
 @app.post("/api/site-builder/upload")
 async def site_builder_upload(file: UploadFile = File(...), user_id: str = Depends(get_current_user)) -> dict:
-    up_dir = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/site_uploads")
+    up_dir = STUDIO_ROOT / "data/site_uploads"
     up_dir.mkdir(parents=True, exist_ok=True)
     safe_name = "".join(c for c in (file.filename or "asset.jpg") if c.isalnum() or c in (".", "-", "_")) or "asset.jpg"
     dest = up_dir / f"{int(time.time())}_{safe_name}"
@@ -2864,7 +2776,7 @@ async def site_builder_build(request: Request, user_id: str = Depends(get_curren
     body = await request.json()
     briefing = SiteBriefing.from_dict(body if isinstance(body, dict) else {})
     safe_slug = "".join(c for c in briefing.slug if c.isalnum() or c in ("-", "_")) or "site-gerado"
-    out_dir = Path("/home/ubuntu/workspaces/Projetos") / f"site-{safe_slug}"
+    out_dir = PROJECTS_ROOT / f"site-{safe_slug}"
     return await asyncio.to_thread(build_site, briefing, out_dir)
 
 
@@ -2879,7 +2791,7 @@ async def site_builder_ui() -> FileResponse:
 @app.get("/api/site-builder/preview/{slug}/{filepath:path}")
 async def site_builder_preview(slug: str, filepath: str = "index.html") -> FileResponse:
     safe_slug = "".join(c for c in slug if c.isalnum() or c in ("-", "_")) or "connect-oficial"
-    base = (Path("/home/ubuntu/workspaces/Projetos") / f"site-{safe_slug}").resolve()
+    base = (PROJECTS_ROOT / f"site-{safe_slug}").resolve()
     target = (base / (filepath or "index.html")).resolve()
     if not str(target).startswith(str(base)) or not target.is_file():
         raise HTTPException(status_code=404, detail="Arquivo não encontrado")
@@ -2895,7 +2807,7 @@ async def iphone_bridge(request: Request) -> dict:
         if got != expected_tok:
             raise HTTPException(status_code=401, detail="Token inválido")
     user_id = "iphone-tailnet"
-    inbox_dir = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/iphone_inbox")
+    inbox_dir = STUDIO_ROOT / "data/iphone_inbox"
     inbox_dir.mkdir(parents=True, exist_ok=True)
     ts = int(time.time())
     ctype = (request.headers.get("content-type") or "").lower()
@@ -2960,7 +2872,7 @@ async def iphone_bridge(request: Request) -> dict:
 @app.get("/api/iphone/file/{filename}")
 async def iphone_inbox_file(filename: str) -> FileResponse:
     safe = "".join(c for c in filename if c.isalnum() or c in (".", "-", "_"))
-    base = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/iphone_inbox").resolve()
+    base = STUDIO_ROOT / "data/iphone_inbox".resolve()
     target = (base / safe).resolve()
     if not str(target).startswith(str(base)) or not target.is_file():
         raise HTTPException(status_code=404, detail="Arquivo não encontrado")
@@ -2969,7 +2881,7 @@ async def iphone_inbox_file(filename: str) -> FileResponse:
 
 @app.get("/api/iphone/inbox")
 async def iphone_inbox(limit: int = 20, user_id: str = Depends(get_current_user)) -> dict:
-    log_path = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/iphone_inbox/inbox.jsonl")
+    log_path = STUDIO_ROOT / "data/iphone_inbox/inbox.jsonl"
     if not log_path.is_file():
         return {"ok": True, "items": []}
     lines = [ln for ln in log_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
@@ -2987,7 +2899,7 @@ async def reverse_analyze(request: Request, user_id: str = Depends(get_current_u
         up = form.get("file")
         if up is None or not hasattr(up, "read"):
             raise HTTPException(status_code=400, detail="Envie um arquivo em 'file' ou uma 'url' em JSON")
-        up_dir = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/reverse_uploads")
+        up_dir = STUDIO_ROOT / "data/reverse_uploads"
         up_dir.mkdir(parents=True, exist_ok=True)
         safe = "".join(c for c in (getattr(up, "filename", "") or "ref.bin") if c.isalnum() or c in (".", "-", "_")) or "ref.bin"
         dest = up_dir / f"{int(time.time())}_{safe}"
@@ -3032,8 +2944,8 @@ async def create_mission_plan(request: Request, user_id: str = Depends(get_curre
     return await asyncio.to_thread(plan_mission, await request.json())
 
 
-CEO_HIST_FILE = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/ceo_history.json")
-CEO_MEM_FILE = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/ceo_memory.json")
+CEO_HIST_FILE = STUDIO_ROOT / "data/ceo_history.json"
+CEO_MEM_FILE = STUDIO_ROOT / "data/ceo_memory.json"
 
 
 def _load_ceo_mem() -> list[str]:
@@ -3101,7 +3013,7 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
         raise HTTPException(status_code=400, detail="Mensagem vazia")
     _append_ceo_hist("user", msg)
 
-    reg_path = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/agents/registry.json")
+    reg_path = STUDIO_ROOT / "agents/registry.json"
     agents = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
     mems = _load_ceo_mem()
     mem_txt = "\n".join(f"- {m}" for m in mems[-15:])
@@ -3149,7 +3061,7 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
                 f"Se o fundador já ordenou/aprovou, finalize com `---DISPATCH---{{\"project\": \"...\", \"prompt\": \"...\"}}`."
             )
             rep_txt, used_m = await asyncio.to_thread(
-                _invoke_llm_sync, full_prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "rapida"
+                _invoke_llm_sync, full_prompt, PROJECTS_ROOT, "auto", "orientar", "rapida"
             )
             if used_m == "erro" or not rep_txt:
                 rep_txt = "Estou online, Eduardo! O motor principal oscilou agora — tente reenviar em 5 segundos."
@@ -3171,7 +3083,7 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
                         if parsed_fb.get("learn_note"):
                             _add_ceo_mem(str(parsed_fb["learn_note"]))
                 except Exception:
-                    pass
+                    _log.warning("Falha ignorada em ceo_executive_chat", exc_info=True)
             rep_txt = rep_txt.replace("\\n", "\n")
             m_dec = re.search(r"---DECISION---\s*(\{[\s\S]*?\})\s*$", rep_txt)
             if m_dec:
@@ -3184,7 +3096,7 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
                             "options": [str(opts_d[0]).strip()] if opts_d else ["✅ Aprovar e Executar"],
                         }
                 except Exception:
-                    pass
+                    _log.warning("Falha ignorada em ceo_executive_chat", exc_info=True)
                 rep_txt = rep_txt[:m_dec.start()].strip()
             m_disp = re.search(r"---DISPATCH---\s*(\{[\s\S]*?\})\s*$", rep_txt)
             if m_disp:
@@ -3196,7 +3108,7 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
                             "prompt": str(cand.get("prompt") or "").strip(),
                         }
                 except Exception:
-                    pass
+                    _log.warning("Falha ignorada em ceo_executive_chat", exc_info=True)
                 rep_txt = rep_txt[:m_disp.start()].strip()
             if isinstance(dcard, dict) and isinstance(dcard.get("options"), list) and len(dcard["options"]) > 1:
                 dcard["options"] = dcard["options"][:1]
@@ -3327,7 +3239,7 @@ async def agent_direct_chat(request: Request, user_id: str = Depends(get_current
     )
     try:
         rep_txt, used_m = await asyncio.to_thread(
-            _invoke_llm_sync, prompt, Path("/home/ubuntu/workspaces/Projetos"), "auto", "orientar", "rapida"
+            _invoke_llm_sync, prompt, PROJECTS_ROOT, "auto", "orientar", "rapida"
         )
         if used_m == "erro" or not rep_txt:
             rep_txt = f"Estou online na minha base, Eduardo! Tive uma oscilação rápida — pode repetir em 5 segundos."
@@ -3362,13 +3274,13 @@ async def ceo_dashboard_ui() -> FileResponse:
 @app.get("/api/ceo/summary")
 async def ceo_summary(user_id: str = Depends(get_current_user)) -> dict:
     """Missão 2 — Resumo Executivo para o CEO Dashboard."""
-    reg_path = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/agents/registry.json")
+    reg_path = STUDIO_ROOT / "agents/registry.json"
     agents = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
     depts: dict[str, int] = {}
     for a in agents:
         d = a.get("department") or a.get("area") or "Operações & Produtos Connect"
         depts[d] = depts.get(d, 0) + 1
-    base_data = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data")
+    base_data = STUDIO_ROOT / "data"
     missions = list((base_data / "missions").glob("*.json")) if (base_data / "missions").is_dir() else []
     contratos = list((base_data / "backoffice" / "contratos").glob("*.html")) if (base_data / "backoffice" / "contratos").is_dir() else []
     nfes = list((base_data / "backoffice" / "nfe").glob("*.json")) if (base_data / "backoffice" / "nfe").is_dir() else []

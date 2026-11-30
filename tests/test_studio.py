@@ -335,17 +335,28 @@ class TestAssessorStudio(unittest.TestCase):
         try:
             r_retro = self.client.post("/api/agents/retrospective")
             self.assertEqual(r_retro.status_code, 200)
-            d_retro = r_retro.json()
-            self.assertTrue(d_retro["ok"])
-            self.assertGreaterEqual(len(d_retro["proposals"]), 1)
+            self.assertTrue(r_retro.json()["ok"])  # só gera propostas se houver fatos reais
 
-            prop = d_retro["proposals"][0]
-            r_evo = self.client.post("/api/agents/evolve", json={"proposal_id": prop["id"]})
+            import json as _json
+
+            log = _json.loads(evo_path.read_text(encoding="utf-8")) if evo_path.exists() else []
+            alvo = next(a for a in _json.loads(reg_path.read_text(encoding="utf-8")) if a.get("id") == "assessor-senior")
+            nota_antes = alvo.get("level_score")
+            log.append({
+                "id": "evo-teste-1", "created_at": "01/01 00:00 UTC", "from_id": "guardiao-qa", "from_name": "Guardião QA",
+                "target_id": "assessor-senior", "target_name": "Assessor Sênior", "new_skill": "Habilidade de Teste",
+                "insight": "x", "score_delta": 2, "rule": "teste", "metric": "erros", "evidence": ["fato de teste"], "status": "pendente",
+            })
+            evo_path.write_text(_json.dumps(log, ensure_ascii=False), encoding="utf-8")
+
+            r_evo = self.client.post("/api/agents/evolve", json={"proposal_id": "evo-teste-1"})
             self.assertEqual(r_evo.status_code, 200)
             d_evo = r_evo.json()
             self.assertTrue(d_evo["ok"])
-            self.assertEqual(d_evo["proposal"]["status"], "aprovado")
-            self.assertIn(prop["new_skill"], d_evo["agent"]["skills"])
+            self.assertEqual(d_evo["proposal"]["status"], "em_prova")
+            self.assertIn("Habilidade de Teste", d_evo["agent"]["skills"])
+            self.assertEqual(d_evo["agent"]["level_score"], nota_antes)  # nota só sobe após comprovar
+            self.assertEqual(self.client.post("/api/agents/evolve", json={"proposal_id": "nao-existe"}).status_code, 404)
         finally:
             reg_path.write_text(orig_reg, encoding="utf-8")
             if orig_evo is None:

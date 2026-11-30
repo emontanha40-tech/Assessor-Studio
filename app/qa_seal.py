@@ -8,6 +8,10 @@ Estritamente aditivo: tabela própria, nunca altera `chat_jobs`.
 """
 from __future__ import annotations
 
+from app.config import PROJECTS_ROOT
+from app.logging_setup import get_logger
+_log = get_logger(__name__)
+
 import re
 import sqlite3
 import subprocess
@@ -15,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-WORKSPACE_ROOT = Path("/home/ubuntu/workspaces/Projetos")
+WORKSPACE_ROOT = PROJECTS_ROOT
 DEFAULT_JOBS_DB = Path(__file__).resolve().parent.parent / "data" / "jobs.db"
 QA_TIMEOUT_S = 240
 
@@ -84,7 +88,7 @@ def record_seal(job_id: str, project: str, status: str, detail: str, db_path: Pa
                 (job_id, project, status, detail[:300], time.time()),
             )
     except Exception:
-        pass
+        _log.warning("Falha ignorada em record_seal", exc_info=True)
 
 
 def get_seal(job_id: str, db_path: Path | None = None) -> dict | None:

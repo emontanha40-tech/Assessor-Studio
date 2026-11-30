@@ -6,12 +6,14 @@ Blocos de Execução Contínua e Gate de Teste Real apenas no final.
 """
 from __future__ import annotations
 
+from app.config import STUDIO_ROOT
+
 import json
 import time
 from pathlib import Path
 from typing import Any
 
-MISSIONS_DIR = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/missions")
+MISSIONS_DIR = STUDIO_ROOT / "data/missions"
 
 SQUAD_BY_TYPE: dict[str, list[str]] = {
     "website": ["Arquiteto Matrix", "Diretor de Arte", "Copywriter de Conversão", "Engenheiro Frontend & Motion", "QA Visual"],

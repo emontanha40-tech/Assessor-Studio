@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.config import PROJECTS_ROOT, STUDIO_ROOT
+
 import asyncio
 import time
 from pathlib import Path
@@ -57,7 +59,7 @@ def create_auxiliary_router(
     studio_root: Path | None = None,
 ) -> APIRouter:
     router = APIRouter()
-    data_root = (studio_root or Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio")) / "data"
+    data_root = (studio_root or STUDIO_ROOT) / "data"
 
     @router.get("/api/screenshot")
     async def get_screenshot(url: str, wait_ms: int = 1500) -> FileResponse:
@@ -121,7 +123,7 @@ def create_auxiliary_router(
         body = await request.json()
         briefing = SiteBriefing.from_dict(body if isinstance(body, dict) else {})
         safe_slug = "".join(c for c in briefing.slug if c.isalnum() or c in ("-", "_")) or "site-gerado"
-        out_dir = Path("/home/ubuntu/workspaces/Projetos") / f"site-{safe_slug}"
+        out_dir = PROJECTS_ROOT / f"site-{safe_slug}"
         return await asyncio.to_thread(build_site, briefing, out_dir)
 
     @router.get("/site-builder")
@@ -134,7 +136,7 @@ def create_auxiliary_router(
     @router.get("/api/site-builder/preview/{slug}/{filepath:path}")
     async def site_builder_preview(slug: str, filepath: str = "index.html") -> FileResponse:
         safe_slug = "".join(c for c in slug if c.isalnum() or c in ("-", "_")) or "connect-oficial"
-        base = (Path("/home/ubuntu/workspaces/Projetos") / f"site-{safe_slug}").resolve()
+        base = (PROJECTS_ROOT / f"site-{safe_slug}").resolve()
         target = (base / (filepath or "index.html")).resolve()
         if not target.is_relative_to(base) or not target.is_file():
             raise HTTPException(status_code=404, detail="Arquivo não encontrado")

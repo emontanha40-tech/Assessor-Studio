@@ -7,3 +7,14 @@ static/screenshots/*.png
 !static/screenshots/.gitkeep
 backups/
 data/jobs.db*
+
+# Dados pessoais, de teste e gerados em tempo de execução (não versionar)
+data/logs/
+data/iphone_inbox/
+data/backoffice/
+data/missions/
+data/night_factory/
+data/site_uploads/
+data/reverse_uploads/
+data/ceo_history.json
+data/ceo_memory.json

@@ -1,6 +1,12 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 000000. Etapa 1 — conversa contínua (2026-11-30, branch `claude/etapa1-sessao-estilo-progresso`)
+- **`app/cli_session.py` + `docs/SESSAO-CONTINUA.md`:** Claude Code em modo conversa — memória por usuário/projeto/pasta (`--resume`), estilo de conversa como instrução de sistema (português simples, avisar passos, honestidade, **perguntar antes de ações de fora**) e progresso real do `stream-json` na linha "Programador" do Escritório Vivo. **Desligado por padrão** (`STUDIO_SESSION_MODE=1`).
+- **Segurança do encaixe:** falha de login/cota/CLI cai no caminho antigo; estouro de tempo não repete; retomada que falha recomeça uma vez; "Limpar contexto" esquece a sessão; prompt vai por stdin.
+- **Testes:** +30 (fake do CLI em `tests/fake_claude.py`). Flags conferidas no CLI 2.1.332. **Não validado com o Claude real:** rodar `python3 scripts/sessao_smoke.py` no servidor antes de ligar.
+- **Falta (etapa 2):** trocar `--dangerously-skip-permissions` por política + cartão "Aprovar?"; worktree por padrão; vigilância "ainda anda" no lugar do tempo fixo. Otimização de custo: com sessão retomada, o pipeline ainda reenvia contexto/histórico em todo pedido.
+
 ## 00000. MCP com token + correção do login (2026-11-30, branch `claude/mcp-token-e-login`)
 - **Token de acesso ao MCP** (`app/mcp_auth.py`, `docs/MCP-TOKEN.md`): `Authorization: Bearer mcp_...`, só o hash fica no banco (`mcp_tokens` em `jobs.db`), validade 1–365 dias, revogável, escopos `read` (7 ferramentas só de leitura, conferidas no código do Assessor-Programacao; `memoria_anotar` grava e fica só no `full`) e `full` (só admin cria). Token não cria token. 60 chamadas/min. Cookie (PIN) segue com acesso total.
 - **Login:** o IP vem da conexão real; `X-Forwarded-For` só vale vindo de proxy de confiança (`STUDIO_TRUSTED_PROXIES`, padrão 127.0.0.1/::1) — fim do desvio do bloqueio por cabeçalho forjado. Novo limite por usuário (20 erros/15 min, qualquer IP).

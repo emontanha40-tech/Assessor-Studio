@@ -28,3 +28,4 @@
 - `scripts/mcp_smoke.py` — conferência da conexão MCP no servidor no ar
 - `app/mcp_auth.py` — tokens de acesso ao MCP (hash, validade, revogação, escopos); guia em `docs/MCP-TOKEN.md`
 - `docs/REGRAS_ENGENHEIRO.md`, `docs/REGRAS_ENGENHEIRO_SENIOR.md` — cópia das regras de engenharia do Assessor-Programacao (fonte única lá; IP do servidor trocado por marcador)
+- `app/cli_session.py` — conversa contínua com o Claude (memória, estilo, progresso real); guia em `docs/SESSAO-CONTINUA.md`; `scripts/sessao_smoke.py` confere no servidor

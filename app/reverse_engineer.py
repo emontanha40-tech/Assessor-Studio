@@ -6,6 +6,9 @@ cortes (ffprobe) e gerar um Blueprint Técnico + Design Tokens pronto para o SVP
 """
 from __future__ import annotations
 
+from app.logging_setup import get_logger
+_log = get_logger(__name__)
+
 import json
 import re
 import subprocess
@@ -129,6 +132,6 @@ def analyze_media_file(file_path: str | Path) -> dict[str, Any]:
             if meta.get("format", {}).get("duration"):
                 info["duracao_s"] = round(float(meta["format"]["duration"]), 2)
     except Exception:
-        pass
+        _log.warning("Falha ignorada em analyze_media_file", exc_info=True)
 
     return info

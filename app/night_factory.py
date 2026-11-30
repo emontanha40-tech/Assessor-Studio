@@ -1,12 +1,14 @@
 """Missão 3 — Fábrica Noturna (Fila Autônoma Programada da Connect)."""
 from __future__ import annotations
 
+from app.config import STUDIO_ROOT
+
 import json
 import time
 from pathlib import Path
 from typing import Any
 
-QUEUE_FILE = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/night_factory/queue.json")
+QUEUE_FILE = STUDIO_ROOT / "data/night_factory/queue.json"
 
 
 def _load_queue() -> list[dict[str, Any]]:

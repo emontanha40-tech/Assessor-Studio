@@ -1,5 +1,15 @@
 # STATUS ATUAL — Assessor Studio (Connect)
-Atualizado em: 2026-11-29 23:17 UTC
+Atualizado em: 2026-11-30
+
+## 00. Auditoria — prioridade alta (2026-11-30, branch `claude/auditoria-prioridade-alta`)
+- **Logs:** `app/logging_setup.py` grava em console e `data/logs/studio.log` (rotativo, segredos ocultos; nível via `STUDIO_LOG_LEVEL`). 34 erros que antes eram engolidos em silêncio (`except Exception: pass`) agora são registrados; erros não tratados viram log + resposta 500 amigável; chamadas MCP registradas (ferramenta, usuário, tempo); tarefas interrompidas por reinício são contadas no log.
+- **Login:** PIN ausente gera PIN aleatório de 6 dígitos (fim do 2026/2027 padrão); aviso no log se o PIN for fraco (`STUDIO_REQUIRE_STRONG_PIN=1` recusa subir); limite de 5 erros em 5 min → bloqueio de 5 min (HTTP 429); sessão agora tem data de emissão e expira em 30 dias; cookie `secure` em HTTPS. **Efeito:** todos precisam entrar de novo uma vez (formato novo do cookie).
+- **Caminhos configuráveis:** `app/config.py` (`STUDIO_PROJECTS_ROOT`, `STUDIO_PROJECTS_ROOT_ESPOSA`, `ASSESSOR_ROOT`); padrão igual ao do servidor atual.
+- **Dados pessoais fora do Git:** `data/iphone_inbox`, `backoffice`, `missions`, `ceo_history.json` saíram do controle de versão e entraram no `.gitignore` (continuam no disco; ficam no histórico antigo do Git).
+- **CI:** `.github/workflows/testes.yml` (sintaxe + testes que não dependem do Assessor-Programacao).
+- **Testes:** +12 sem dependências (`test_security`, `test_logging`) e +3 de login completo (`test_login_seguranca`).
+- **Falta:** retomada automática de tarefas após reinício; dividir `main.py`; trocar os 45 `except Exception` restantes que devolvem valor padrão por tratamento específico.
+
 
 ## 0. Selo de Qualidade automático (2026-11-29)
 - **Causa do QA_PENDENTE_OU_ERRO:** (1) o último job de cada projeto foi marcado `error` por "Serviço reiniciado durante a tarefa" (reinício automático pós-entrega derrubou job na fila/rodando); (2) o Selo antigo aprovava qualquer job `done` sem rodar teste algum; (3) `pytest` não está instalado no servidor — teste real nunca rodaria por ele.

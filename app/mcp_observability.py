@@ -8,6 +8,8 @@ Compõe o Hub MCP base (`assessor.mcp_hub`) com ferramentas seguras de observabi
 
 from __future__ import annotations
 
+from app.config import ASSESSOR_ROOT
+
 import json
 import os
 import re
@@ -16,7 +18,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-_ASSESSOR_ROOT = Path("/home/ubuntu/workspaces/Projetos/Assessor-Programacao")
+_ASSESSOR_ROOT = ASSESSOR_ROOT
 if str(_ASSESSOR_ROOT) not in sys.path:
     sys.path.insert(0, str(_ASSESSOR_ROOT))
 

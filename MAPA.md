@@ -19,3 +19,7 @@
 - Leia primeiro `MAPA.md` e `STATUS_ATUAL.md`.
 - `app/qa_seal.py` — Selo de Qualidade: teste real ao fim de cada job (QA_OK / QA_ALERTA / QA_PENDENTE_OU_ERRO) em `qa_seals`; usado por `app/ceo_brain.py`
 - `app/ceo_brain.py` — Cérebro do CEO (5 conexões + Selo de QA por projeto)
+
+- `app/config.py` — caminhos configuráveis por variável de ambiente
+- `app/logging_setup.py` — logs em arquivo rotativo com segredos ocultos (`data/logs/studio.log`)
+- `app/security.py` — sessão com validade, limite de tentativas de login, checagem de PIN fraco

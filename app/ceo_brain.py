@@ -10,6 +10,10 @@ Pluga 5 conexões estritamente aditivas e somente leitura no contexto de decisã
 
 from __future__ import annotations
 
+from app.config import PROJECTS_ROOT
+from app.logging_setup import get_logger
+_log = get_logger(__name__)
+
 import json
 import os
 import re
@@ -21,7 +25,7 @@ from typing import Any
 
 from app import mcp_observability, observability
 
-WORKSPACE_ROOT = Path("/home/ubuntu/workspaces/Projetos")
+WORKSPACE_ROOT = PROJECTS_ROOT
 DEFAULT_JOBS_DB = Path(__file__).resolve().parent.parent / "data" / "jobs.db"
 
 CEO_MONITORED_PROJECTS: tuple[tuple[str, str], ...] = (
@@ -132,7 +136,7 @@ def collect_projects_memory(workspace_root: Path | None = None) -> list[dict[str
                         pdir = child
                         break
             except Exception:
-                pass
+                _log.warning("Falha ignorada em collect_projects_memory", exc_info=True)
         chosen_file = None
         for fname in ("STATUS_ATUAL.md", "STATUS.md"):
             cand = pdir / fname
@@ -285,7 +289,7 @@ def collect_observability_and_qa(jobs_db_path: Path | None = None) -> dict[str, 
                         if 0 <= dur <= 7200:
                             durations.append(dur)
                     except Exception:
-                        pass
+                        _log.warning("Falha ignorada em collect_observability_and_qa", exc_info=True)
                 elif st in ("running", "queued"):
                     running_count += 1
                 else:
@@ -301,7 +305,7 @@ def collect_observability_and_qa(jobs_db_path: Path | None = None) -> dict[str, 
                         row["seal_status"],
                     )
         except Exception:
-            pass
+            _log.warning("Falha ignorada em collect_observability_and_qa", exc_info=True)
 
     avg_delivery_s = round(sum(durations) / len(durations), 1) if durations else None
     return {

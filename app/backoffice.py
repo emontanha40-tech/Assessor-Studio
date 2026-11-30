@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+from app.config import STUDIO_ROOT
+
 import html
 import json
 import os
@@ -14,7 +16,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-BACKOFFICE_DIR = Path("/home/ubuntu/workspaces/Projetos/Assessor-Studio/data/backoffice")
+BACKOFFICE_DIR = STUDIO_ROOT / "data/backoffice"
 
 
 def gerar_contrato(data: dict[str, Any]) -> dict[str, Any]:

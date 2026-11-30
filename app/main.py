@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.config import ASSESSOR_ROOT, PROJECTS_ROOT, PROJECTS_ROOT_ESPOSA
-from app import cli_session, evolution, security
+from app import cli_session, evolution, guided, security
 from app.routes_evolution import create_evolution_router
 from app.logging_setup import get_logger
 _log = get_logger(__name__)
@@ -297,7 +297,7 @@ class OfficeHub:
 
 hub = OfficeHub()
 CHAT_JOBS: dict[str, dict[str, Any]] = {}
-app = FastAPI(title="Connect — Soluções Tecnológicas")
+app = FastAPI(title="CEO")
 
 
 @app.exception_handler(Exception)
@@ -1331,6 +1331,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             f"   - ANTES de ---VOZ--- (TELA): o resumo estruturado por seções e tópicos acima.\n"
             f"   - DEPOIS de ---VOZ--- (VOZ): 1 frase natural e curta para leitura em áudio.\n"
             f"5. EXECUÇÃO SÍNCRONA OBRIGATÓRIA (ANTI-TRAVAMENTO): este chat roda em turno único. NUNCA use timers (`schedule`) nem encerre o turno escrevendo 'aguardo a notificação' / 'timer ativo' / monólogo interno de debug. Rode comandos de forma síncrona com timeout curto e SEMPRE entregue o resultado real + `➡️ PRÓXIMO PASSO`.\n"
+            f"7. {guided.DIRETIVA}\n"
             f"- {regras.regras_texto(extras=True)}\n\n"
             f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
             f"[PEDIDO DO USUÁRIO]\n{texto}"
@@ -1598,6 +1599,11 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         _log.warning("Falha ignorada em _run_fast_http", exc_info=True)
     await hub.emit(user_id, "mentalista", "done", "Memória atualizada!")
 
+    # Botões guiados: tira o bloco ---OPCOES--- do texto e entrega as opções para a tela
+    reply, options = guided.extract_options(reply)
+    if not options:
+        options = guided.default_options(intencao, used_model == "erro", mode)
+
     voice_summary = ""
     if "---VOZ---" in reply:
         text_part, voice_part = reply.split("---VOZ---", 1)
@@ -1651,7 +1657,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     else:
         _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
     asyncio.create_task(_delayed_idle(user_id))
-    return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "tier": camada, "intent": intencao, "duration": dur, "project": detected_proj, "mode": mode, "worktree": worktree_meta}
+    return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "tier": camada, "intent": intencao, "duration": dur, "project": detected_proj, "mode": mode, "worktree": worktree_meta, "options": options}
 
 
 import sqlite3

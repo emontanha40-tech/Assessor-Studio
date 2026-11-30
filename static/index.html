@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-title" content="CEO" />
+  <meta name="application-name" content="CEO" />
+  <meta name="theme-color" content="#faf9f5" />
   <link rel="manifest" href="/static/manifest.json" />
-  <title>Connect — Soluções Tecnológicas</title>
+  <title>CEO</title>
   <style>
     :root {
       --bg: #f2f4f7;
@@ -60,7 +62,7 @@
     .sep { color: var(--border); font-size: 12px; font-weight: 400; }
     .assist-pill {
       height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(2, 132, 199, 0.25);
-      background: rgba(2, 132, 199, 0.08); color: #0369a1; font-size: 11.5px; font-weight: 600;
+      background: rgba(2, 132, 199, 0.08); color:var(--brand); font-size: 11.5px; font-weight: 600;
       display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
       transition: all .18s ease;
     }
@@ -81,7 +83,7 @@
     }
     .app-pill-link:hover { background: rgba(15, 23, 42, 0.04); }
     .app-live-dot {
-      width: 6px; height: 6px; border-radius: 50%; background: #10b981;
+      width: 6px; height: 6px; border-radius: 50%; background:var(--ok);
     }
     .app-live-dot.offline { background: #f59e0b; }
     .app-pill-refresh {
@@ -109,7 +111,7 @@
       transition: all .15s ease;
     }
     .hdr-nav-btn.active {
-      background: var(--surface); color: #007aff;
+      background: var(--surface); color:var(--brand);
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
     }
     .exec-menu {
@@ -175,7 +177,7 @@
     }
     .quick-nav-btn .nav-badge {
       font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
-      background: #10b981; color: #ffffff;
+      background:var(--ok); color: #ffffff;
     }
     .quick-nav-btn.active .nav-badge {
       background: rgba(255, 255, 255, 0.25); color: #ffffff;
@@ -242,7 +244,7 @@
       background: #fef3c7; color: #92400e; border-color: #fde68a;
     }
     .repo-vis-btn.is-public {
-      background: #dbeafe; color: #1e40af; border-color: #bfdbfe;
+      background:var(--accent-soft); color:var(--brand); border-color: #bfdbfe;
     }
     .repo-vis-btn:hover { filter: brightness(0.95); }
     .repo-card-body {
@@ -349,7 +351,7 @@
     .mini-agent-ico {
       width: 20px; height: 20px; border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
-      font-size: 11px; background: #ffffff;
+      font-size: 11px; background:var(--surface);
       border: 1.5px solid var(--border); position: relative;
       transition: all .22s ease;
     }
@@ -372,19 +374,19 @@
       border-color: var(--ag-color, #0f766e);
       animation: agentGlow 1.2s ease-in-out infinite;
     }
-    .mini-agent.working .mini-agent-dot { background: #38bdf8; }
+    .mini-agent.working .mini-agent-dot { background:var(--accent); }
     .mini-agent.working .mini-agent-name { color: var(--text); }
     .mini-agent.done {
-      background: #ecfdf5; border-color: #10b981;
+      background: #ecfdf5; border-color:var(--ok);
     }
-    .mini-agent.done .mini-agent-ico { border-color: #10b981; }
-    .mini-agent.done .mini-agent-dot { background: #10b981; }
+    .mini-agent.done .mini-agent-ico { border-color:var(--ok); }
+    .mini-agent.done .mini-agent-dot { background:var(--ok); }
     .mini-agent.done .mini-agent-name { color: #065f46; }
     .mini-agent.alert {
-      background: #fef2f2; border-color: #ef4444;
+      background: #fef2f2; border-color:var(--err);
     }
-    .mini-agent.alert .mini-agent-ico { border-color: #ef4444; }
-    .mini-agent.alert .mini-agent-dot { background: #ef4444; }
+    .mini-agent.alert .mini-agent-ico { border-color:var(--err); }
+    .mini-agent.alert .mini-agent-dot { background:var(--err); }
     .mini-agent.alert .mini-agent-name { color: #991b1b; }
     @keyframes agentGlow {
       0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ag-color, #0f766e) 45%, transparent); }
@@ -419,7 +421,7 @@
     }
     .bubble-bar {
       margin-top: 7px; padding: 6px 10px; border-radius: 10px;
-      background: var(--surface-soft); font-size: 12px; color: #3f3f46;
+      background: var(--surface-soft); font-size: 12px; color:var(--text);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
 
@@ -427,26 +429,26 @@
     .chat {
       flex: 1; overflow-y: auto; padding: 14px 14px 18px;
       display: flex; flex-direction: column; gap: 10px;
-      background: #f5f7fa;
+      background:var(--surface-soft);
     }
     .msg {
       max-width: 86%; padding: 10px 14px; border-radius: 18px; font-size: 14.5px; line-height: 1.48;
       white-space: pre-wrap; word-break: break-word; letter-spacing: -0.01em;
     }
     .msg.user {
-      align-self: flex-end; background: #007aff; color: #ffffff;
+      align-self: flex-end; background:var(--accent); color: #ffffff;
       border: none; border-bottom-right-radius: 5px;
       box-shadow: 0 2px 8px rgba(0, 122, 255, 0.22);
     }
     .msg.bot {
-      align-self: flex-start; background: #ffffff; color: #0f172a;
+      align-self: flex-start; background:var(--surface); color:var(--text);
       border: 1px solid rgba(15, 23, 42, 0.06); border-bottom-left-radius: 5px;
       box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
       white-space: normal;
     }
     .msg.system {
-      align-self: center; background: #f8fafc; color: #334155;
-      border: 1px dashed #cbd5e1; border-radius: 14px;
+      align-self: center; background:var(--surface-soft); color:var(--text);
+      border:1px dashed var(--border); border-radius: 14px;
       font-size: 13px; max-width: 92%; margin: 8px auto;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
       white-space: normal;
@@ -455,31 +457,31 @@
       display: flex; align-items: center; gap: 6px;
       font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
       padding: 4px 8px; border-radius: 6px; margin: 10px 0 6px;
-      background: #f8fafc; color: #334155; border-left: 2.5px solid #94a3b8;
+      background:var(--surface-soft); color:var(--text); border-left: 2.5px solid #94a3b8;
     }
     .msg.bot .sec-head:first-child { margin-top: 0; }
-    .msg.bot .sec-head.sec-status { background: #eff6ff; color: #1d4ed8; border-left-color: #2563eb; }
-    .msg.bot .sec-head.sec-done   { background: #ecfdf5; color: #047857; border-left-color: #10b981; }
+    .msg.bot .sec-head.sec-status { background:var(--accent-soft); color:var(--brand); border-left-color:var(--accent); }
+    .msg.bot .sec-head.sec-done   { background: #ecfdf5; color: #047857; border-left-color:var(--ok); }
     .msg.bot .sec-head.sec-next   { background: #f5f3ff; color: #6d28d9; border-left-color: #7c3aed; }
-    .msg.bot .sec-head.sec-warn   { background: #fef2f2; color: #b91c1c; border-left-color: #ef4444; }
+    .msg.bot .sec-head.sec-warn   { background: #fef2f2; color:var(--err); border-left-color:var(--err); }
     .msg.bot .sec-head.sec-tip    { background: #fffbeb; color: #b45309; border-left-color: #f59e0b; }
     .msg.bot .msg-bullet {
-      display: flex; gap: 7px; margin: 4px 0; padding-left: 2px; font-size: 13.5px; color: #27272a;
+      display: flex; gap: 7px; margin: 4px 0; padding-left: 2px; font-size: 13.5px; color:var(--text);
     }
     .msg.bot .msg-bullet-dot { color: var(--brand); font-weight: 800; flex-shrink: 0; }
-    .msg.bot .msg-p { margin: 4px 0; font-size: 13.8px; color: #18181b; }
-    .msg.bot strong { font-weight: 700; color: #09090b; }
-    .msg.bot em { font-style: italic; color: #52525b; }
+    .msg.bot .msg-p { margin: 4px 0; font-size: 13.8px; color:var(--text); }
+    .msg.bot strong { font-weight: 700; color:var(--text); }
+    .msg.bot em { font-style: italic; color:var(--text); }
     .msg.bot code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
-      background: #eff6ff; color: #0284c7; padding: 1px 6px; border-radius: 5px;
+      background:var(--accent-soft); color:var(--brand); padding: 1px 6px; border-radius: 5px;
       border-bottom: 1px dashed rgba(2, 132, 199, 0.45); cursor: pointer;
     }
     .prof-term {
-      color: #0284c7; font-weight: 600; cursor: pointer;
+      color:var(--brand); font-weight: 600; cursor: pointer;
       text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px;
     }
-    .prof-term:hover { color: #0369a1; }
+    .prof-term:hover { color:var(--brand); }
     #profModal {
       position: fixed; inset: 0; z-index: 3000; display: none;
       align-items: flex-end; justify-content: center;
@@ -488,7 +490,7 @@
     }
     #profModal.open { display: flex; }
     .prof-card {
-      width: 100%; max-width: 440px; background: #ffffff; border-radius: 20px;
+      width: 100%; max-width: 440px; background:var(--surface); border-radius: 20px;
       padding: 18px 18px 16px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
       border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px;
       animation: menuFadeIn .16s ease-out;
@@ -496,19 +498,19 @@
     .prof-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .prof-badge {
       display: inline-flex; align-items: center; gap: 6px;
-      font-size: 11px; font-weight: 700; color: #0369a1;
-      background: #f0f9ff; border: 1px solid #bae6fd; padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; color:var(--brand);
+      background:var(--accent-soft); border:1px solid var(--border); padding: 3px 9px; border-radius: 999px;
     }
     .prof-close {
       width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border);
       background: var(--surface-soft); color: var(--muted); cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; font-size: 14px;
     }
-    .prof-title { font-size: 17px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em; }
-    .prof-short { font-size: 13.5px; line-height: 1.5; color: #334155; }
+    .prof-title { font-size: 17px; font-weight: 800; color:var(--text); letter-spacing: -0.02em; }
+    .prof-short { font-size: 13.5px; line-height: 1.5; color:var(--text); }
     .prof-deep {
-      font-size: 12.8px; line-height: 1.5; color: #475569;
-      background: #f8fafc; border-left: 3px solid #0284c7; padding: 9px 11px; border-radius: 8px;
+      font-size: 12.8px; line-height: 1.5; color:var(--text);
+      background:var(--surface-soft); border-left:3px solid var(--accent); padding: 9px 11px; border-radius: 8px;
     }
     .prof-dict-cat {
       font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
@@ -517,15 +519,15 @@
     .prof-dict-grid { display: flex; flex-wrap: wrap; gap: 7px; }
     .prof-dict-chip {
       padding: 7px 11px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--surface); color: #0f172a; font-size: 12.5px; font-weight: 600;
+      background: var(--surface); color:var(--text); font-size: 12.5px; font-weight: 600;
       cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
       box-shadow: var(--shadow-sm); transition: all .15s ease;
     }
-    .prof-dict-chip:hover { border-color: #0284c7; color: #0284c7; }
+    .prof-dict-chip:hover { border-color:var(--accent); color:var(--brand); }
     .prof-dict-chip.studied { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
     .prof-level-tag {
       font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
-      background: #f1f5f9; color: #64748b;
+      background:var(--surface-soft); color:var(--muted);
     }
     .prof-quiz-card {
       background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #ffffff;
@@ -538,17 +540,17 @@
       color: #ffffff; font-size: 13px; font-weight: 500; cursor: pointer; transition: all .15s ease;
     }
     .prof-quiz-opt:hover { background: rgba(255, 255, 255, 0.16); }
-    .prof-quiz-opt.ok { background: #059669; border-color: #34d399; font-weight: 700; }
-    .prof-quiz-opt.err { background: #dc2626; border-color: #f87171; }
+    .prof-quiz-opt.ok { background:var(--ok); border-color: #34d399; font-weight: 700; }
+    .prof-quiz-opt.err { background:var(--err); border-color: #f87171; }
     .prof-analogy {
-      font-size: 12.5px; line-height: 1.45; color: #0369a1;
-      background: #f0f9ff; border: 1px solid #bae6fd; padding: 8px 10px; border-radius: 9px;
+      font-size: 12.5px; line-height: 1.45; color:var(--brand);
+      background:var(--accent-soft); border:1px solid var(--border); padding: 8px 10px; border-radius: 9px;
     }
-    .msg .meta { font-size: 10px; color: #94a3b8; margin-top: 6px; font-weight: 500; text-align: right; }
+    .msg .meta { font-size: 10px; color:var(--muted); margin-top: 6px; font-weight: 500; text-align: right; }
     .msg.user .meta { color: rgba(255, 255, 255, 0.78); }
     .msg-sender {
       font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
-      color: #007aff; margin-bottom: 4px;
+      color:var(--brand); margin-bottom: 4px;
     }
     .msg-agent-head {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -564,20 +566,20 @@
       display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
     .msg-agent-name {
-      font-size: 12px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em;
+      font-size: 12px; font-weight: 700; color:var(--text); letter-spacing: -0.01em;
     }
     .msg-agent-tags {
       display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end;
     }
     .msg-proj-pill {
-      font-size: 10px; font-weight: 600; color: #334155;
-      background: #f1f5f9; border: 1px solid rgba(15, 23, 42, 0.08);
+      font-size: 10px; font-weight: 600; color:var(--text);
+      background:var(--surface-soft); border: 1px solid rgba(15, 23, 42, 0.08);
       padding: 1px 7px; border-radius: 999px;
       display: inline-flex; align-items: center; gap: 4px;
     }
     .msg-agent-role {
-      font-size: 10px; font-weight: 600; color: #0284c7;
-      background: #f0f9ff; border: 1px solid #bae6fd;
+      font-size: 10px; font-weight: 600; color:var(--brand);
+      background:var(--accent-soft); border:1px solid var(--border);
       padding: 1px 7px; border-radius: 999px;
     }
     .next-action-box {
@@ -595,62 +597,62 @@
     .next-action-btn:disabled { opacity: 0.55; cursor: default; }
     .next-action-note {
       width: 100%; padding: 8px 11px; border-radius: 9px;
-      border: 1px solid rgba(15, 23, 42, 0.12); background: #f8fafc;
-      font-size: 12.5px; color: #0f172a; outline: none;
+      border: 1px solid rgba(15, 23, 42, 0.12); background:var(--surface-soft);
+      font-size: 12.5px; color:var(--text); outline: none;
     }
-    .next-action-note:focus { border-color: #0284c7; background: #ffffff; }
-    .next-action-note::placeholder { color: #94a3b8; }
+    .next-action-note:focus { border-color:var(--accent); background:var(--surface); }
+    .next-action-note::placeholder { color:var(--muted); }
 
     /* Live Agent Pipeline Timeline Card */
     .pipeline-card {
       align-self: flex-start; max-width: 86%;
       background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(15, 23, 42, 0.07);
       border-radius: 14px; padding: 8px 12px; display: flex; flex-direction: column; gap: 5px;
-      font-size: 12px; color: #475569;
+      font-size: 12px; color:var(--text);
     }
     .live-cam-bar {
       display: inline-flex; align-items: center; gap: 6px; align-self: flex-end;
-      font-size: 10.5px; font-weight: 700; color: #059669; background: rgba(16,185,129,.1);
+      font-size: 10.5px; font-weight: 700; color:var(--ok); background: rgba(16,185,129,.1);
       border: 1px solid rgba(16,185,129,.28); border-radius: 999px; padding: 2px 9px;
       cursor: pointer; margin-bottom: 2px;
     }
     .live-cam-dot {
-      width: 7px; height: 7px; border-radius: 50%; background: #10b981;
+      width: 7px; height: 7px; border-radius: 50%; background:var(--ok);
       box-shadow: 0 0 0 0 rgba(16,185,129,.7); animation: camPulse 1.6s infinite;
     }
     @keyframes camPulse { 70% { box-shadow: 0 0 0 6px rgba(16,185,129,0); } }
     .pipe-step { display: flex; align-items: center; gap: 8px; line-height: 1.35; }
     .pipe-dot {
-      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: #007aff;
+      width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background:var(--accent);
     }
     .pipe-dot.working { animation: pipePulse 1.2s ease-in-out infinite; }
-    .pipe-dot.done { background: #10b981; animation: none; }
-    .pipe-dot.alert { background: #ef4444; animation: none; }
+    .pipe-dot.done { background:var(--ok); animation: none; }
+    .pipe-dot.alert { background:var(--err); animation: none; }
     @keyframes pipePulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
-    .pipe-agent { font-weight: 700; color: #0f172a; white-space: nowrap; }
-    .pipe-text { color: #475569; flex: 1; }
+    .pipe-agent { font-weight: 700; color:var(--text); white-space: nowrap; }
+    .pipe-text { color:var(--text); flex: 1; }
     .pipe-badge {
       font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 999px; white-space: nowrap;
-      background: #f1f5f9; color: #64748b;
+      background:var(--surface-soft); color:var(--muted);
     }
-    .pipe-badge.done { background: #ecfdf5; color: #059669; }
-    .pipe-badge.alert { background: #fef2f2; color: #dc2626; }
+    .pipe-badge.done { background: #ecfdf5; color:var(--ok); }
+    .pipe-badge.alert { background: #fef2f2; color:var(--err); }
     .pipe-prog-box {
       margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(15, 23, 42, 0.06);
       display: flex; flex-direction: column; gap: 5px;
     }
     .pipe-prog-meta {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      font-size: 11px; color: #475569;
+      font-size: 11px; color:var(--text);
     }
     .pipe-prog-stage {
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; font-weight: 500;
     }
     .pipe-prog-stats {
-      white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; color: #0284c7;
+      white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; color:var(--brand);
     }
     .pipe-prog-track {
-      width: 100%; height: 4px; border-radius: 999px; background: #e2e8f0; overflow: hidden;
+      width: 100%; height: 4px; border-radius: 999px; background:var(--surface-soft); overflow: hidden;
     }
     .pipe-prog-fill {
       height: 100%; width: 8%; border-radius: 999px;
@@ -720,16 +722,16 @@
       flex: 1; border: none; background: transparent; padding: 8px 6px;
       font-size: 14.5px; color: var(--text); outline: none; min-width: 0;
     }
-    .composer input::placeholder { color: #94a3b8; }
+    .composer input::placeholder { color:var(--muted); }
     .btn-ico {
       width: 36px; height: 36px; border-radius: 50%; border: none;
-      background: transparent; color: #64748b; cursor: pointer;
+      background: transparent; color:var(--muted); cursor: pointer;
       display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
     .btn-ico.rec { background: var(--err); color: #fff; animation: pulse 1s infinite; }
     @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,.45); } 100% { box-shadow: 0 0 0 10px rgba(239,68,68,0); } }
     .btn-send { background: var(--brand); color: #ffffff; }
-    .btn-voice-live { background: #0f172a; color: #ffffff; }
+    .btn-voice-live { background:var(--brand-dark); color: #ffffff; }
 
     /* Live Voice Overlay (ChatGPT Voice / Siri Blue Orb) */
     #voiceLiveOverlay {
@@ -741,8 +743,8 @@
     }
     #voiceLiveOverlay.open { display: flex; }
     .vl-top { text-align: center; }
-    .vl-title { font-size: 15px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em; }
-    .vl-sub { font-size: 12.5px; color: #64748b; margin-top: 4px; }
+    .vl-title { font-size: 15px; font-weight: 700; color:var(--text); letter-spacing: -0.01em; }
+    .vl-sub { font-size: 12.5px; color:var(--muted); margin-top: 4px; }
     .vl-orb-wrap {
       position: relative; width: 210px; height: 210px;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -761,15 +763,15 @@
     @keyframes orbSpeak { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.13); } }
     .vl-transcript {
       max-width: 340px; text-align: center; min-height: 52px;
-      font-size: 15px; line-height: 1.45; color: #0f172a; font-weight: 500;
+      font-size: 15px; line-height: 1.45; color:var(--text); font-weight: 500;
     }
     .vl-controls { display: flex; align-items: center; gap: 18px; }
     .vl-btn {
       width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(15, 23, 42, 0.1);
-      background: #ffffff; color: #0f172a; display: flex; align-items: center; justify-content: center;
+      background:var(--surface); color:var(--text); display: flex; align-items: center; justify-content: center;
       cursor: pointer; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
     }
-    .vl-btn.close { background: #ef4444; color: #ffffff; border: none; }
+    .vl-btn.close { background:var(--err); color: #ffffff; border: none; }
 
     /* Activity Panel + Real AI Logos */
     .scroll-pane { flex: 1; overflow-y: auto; padding: 10px 14px 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -793,7 +795,7 @@
     .timeline { display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
     .tl-item {
       padding: 9px 11px; border-radius: 10px; background: var(--surface-soft);
-      border-left: 3px solid var(--brand); color: #27272a;
+      border-left: 3px solid var(--brand); color:var(--text);
     }
 
     /* Desktop Responsive Layout */
@@ -873,25 +875,26 @@
       100% { transform: rotate(360deg) scale(1.02); }
     }
     .voice-status {
-      font-size: 15px; font-weight: 600; color: #475569; letter-spacing: -0.01em; text-align: center;
+      font-size: 15px; font-weight: 600; color:var(--text); letter-spacing: -0.01em; text-align: center;
     }
     .voice-controls {
       display: flex; align-items: center; gap: 14px;
     }
     .voice-ctrl-btn {
-      width: 52px; height: 52px; border-radius: 50%; border: 1px solid #e2e8f0;
-      background: #ffffff; color: #0f172a; cursor: pointer;
+      width: 52px; height: 52px; border-radius: 50%; border:1px solid var(--border);
+      background:var(--surface); color:var(--text); cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
     }
     .voice-ctrl-btn.close {
-      background: #0f172a; color: #ffffff; border-color: #0f172a;
+      background:var(--brand-dark); color: #ffffff; border-color: #0f172a;
     }
     .voice-ctrl-btn.send {
       width: auto; padding: 0 22px; border-radius: 999px; gap: 8px;
       background: #0f766e; color: #ffffff; border-color: #0f766e; font-size: 14px; font-weight: 700;
     }
   </style>
+  <link rel="stylesheet" href="/static/tema-claude.css" />
 </head>
 <body>
   <div id="voiceOverlay" role="dialog" aria-label="Modo Voz">
@@ -910,7 +913,7 @@
 
   <div id="loginOverlay">
     <div class="login-box">
-      <h2>Connect</h2>
+      <h2>CEO</h2>
       <p>Soluções Tecnológicas • Escritório Inteligente</p>
       <select id="loginUser">
         <option value="admin">Você • Projetos</option>
@@ -927,7 +930,7 @@
       <div class="tg-avatar" id="headerAvatar" onclick="openProfileModal()" title="Perfil da Conta" style="cursor:pointer;overflow:hidden;">A</div>
       <div class="tg-meta">
         <div style="display:flex;align-items:center;gap:6px;">
-          <span class="brand-title">Connect</span>
+          <span class="brand-title">CEO</span>
           <span id="userName" style="display:none">Você</span>
         </div>
         <div class="tg-status" style="display:none">
@@ -951,30 +954,6 @@
         </button>
       </div>
 
-      <!-- Navegação Visível Minimalista (Chat · Repositórios · Time de IAs) -->
-      <div class="hdr-nav-group" role="navigation" aria-label="Navegação Principal">
-        <button class="hdr-nav-btn active" id="navOfficeBtn" onclick="showOfficeView()" title="Chat & Escritório">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z"/></svg>
-        </button>
-        <button class="hdr-nav-btn" id="navReposBtn" onclick="showReposView()" title="Repositórios Git">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
-        </button>
-        <button class="hdr-nav-btn" id="navCeoBtn" onclick="showCeoView()" title="CEO Executivo" style="font-size:10px;font-weight:900;letter-spacing:.03em;padding:0 7px;width:auto;">CEO</button>
-        <button class="hdr-nav-btn" id="navBrainBtn" onclick="showBrainView()" title="Time de IAs">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a8 8 0 0 0-8 8c0 3 1.5 5 3.5 6.5V19h9v-2.5c2-1.5 3.5-3.5 3.5-6.5a8 8 0 0 0-8-8z"/><line x1="9" y1="22" x2="15" y2="22"/></svg>
-        </button>
-        <button class="hdr-nav-btn" id="navProfBtn" onclick="showProfView()" title="Prof. de Programação (Dicionário)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-        </button>
-        <button class="hdr-nav-btn" id="navAgentsBtn" onclick="showAgentsView()" title="QG dos Agentes">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        </button>
-      </div>
-
-      <!-- Botão Atualizar Página (PWA / Mobile) -->
-      <button class="menu-btn" id="refreshPageBtn" onclick="refreshCurrentView()" title="Atualizar Ambiente Atual" aria-label="Atualizar Ambiente Atual">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-      </button>
 
       <!-- Botão Menu Minimalista (apenas o essencial) -->
       <div style="position:relative;">
@@ -991,9 +970,16 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="12" y1="8" x2="12" y2="16"/></svg>
             <span>Compactar Contexto</span>
           </div>
+          <div class="menu-divider"></div>
+          <div class="menu-item" onclick="closeExecMenu();showReposView()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg><span>Repositórios Git</span></div>
+          <div class="menu-item" onclick="closeExecMenu();showBrainView()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a8 8 0 0 0-8 8c0 3 1.5 5 3.5 6.5V19h9v-2.5C18.5 15 20 13 20 10a8 8 0 0 0-8-8Z"/><path d="M9 22h6"/></svg><span>Time de IAs</span></div>
+          <div class="menu-item" onclick="closeExecMenu();showAgentsView()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span>QG dos Agentes</span></div>
+          <div class="menu-item" onclick="closeExecMenu();showProfView()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>Dicionário de Programação</span></div>
+          <div class="menu-item" onclick="closeExecMenu();location.reload()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>Recarregar</span></div>
+          <div class="menu-divider"></div>
           <div class="menu-item menu-warn" onclick="clearChat()">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-            <span>Limpar Conversa</span>
+            <span>Nova conversa</span>
           </div>
           <div class="menu-item" onclick="doLogout()" style="color:var(--muted);">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -1047,8 +1033,8 @@
           <button class="btn-ico btn-voice-live" id="voiceLiveBtn" title="Conversa ao vivo por voz" onclick="openVoiceLive()">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="6" x2="8" y2="18"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
           </button>
-          <button class="btn-ico btn-send" type="button" onpointerdown="event.preventDefault(); sendMsg();">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          <button class="btn-ico btn-send" type="button" aria-label="Enviar mensagem" title="Enviar" onpointerdown="event.preventDefault(); sendMsg();">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
           </button>
         </footer>
       </div>
@@ -1058,13 +1044,13 @@
   <style>
     #voiceLiveOverlay {
       position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100dvh !important;
-      z-index: 9999 !important; background: #ffffff !important;
+      z-index: 9999 !important; background:var(--surface) !important;
       display: none; flex-direction: column !important; align-items: center !important; justify-content: space-between !important;
       padding: calc(16px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)) !important;
     }
     #voiceLiveOverlay.open, #voiceLiveOverlay.active { display: flex !important; }
     #voiceLiveOverlay .vl-top { display: flex !important; flex-direction: column; align-items: center; gap: 2px; padding-top: 8px; }
-    #voiceLiveOverlay .vl-transcript { display: block !important; min-height: 24px; max-width: 340px; text-align: center; font-size: 14px; color: #334155; padding: 0 12px 12px; }
+    #voiceLiveOverlay .vl-transcript { display: block !important; min-height: 24px; max-width: 340px; text-align: center; font-size: 14px; color:var(--text); padding: 0 12px 12px; }
     #voiceLiveOverlay .vl-orb-wrap {
       flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%;
     }
@@ -1078,16 +1064,16 @@
       padding-bottom: 4px; flex-shrink: 0;
     }
     #voiceLiveOverlay .vl-pill-input {
-      flex: 1; height: 48px; border-radius: 999px; border: 1px solid #e2e8f0; background: #ffffff;
+      flex: 1; height: 48px; border-radius: 999px; border:1px solid var(--border); background:var(--surface);
       display: flex; align-items: center; gap: 8px; padding: 0 14px;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
     }
     #voiceLiveOverlay .vl-pill-input input {
-      flex: 1; border: none; outline: none; background: transparent; font-size: 15px; color: #0f172a; min-width: 0;
+      flex: 1; border: none; outline: none; background: transparent; font-size: 15px; color:var(--text); min-width: 0;
     }
     #voiceLiveOverlay .vl-circle-btn {
-      width: 48px; height: 48px; border-radius: 50%; border: 1px solid #e2e8f0;
-      background: #ffffff; color: #0f172a; cursor: pointer; flex-shrink: 0;
+      width: 48px; height: 48px; border-radius: 50%; border:1px solid var(--border);
+      background:var(--surface); color:var(--text); cursor: pointer; flex-shrink: 0;
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
     }
@@ -1096,15 +1082,15 @@
     }
   </style>
   <div id="voiceLiveOverlay" aria-hidden="true">
-    <div class="vl-top"><div class="vl-title">Connect</div><div class="vl-sub" id="vlStatus"></div></div>
+    <div class="vl-top"><div class="vl-title">CEO</div><div class="vl-sub" id="vlStatus"></div></div>
     <div class="vl-orb-wrap" onclick="tapVoiceOrb()" title="Toque para enviar ou interromper">
       <div class="vl-orb listening" id="vlOrb"></div>
     </div>
     <div class="vl-transcript" id="vlTranscript"></div>
     <div class="vl-bottom-dock">
       <div class="vl-pill-input">
-        <button type="button" onclick="document.getElementById('fileInput').click()" style="border:none;background:none;color:#0f172a;font-size:22px;line-height:1;cursor:pointer;padding:0;">+</button>
-        <input id="vlTextInput" type="text" placeholder="Connect" onkeydown="if(event.key==='Enter'){const v=this.value.trim();if(v){this.value='';closeVoiceLive();sendMsg(v);}}" />
+        <button type="button" onclick="document.getElementById('fileInput').click()" style="border:none;background:none;color:var(--text);font-size:22px;line-height:1;cursor:pointer;padding:0;">+</button>
+        <input id="vlTextInput" type="text" placeholder="CEO" onkeydown="if(event.key==='Enter'){const v=this.value.trim();if(v){this.value='';closeVoiceLive();sendMsg(v);}}" />
       </div>
       <button class="vl-circle-btn" id="vlMuteBtn" onclick="toggleVoiceMute()" title="Mutar / Liberar Microfone">
         <svg id="vlMuteIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
@@ -1117,7 +1103,7 @@
 
     <!-- TAB CEO: Chat fixo e harmonizado pixel-a-pixel com o chat de programação -->
     <style>.view:not(.active){display:none!important;}</style>
-    <div class="view" id="view-ceo" style="padding:0;overflow:hidden;">
+    <div class="view" id="view-ceo" hidden style="padding:0;overflow:hidden;display:none !important;">
       <div style="display:flex;flex-direction:column;height:100%;width:100%;max-width:860px;margin:0 auto;overflow:hidden;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;">
           <div>
@@ -1125,7 +1111,7 @@
             <div style="font-size:11.5px;color:var(--muted);">Comando estratégico, reuniões e despacho para o time.</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-            <span style="font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#ecfdf5;color:#059669;">● Online</span>
+            <span style="font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:#ecfdf5;color:var(--ok);">● Online</span>
             <button type="button" onclick="clearCeoChat()" title="Limpar conversa (memória permanente preservada)" style="font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);color:var(--muted);cursor:pointer;">Limpar</button>
           </div>
         </div>
@@ -1208,7 +1194,7 @@
               <div style="font-size:13.5px;font-weight:800;color:var(--text);" id="profTrackTitle">Trilha Sênior • Nível Básico</div>
               <div style="font-size:11.5px;color:var(--muted);" id="profTrackSub">0 termos dominados • 0 acertos no quiz</div>
             </div>
-            <button type="button" onclick="toggleProfQuiz()" id="profQuizToggleBtn" style="padding:7px 12px;border-radius:999px;border:none;background:#0284c7;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Treinar (Quiz)</button>
+            <button type="button" onclick="toggleProfQuiz()" id="profQuizToggleBtn" style="padding:7px 12px;border-radius:999px;border:none;background:var(--accent);color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Treinar (Quiz)</button>
           </div>
           <div class="pipe-prog-track" style="height:6px;"><div class="pipe-prog-fill" id="profTrackBar" style="width:4%;"></div></div>
         </div>
@@ -1220,13 +1206,13 @@
             <div style="font-size:12.5px;font-weight:800;color:var(--text);">Chat com o Professor</div>
             <button type="button" onclick="clearProfChatScreen()" style="padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);color:var(--muted);font-size:11px;font-weight:700;cursor:pointer;">Limpar tela</button>
           </div>
-          <div id="profChatFeed" style="display:none;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;padding:8px;background:#f5f7fa;border-radius:12px;border:1px solid var(--border);"></div>
+          <div id="profChatFeed" style="display:none;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;padding:8px;background:var(--surface-soft);border-radius:12px;border:1px solid var(--border);"></div>
           <div style="display:flex;align-items:center;gap:6px;">
-            <button type="button" id="profMicBtn" onclick="toggleProfMic()" title="Falar sua dúvida" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface-soft);color:#0f172a;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <button type="button" id="profMicBtn" onclick="toggleProfMic()" title="Falar sua dúvida" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
             </button>
             <input id="profAskInput" type="text" placeholder="Digite ou fale sua dúvida..." onkeydown="if(event.key==='Enter') askProf()" style="flex:1;min-width:0;padding:9px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface-soft);font-size:13px;outline:none;" />
-            <button type="button" id="profAskBtn" onclick="askProf()" style="height:36px;padding:0 14px;border-radius:999px;border:none;background:#0f172a;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;flex-shrink:0;">Enviar</button>
+            <button type="button" id="profAskBtn" onclick="askProf()" style="height:36px;padding:0 14px;border-radius:999px;border:none;background:var(--brand-dark);color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;flex-shrink:0;">Enviar</button>
           </div>
         </div>
         <div class="card" style="padding:12px;">
@@ -1290,7 +1276,7 @@
               </div>
             </div>
             <div id="hrBriefingWrap" style="display:none;border:1px solid #d8b4fe;background:#faf5ff;border-radius:14px;padding:12px;flex-direction:column;gap:10px;"></div>
-            <div id="hrChatFeed" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding:10px;background:#f5f7fa;border-radius:12px;border:1px solid var(--border);">
+            <div id="hrChatFeed" style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;padding:10px;background:var(--surface-soft);border-radius:12px;border:1px solid var(--border);">
               <div style="align-self:flex-start;max-width:92%;background:#fff;border:1px solid var(--border);border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.45;color:var(--text);">
                 Olá! Sou o <b>Head de RH de Agentes</b>. Me conte sua ideia (site cinematográfico, app, automação, cores, animações...) que eu consulto nosso time atual e desenho o especialista ideal para você contratar em 1 clique.
               </div>
@@ -1305,7 +1291,7 @@
               <div style="font-size:13.5px;font-weight:800;color:var(--text);">Mesa de Evolução & Retrospectiva</div>
               <div id="evoStatsSub" style="font-size:11.5px;color:var(--muted);margin-top:2px;">Os agentes analisam entregas reais e propõem melhorias de nível.</div>
             </div>
-            <button type="button" id="runRetroBtn" onclick="runAgentsRetrospective()" style="padding:8px 14px;border-radius:999px;border:none;background:#0284c7;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Rodar Retrospectiva</button>
+            <button type="button" id="runRetroBtn" onclick="runAgentsRetrospective()" style="padding:8px 14px;border-radius:999px;border:none;background:var(--accent);color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Rodar Retrospectiva</button>
           </div>
           <div id="evoProposalsList" style="display:flex;flex-direction:column;gap:10px;"></div>
         </div>
@@ -1371,11 +1357,11 @@
         </div>
       </div>
       <div style="padding:12px 16px 14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;background:var(--surface-soft);">
-        <div style="font-size:10.5px;font-weight:700;color:#059669;display:flex;align-items:center;gap:5px;">
-          <span style="width:6px;height:6px;border-radius:50%;background:#10b981;display:inline-block;"></span>
+        <div style="font-size:10.5px;font-weight:700;color:var(--ok);display:flex;align-items:center;gap:5px;">
+          <span style="width:6px;height:6px;border-radius:50%;background:var(--ok);display:inline-block;"></span>
           Chat isolado na base deste agente (não interfere no Chat de Programação)
         </div>
-        <div id="agDirectLog" style="display:none;max-height:210px;overflow-y:auto;padding:8px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;flex-direction:column;gap:8px;"></div>
+        <div id="agDirectLog" style="display:none;max-height:210px;overflow-y:auto;padding:8px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border);flex-direction:column;gap:8px;"></div>
         <div style="display:flex;gap:6px;align-items:flex-end;">
           <textarea id="agDirectInput" rows="1" placeholder="Converse na base deste agente..." style="flex:1;padding:9px 11px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:14px;resize:none;max-height:84px;overflow-y:auto;" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,84)+'px'"></textarea>
           <button type="button" id="agDirectMicBtn" onclick="dictateToAgent()" title="Ditar por voz" style="width:38px;height:38px;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;display:grid;place-items:center;flex-shrink:0;">🎙️</button>
@@ -1401,21 +1387,21 @@
         </label>
       </div>
       <!-- Cropper interativo estilo Instagram/WhatsApp (arraste + pinça 2 dedos) -->
-      <div id="profCropWrap" style="display:none;flex-direction:column;align-items:center;gap:10px;padding:12px;border-radius:16px;background:#0f172a;">
+      <div id="profCropWrap" style="display:none;flex-direction:column;align-items:center;gap:10px;padding:12px;border-radius:16px;background:var(--brand-dark);">
         <div style="font-size:11px;color:#cbd5e1;font-weight:600;">Arraste ou dê zoom com 2 dedos para enquadrar</div>
-        <div id="profCropStage" style="position:relative;width:220px;height:220px;border-radius:50%;overflow:hidden;border:2.5px solid #38bdf8;touch-action:none;background:#020617;cursor:grab;">
+        <div id="profCropStage" style="position:relative;width:220px;height:220px;border-radius:50%;overflow:hidden;border:2.5px solid var(--accent);touch-action:none;background:#020617;cursor:grab;">
           <img id="profCropImg" alt="Ajustar" style="position:absolute;top:50%;left:50%;transform-origin:center center;user-select:none;-webkit-user-drag:none;pointer-events:none;max-width:none;" />
         </div>
         <div style="display:flex;gap:8px;width:100%;">
           <button type="button" onclick="cancelProfileCrop()" style="flex:1;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#cbd5e1;font-size:12px;font-weight:700;cursor:pointer;">Cancelar</button>
-          <button type="button" onclick="confirmProfileCrop()" style="flex:1;padding:8px;border-radius:10px;border:0;background:#0284c7;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Aplicar Foto</button>
+          <button type="button" onclick="confirmProfileCrop()" style="flex:1;padding:8px;border-radius:10px;border:0;background:var(--accent);color:#fff;font-size:12px;font-weight:800;cursor:pointer;">Aplicar Foto</button>
         </div>
       </div>
       <input id="profNameIn" type="text" placeholder="Seu nome (ex: Eduardo Extraordinário)" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:14px;" />
       <input id="profEmailIn" type="email" placeholder="E-mail GitHub (ex: emontanha40@gmail.com)" style="padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);font-size:14px;" />
       <div style="display:flex;gap:8px;margin-top:4px;">
         <button type="button" onclick="saveProfileModal()" style="flex:1;padding:10px;border:0;border-radius:11px;background:var(--brand-dark);color:#fff;font-weight:800;font-size:13px;cursor:pointer;">Salvar Perfil</button>
-        <button type="button" onclick="if(typeof doLogout==='function'){doLogout();}else{document.getElementById('loginOverlay').style.display='flex';closeProfileModal();}" style="padding:10px 14px;border:1px solid #fecaca;border-radius:11px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:13px;cursor:pointer;">Sair</button>
+        <button type="button" onclick="if(typeof doLogout==='function'){doLogout();}else{document.getElementById('loginOverlay').style.display='flex';closeProfileModal();}" style="padding:10px 14px;border:1px solid #fecaca;border-radius:11px;background:#fef2f2;color:var(--err);font-weight:700;font-size:13px;cursor:pointer;">Sair</button>
       </div>
     </div>
   </div>
@@ -1979,7 +1965,8 @@
     }
 
     let ceoChatHist = [];
-    async function showCeoView() {
+    async function showCeoView() { return showOfficeView(); }
+    async function __showCeoViewLegado() {
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       document.querySelectorAll('.hdr-nav-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('view-ceo')?.classList.add('active');
@@ -2123,7 +2110,7 @@
           const box = document.getElementById('ceoNfList');
           if (box) {
             box.innerHTML = (nd.items || []).map(it =>
-              `<div style="display:flex;justify-content:space-between;padding:7px 10px;border-radius:8px;background:var(--surface-soft);"><span><strong>${escapeHtml(it.title)}</strong> (${escapeHtml(it.project)})</span><span style="color:#0284c7;font-weight:700;">${escapeHtml(it.status)}</span></div>`
+              `<div style="display:flex;justify-content:space-between;padding:7px 10px;border-radius:8px;background:var(--surface-soft);"><span><strong>${escapeHtml(it.title)}</strong> (${escapeHtml(it.project)})</span><span style="color:var(--brand);font-weight:700;">${escapeHtml(it.status)}</span></div>`
             ).join('') || '<div>Nenhuma missão na fila noturna ainda.</div>';
           }
         }
@@ -2653,8 +2640,8 @@
             </div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-            <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:#e0f2fe;color:#0369a1;">${esc(a.level || 'Pleno')}</span>
-            <span style="font-size:10px;font-weight:700;color:#059669;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;">${esc(a.section || a.area || 'Geral')}</span>
+            <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--brand);">${esc(a.level || 'Pleno')}</span>
+            <span style="font-size:10px;font-weight:700;color:var(--ok);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px;">${esc(a.section || a.area || 'Geral')}</span>
           </div>
         </div>
       `).join('')).join('');
@@ -2993,7 +2980,7 @@
       hrChatHistory.push({ who: 'user', text: labelMsg });
       if (feed) {
         const attHtml = atts.length ? `<div style="font-size:11px;opacity:.9;margin-top:4px;">📎 ${atts.map(a => esc(a.name)).join(' • ')}</div>` : '';
-        feed.insertAdjacentHTML('beforeend', `<div style="align-self:flex-end;max-width:88%;background:#0284c7;color:#fff;border-radius:12px;padding:8px 12px;font-size:12.5px;line-height:1.45;">${esc(msg || 'Referência anexada')}${attHtml}</div>`);
+        feed.insertAdjacentHTML('beforeend', `<div style="align-self:flex-end;max-width:88%;background:var(--accent);color:#fff;border-radius:12px;padding:8px 12px;font-size:12.5px;line-height:1.45;">${esc(msg || 'Referência anexada')}${attHtml}</div>`);
         feed.scrollTop = feed.scrollHeight;
       }
       try {
@@ -3015,7 +3002,7 @@
         }
       } catch (e) {
         if (feed) {
-          feed.insertAdjacentHTML('beforeend', '<div style="align-self:flex-start;background:#fef2f2;color:#b91c1c;border-radius:10px;padding:8px 12px;font-size:12px;">Erro de conexão com o RH de Agentes.</div>');
+          feed.insertAdjacentHTML('beforeend', '<div style="align-self:flex-start;background:#fef2f2;color:var(--err);border-radius:10px;padding:8px 12px;font-size:12px;">Erro de conexão com o RH de Agentes.</div>');
         }
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = 'Enviar'; }
@@ -3116,9 +3103,9 @@
             <div style="font-size:12.5px;color:var(--text);line-height:1.45;">${esc(p.insight)}</div>
             ${ev}${res}
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:2px;">
-              <span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:#e0f2fe;color:#0369a1;">Nova habilidade: ${esc(p.new_skill)}</span>
+              <span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--accent-soft);color:var(--brand);">Nova habilidade: ${esc(p.new_skill)}</span>
               ${pending
-                ? `<button type="button" onclick="approveAgentEvolution('${esc(p.id)}')" style="padding:6px 12px;border-radius:999px;border:none;background:#0f172a;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">Aprovar & testar</button>`
+                ? `<button type="button" onclick="approveAgentEvolution('${esc(p.id)}')" style="padding:6px 12px;border-radius:999px;border:none;background:var(--brand-dark);color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">Aprovar & testar</button>`
                 : `<span style="font-size:11px;color:var(--muted);">Aprovado em ${esc(p.approved_at || p.created_at)}</span>`
               }
             </div>
@@ -3222,7 +3209,7 @@
           <div class="repo-card" id="repoCard_${r.name}">
             <div class="repo-card-top">
               <div class="repo-name-group">
-                <span class="repo-ico" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:#f1f5f9;border:1px solid var(--border);">${svgFolder}</span>
+                <span class="repo-ico" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:var(--surface-soft);border:1px solid var(--border);">${svgFolder}</span>
                 <span class="repo-name" title="${r.name}">${r.name}</span>
                 <span class="repo-branch" style="display:inline-flex;align-items:center;gap:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">${svgBranch} ${r.branch || 'main'}</span>
               </div>
@@ -3236,7 +3223,7 @@
                 ${aheadPill}
               </div>
               <div class="repo-commit">
-                <span class="repo-commit-ico" style="display:inline-flex;align-items:center;color:#94a3b8;">${svgCommit}</span>
+                <span class="repo-commit-ico" style="display:inline-flex;align-items:center;color:var(--muted);">${svgCommit}</span>
                 <span class="repo-commit-text" title="${escapeHtml(r.last_commit || '')}">${escapeHtml(r.last_commit || 'Sem commits')}</span>
               </div>
             </div>
@@ -3617,7 +3604,7 @@
         const statsEl = box.querySelector('.pipe-prog-stats');
         const fillEl = box.querySelector('.pipe-prog-fill');
         if (stageEl) stageEl.textContent = pipeStageLabel;
-        if (statsEl) statsEl.textContent = `${fmt(sec)} · est. ${etaLabel} · ${pct}%`;
+        if (statsEl) statsEl.textContent = fmt(sec);
         if (fillEl) fillEl.style.width = `${pct}%`;
       };
       tick();
@@ -3658,7 +3645,9 @@
       }
       const botTime = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
       addMsg(d.reply, 'bot', `Assessor · ${d.duration || 0}s · ${botTime}`);
-      triggerAlerts(`Assessor · ${d.project || 'Connect'}`, d.voice_text || d.reply);
+      if (Array.isArray(d.approvals) && d.approvals.length && typeof renderApprovalCards === 'function') renderApprovalCards(d.approvals);
+      if (typeof ofertarOpcoes === 'function' && !(Array.isArray(d.approvals) && d.approvals.length)) ofertarOpcoes(d.options, d.reply);
+      triggerAlerts(`CEO · ${d.project || 'Chat'}`, d.voice_text || d.reply);
       speakText(d.voice_text || d.reply);
       loadTelemetry();
     }
@@ -3725,7 +3714,7 @@
     function startJobPolling(jobId) {
       activeJobId = jobId;
       stopJobPolling();
-      jobPollTimer = setInterval(checkActiveJob, 4000);
+      jobPollTimer = setInterval(checkActiveJob, 1500);
     }
 
     document.addEventListener('visibilitychange', () => {
@@ -3921,8 +3910,8 @@
       wrap.innerHTML = `
         <div class="prof-quiz-card">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:11px;font-weight:700;color:#38bdf8;text-transform:uppercase;letter-spacing:.05em;">Desafio • ${q.lvl}</span>
-            <span style="font-size:11px;color:#94a3b8;">${(profQuizIdx % PROF_QUIZZES.length) + 1}/${PROF_QUIZZES.length}</span>
+            <span style="font-size:11px;font-weight:700;color:var(--brand);text-transform:uppercase;letter-spacing:.05em;">Desafio • ${q.lvl}</span>
+            <span style="font-size:11px;color:var(--muted);">${(profQuizIdx % PROF_QUIZZES.length) + 1}/${PROF_QUIZZES.length}</span>
           </div>
           <div style="font-size:14px;font-weight:700;line-height:1.4;">${escapeHtml(q.q)}</div>
           <div style="display:flex;flex-direction:column;gap:7px;" id="profQuizOpts">
@@ -3946,7 +3935,7 @@
       const fb = document.getElementById('profQuizFb');
       if (fb) {
         fb.style.display = 'block';
-        fb.innerHTML = `<strong>${ok ? 'Acertou!' : 'Quase lá!'}</strong> ${escapeHtml(q.exp)} <div style="margin-top:8px;"><button type="button" onclick="profQuizIdx++;renderProfQuiz();" style="padding:6px 12px;border-radius:999px;border:none;background:#38bdf8;color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;">Próxima pergunta →</button></div>`;
+        fb.innerHTML = `<strong>${ok ? 'Acertou!' : 'Quase lá!'}</strong> ${escapeHtml(q.exp)} <div style="margin-top:8px;"><button type="button" onclick="profQuizIdx++;renderProfQuiz();" style="padding:6px 12px;border-radius:999px;border:none;background:var(--accent);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;">Próxima pergunta →</button></div>`;
       }
     }
 
@@ -4182,22 +4171,22 @@
           } else if (ico === '💡' || ico === '⏳') {
             svgIco = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>';
           }
-          out.push(`<div class="tg-card" style="margin:8px 0;border:1px solid #dbeafe;border-radius:13px;background:#ffffff;overflow:hidden;box-shadow:0 1px 3px rgba(2,132,199,.06);"><div style="display:flex;align-items:center;gap:8px;padding:7px 11px;background:linear-gradient(90deg,#eff6ff 0%,#f0f9ff 100%);border-bottom:1px solid #e0f2fe;"><span style="width:22px;height:22px;border-radius:7px;background:#0284c7;color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${svgIco}</span><span style="font-size:11.5px;font-weight:800;letter-spacing:.03em;color:#0369a1;text-transform:uppercase;">${escapeHtml(title)}</span></div><div style="padding:9px 11px;display:flex;flex-direction:column;gap:5px;">`);
+          out.push(`<div class="tg-card" style="margin:8px 0;border:1px solid var(--border);border-radius:13px;background:var(--surface);overflow:hidden;box-shadow:0 1px 3px rgba(2,132,199,.06);"><div style="display:flex;align-items:center;gap:8px;padding:7px 11px;background:linear-gradient(90deg,#eff6ff 0%,#f0f9ff 100%);border-bottom:1px solid var(--border);"><span style="width:22px;height:22px;border-radius:7px;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${svgIco}</span><span style="font-size:11.5px;font-weight:800;letter-spacing:.03em;color:var(--brand);text-transform:uppercase;">${escapeHtml(title)}</span></div><div style="padding:9px 11px;display:flex;flex-direction:column;gap:5px;">`);
           inCard = true;
           continue;
         }
         // Tópicos com bullet (•, -, *)
         const bMatch = line.match(/^(?:•|-|\*)\s+(.+)$/);
         if (bMatch) {
-          out.push(`<div class="msg-bullet" style="display:flex;align-items:flex-start;gap:7px;font-size:13px;line-height:1.45;color:#1e293b;"><span style="color:#0284c7;font-weight:900;flex-shrink:0;">•</span><span>${formatInlineMd(bMatch[1])}</span></div>`);
+          out.push(`<div class="msg-bullet" style="display:flex;align-items:flex-start;gap:7px;font-size:13px;line-height:1.45;color:var(--text);"><span style="color:var(--brand);font-weight:900;flex-shrink:0;">•</span><span>${formatInlineMd(bMatch[1])}</span></div>`);
           continue;
         }
-        out.push(`<div class="msg-p" style="font-size:13px;line-height:1.48;color:#1e293b;">${formatInlineMd(line)}</div>`);
+        out.push(`<div class="msg-p" style="font-size:13px;line-height:1.48;color:var(--text);">${formatInlineMd(line)}</div>`);
       }
       closeCard();
       return out.join('').replace(/(<a\b[^>]*>[\s\S]*?<\/a>|<[^>]+>)|(https?:\/\/[^\s<)"']+)/gi, (m, tag, url) => {
         if (tag) return tag;
-        return `<a href="${url}" target="_blank" rel="noopener" style="color:#0284c7;text-decoration:underline;word-break:break-all;font-weight:600;">${url} ↗</a>`;
+        return `<a href="${url}" target="_blank" rel="noopener" style="color:var(--brand);text-decoration:underline;word-break:break-all;font-weight:600;">${url} ↗</a>`;
       });
     }
 
@@ -4222,39 +4211,6 @@
         const projSvg = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>';
         const headHtml = `<div class="msg-agent-head"><div class="msg-agent-id"><span class="msg-agent-badge">${AGENT_SVGS[agKey] || ''}</span><span class="msg-agent-name">${agName}</span></div><div class="msg-agent-tags"><span class="msg-proj-pill">${projSvg}${escapeHtml(projLabel)}</span><span class="msg-agent-role">${agRole}</span></div></div>`;
         div.innerHTML = headHtml + formatBotHtml(text);
-        // Se a resposta trouxer PRÓXIMO PASSO, exibe controle guiado (botão 1-toque + observação opcional)
-        const nextMatch = String(text || '').match(/PRÓXIMO PASSO\*?\*?\s*\n+([\s\S]{8,280})/i);
-        if (nextMatch) {
-          const nextSummary = nextMatch[1].split(/\n\n|Otimização Automática|Higiene Automática/i)[0].replace(/[*`•]/g, '').trim().slice(0, 220);
-          if (nextSummary) {
-            const box = document.createElement('div');
-            box.className = 'next-action-box';
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'next-action-btn';
-            btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Executar próximo passo · ${agName}</span>`;
-            const noteInp = document.createElement('input');
-            noteInp.type = 'text';
-            noteInp.className = 'next-action-note';
-            noteInp.placeholder = 'Observação ou dúvida opcional antes de executar...';
-            const triggerNext = () => {
-              const obs = noteInp.value.trim();
-              btn.disabled = true;
-              btn.innerHTML = `<span>✓ Executando com ${agName}...</span>`;
-              noteInp.disabled = true;
-              const cmd = obs
-                ? `Autorizado (proposto por ${agName}): execute o próximo passo (${nextSummary}). Observação do usuário: ${obs}`
-                : `Autorizado (proposto por ${agName}): execute o próximo passo (${nextSummary})`;
-              // Executa internamente sem poluir a conversa com bolha longa
-              sendMsg(cmd, { silent: !obs, displayText: obs ? `Observação: ${obs}` : null });
-            };
-            btn.onclick = triggerNext;
-            noteInp.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); triggerNext(); } };
-            box.appendChild(btn);
-            box.appendChild(noteInp);
-            div.appendChild(box);
-          }
-        }
       } else if (who === 'system') {
         div.innerHTML = formatBotHtml(text);
       } else {
@@ -4344,6 +4300,20 @@
       );
     }
 
+    // Acompanha a tarefa iniciada ao aprovar um cartão "Aprovar?" (mesmo painel de progresso do envio)
+    function followApprovedJob(jobId, etaLabel, etaSecs) {
+      const chatBox = document.getElementById('chat');
+      if (liveProgressEl) liveProgressEl.remove();
+      liveProgressEl = document.createElement('div');
+      liveProgressEl.className = 'pipeline-card';
+      liveProgressEl.innerHTML = '<button type="button" class="live-cam-bar" onclick="if(typeof showAgentsView===\'function\')showAgentsView()" title="Abrir QG dos Agentes"><span class="live-cam-dot"></span>Supervisor ao vivo · QG</button>';
+      chatBox.appendChild(liveProgressEl);
+      startPipeClock(etaLabel || '~1–2 min', etaSecs || 90);
+      upsertPipelineStep('Assessor', 'Executando o que você aprovou...', 'working');
+      chatBox.scrollTop = chatBox.scrollHeight;
+      startJobPolling(jobId);
+    }
+
     async function sendMsg(overrideText = null, opts = {}) {
       showOfficeView();
       const inp = document.getElementById('msgInput');
@@ -4369,8 +4339,8 @@
             bar.innerHTML = `
               <div style="font-weight:700;color:#0369a1">📁 Organizador de Pastas identificou:</div>
               <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-                <button type="button" id="orgConfirmMain" style="padding:8px 14px;border:0;border-radius:999px;background:#059669;color:#fff;font-weight:700;cursor:pointer">✅ Seguir em ${rd.detected}</button>
-                <button type="button" id="orgCancel" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:999px;background:#f8fafc;color:#475569;cursor:pointer">Cancelar</button>
+                <button type="button" id="orgConfirmMain" style="padding:8px 14px;border:0;border-radius:999px;background:var(--ok);color:#fff;font-weight:700;cursor:pointer">✅ Seguir em ${rd.detected}</button>
+                <button type="button" id="orgCancel" style="padding:7px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface-soft);color:var(--text);cursor:pointer">Cancelar</button>
               </div>
               ${others.length ? `<div style="font-size:11.5px;color:#64748b">Ou escolha outra pasta Git:</div><div id="orgOthers" style="display:flex;flex-wrap:wrap;gap:6px"></div>` : ''}
             `;
@@ -4412,7 +4382,7 @@
       if (!opts.silent) {
         addMsg(opts.displayText || finalMsg, 'user', `${metaParts.length ? metaParts.join(' • ') + ' • ' : ''}${nowStr} ✓✓`);
       }
-      addMsg(buildMissionBriefing(finalMsg, currentProject), 'bot', '🎯 Briefing da Missão');
+      try { if (localStorage.getItem('studioBriefing') === '1') addMsg(buildMissionBriefing(finalMsg, currentProject), 'bot', '🎯 Briefing da Missão'); } catch (e) {}
 
       if (liveProgressEl) liveProgressEl.remove();
       liveProgressEl = document.createElement('div');
@@ -4800,5 +4770,6 @@
     drawPixelOffice();
     checkAuth();
   </script>
+  <script src="/static/tema-claude.js" defer></script>
 </body>
 </html>

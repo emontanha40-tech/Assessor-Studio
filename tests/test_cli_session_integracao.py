@@ -35,6 +35,8 @@ class TestSessaoNoStudio(unittest.TestCase):
         self.old_mock = self.old.start()
         self.gap = patch.object(cli_session, "PROGRESS_MIN_GAP_S", 0.0)
         self.gap.start()
+        self.idle = patch.object(cli_session, "IDLE_MIN_S", 0)
+        self.idle.start()
         self.tok = cli_session.SESSION_OWNER.set(("admin", "Proj"))
         self.cb = []
         self.tok2 = cli_session.PROGRESS_CB.set(self.cb.append)
@@ -43,6 +45,7 @@ class TestSessaoNoStudio(unittest.TestCase):
         cli_session.SESSION_OWNER.reset(self.tok)
         cli_session.PROGRESS_CB.reset(self.tok2)
         self.old.stop()
+        self.idle.stop()
         self.gap.stop()
         self.db.stop()
         self.env.stop()
@@ -86,7 +89,8 @@ class TestSessaoNoStudio(unittest.TestCase):
         os.environ["FAKE_MODE"] = "auth"
         with patch.object(studio.provedores.motor_llm, "registrar_falha") as falha:
             texto, _ = self.rodar()
-        self.assertEqual(texto, "resposta do caminho antigo")
+        self.assertTrue(texto.startswith("resposta do caminho antigo"))
+        self.assertIn("sem a política de permissões", texto)     # o pastor é avisado de que este caminho não tem política
         self.assertEqual(falha.call_args.args[:2], ("claude", "auth"))
 
     def test_estouro_de_tempo_nao_repete_a_tarefa(self):
@@ -98,7 +102,9 @@ class TestSessaoNoStudio(unittest.TestCase):
 
     def test_circuito_aberto_pula_a_sessao(self):
         with patch.object(studio.provedores.motor_llm, "em_cooldown", return_value=True):
-            self.assertEqual(self.rodar()[0], "resposta do caminho antigo")
+            texto = self.rodar()[0]
+        self.assertTrue(texto.startswith("resposta do caminho antigo"))
+        self.assertIn("sem a política de permissões", texto)
 
     def test_sucesso_avisa_o_motor(self):
         with patch.object(studio.provedores.motor_llm, "registrar_sucesso") as ok:

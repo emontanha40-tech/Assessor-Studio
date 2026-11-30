@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from app.config import ASSESSOR_ROOT, PROJECTS_ROOT, PROJECTS_ROOT_ESPOSA
-from app import cli_session, evolution, security
+from app import approvals, cli_session, evolution, fatias, guided, permissions, security
+from app.routes_approvals import create_approvals_router
 from app.routes_evolution import create_evolution_router
 from app.logging_setup import get_logger
 _log = get_logger(__name__)
@@ -297,7 +298,7 @@ class OfficeHub:
 
 hub = OfficeHub()
 CHAT_JOBS: dict[str, dict[str, Any]] = {}
-app = FastAPI(title="Connect — Soluções Tecnológicas")
+app = FastAPI(title="CEO")
 
 
 @app.exception_handler(Exception)
@@ -323,6 +324,7 @@ class ChatReq(BaseModel):
     async_mode: bool = False
     voice_live: bool = False
     use_worktree: bool | None = None
+    approval_id: str = ""   # aprovação do pastor (uso único); o servidor confere, o cliente nunca envia a permissão
 
 
 class RestartReq(BaseModel):
@@ -1022,12 +1024,12 @@ def _make_progress_cb(user_id: str, job_id: str, loop: asyncio.AbstractEventLoop
     return _cb
 
 
-def _try_session_run(prompt: str, cwd: Path, timeout: int) -> tuple[str, str] | None:
+def _try_session_run(prompt: str, cwd: Path, timeout: int, mode: str = "executar") -> tuple[str, str] | None:
     """Conversa contínua com o Claude (memória, estilo e progresso real). None = usar o caminho antigo."""
     owner = cli_session.SESSION_OWNER.get()
     if not owner or provedores.motor_llm.em_cooldown("claude"):
         return None
-    res = cli_session.run(prompt, cwd, owner[0], owner[1], timeout, cli_session.PROGRESS_CB.get())
+    res = cli_session.run(prompt, cwd, owner[0], owner[1], timeout, cli_session.PROGRESS_CB.get(), mode=mode)
     if res.ok:
         provedores.motor_llm.registrar_sucesso("claude")
         return res.text, "claude-sessao"
@@ -1055,7 +1057,7 @@ def _run_llm_sync(
     if "MODO NOTURNO" in prompt.upper():
         dyn_timeout = max(dyn_timeout, int(os.environ.get("STUDIO_LLM_TIMEOUT_NIGHT", "900")))
     if cli_session.enabled() and cli_session.wants(pref, tier) and cli_session.SESSION_OWNER.get():
-        sess = _try_session_run(prompt, cwd, dyn_timeout)
+        sess = _try_session_run(prompt, cwd, dyn_timeout, mode)
         if sess is not None:
             return sess
     res = provedores.motor_llm.executar_roteado(
@@ -1068,7 +1070,10 @@ def _run_llm_sync(
         allow_local=allow_local,
     )
     if res.sucesso and res.texto:
-        return res.texto.strip(), res.modelo or res.provedor
+        nota = ""
+        if cli_session.enabled() and cli_session.wants(pref, tier) and cli_session.SESSION_OWNER.get() and permissions.modo() == permissions.POLITICA:
+            nota = "\n\n⚠️ Esta resposta usou o caminho alternativo, **sem a política de permissões** (a sessão contínua não estava disponível)."
+        return res.texto.strip() + nota, res.modelo or res.provedor
     return f"Não consegui resposta dos provedores ({res.erro_detalhe or 'sem detalhe'}).", "erro"
 
 
@@ -1146,6 +1151,14 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         detected_proj = ""
 
     cli_session.SESSION_OWNER.set((user_id, detected_proj))
+    cli_session.DENIALS.set([])
+    cli_session.ALLOWED_EXTRA.set(None)
+    if req.approval_id:   # continuação de um cartão aprovado: libera SÓ aquele comando, UMA vez
+        _padrao = await asyncio.to_thread(APPROVALS.consume, req.approval_id, user_id)
+        if _padrao:
+            cli_session.ALLOWED_EXTRA.set([_padrao])
+        else:
+            _log.warning("Aprovação %s inválida, usada ou expirada: seguindo sem liberação extra.", req.approval_id)
     cli_session.PROGRESS_CB.set(_make_progress_cb(user_id, job_id, asyncio.get_running_loop()))
 
     # 1. Guardião pré-cheque (0 tokens)
@@ -1208,6 +1221,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     await hub.emit_step(user_id, job_id, "Seletor", f"Motor selecionado ({camada} → {modelo_alvo})", "done")
 
     # 4. Programador Sênior (autonomia total: agentes planejam, constroem e corrigem sozinhos)
+    _vago = False
+    _fatias_registradas = False
     req_mode_raw = (req.mode or "auto").strip().lower()
     if req_mode_raw in ("work", "autonomo", "pavh"):
         mode = "work"
@@ -1216,7 +1231,13 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     elif req_mode_raw in ("executar", "build", "construir"):
         mode = "executar"
     else:
-        if route.mode == arquiteto.MODE_PLAN or intencao == "planejamento":
+        _vago = fatias.pedido_vago(texto, intencao, comp_req)
+        if _vago:
+            mode = "planejar"
+            if camada in (None, "", "local"):
+                camada = "neon"      # planejar bem exige mais que o modelo local grátis
+            await hub.emit_step(user_id, job_id, "Arquiteto", "Pedido pouco claro — vou propor um plano com opções antes de mexer em algo", "done")
+        elif route.mode == arquiteto.MODE_PLAN or intencao == "planejamento":
             mode = "planejar"
         elif route.mode == arquiteto.MODE_PLAN_BUILD or intencao == "construir_complexo":
             mode = "plano+construir"
@@ -1248,6 +1269,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             "O Arquiteto identificou intenção de planejamento/alinhamento.\n"
             "Entregue: objetivo, passos numerados, arquivos/serviços tocados, riscos e validação (máximo 8 bullets objetivos). Não altere arquivos.\n"
         )
+        if _vago:
+            mode_directive += fatias.DIRETIVA_VAGO
     elif mode == "plano+construir":
         await hub.emit(user_id, "programador", "working", f"Planejando e construindo {detected_proj or 'Projetos'}...")
         await hub.emit_progress(user_id, f"⚡ Ciclo completo em andamento: planejando e construindo de ponta a ponta em {detected_proj or 'Projetos'}...", job_id)
@@ -1331,6 +1354,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             f"   - ANTES de ---VOZ--- (TELA): o resumo estruturado por seções e tópicos acima.\n"
             f"   - DEPOIS de ---VOZ--- (VOZ): 1 frase natural e curta para leitura em áudio.\n"
             f"5. EXECUÇÃO SÍNCRONA OBRIGATÓRIA (ANTI-TRAVAMENTO): este chat roda em turno único. NUNCA use timers (`schedule`) nem encerre o turno escrevendo 'aguardo a notificação' / 'timer ativo' / monólogo interno de debug. Rode comandos de forma síncrona com timeout curto e SEMPRE entregue o resultado real + `➡️ PRÓXIMO PASSO`.\n"
+            f"7. {guided.DIRETIVA}\n"
             f"- {regras.regras_texto(extras=True)}\n\n"
             f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
             f"[PEDIDO DO USUÁRIO]\n{texto}"
@@ -1362,8 +1386,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     exec_cwd = ws_root
     if usar_worktree and detected_proj and proj_dir.is_dir():
         try:
-            await hub.emit(user_id, "guardiao", "working", f"Isolando {detected_proj} em git worktree...")
-            await hub.emit_step(user_id, job_id, "Sandbox", f"Criando worktree isolado de {detected_proj}...", "working")
+            await hub.emit(user_id, "guardiao", "working", f"Preparando uma cópia isolada de {detected_proj}...")
+            await hub.emit_step(user_id, job_id, "Ambiente isolado", f"Criando cópia isolada de {detected_proj}...", "working")
             wt_dir = await asyncio.to_thread(sandbox.criar_worktree, proj_dir)
             exec_cwd = wt_dir
             prompt_senior = (
@@ -1372,7 +1396,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 f"Trabalhe e edite os arquivos exclusivamente no worktree isolado: {wt_dir}\n"
                 f"Após concluir, o sistema rodará testes e revisão Multi-IA em paralelo antes de aplicar no projeto principal."
             )
-            await hub.emit_step(user_id, job_id, "Sandbox", "Worktree isolado pronto", "done")
+            await hub.emit_step(user_id, job_id, "Ambiente isolado", "Cópia isolada pronta", "done")
         except Exception as _exc:
             _log.warning("Falha tratada em _process_chat_pipeline: %r", _exc)
             _log.debug("Detalhe da falha em _process_chat_pipeline", exc_info=True)
@@ -1446,27 +1470,55 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                     q_blocks = await asyncio.to_thread(split_freeform_with_architect, texto)
                     if q_blocks:
                         await hub.emit_step(user_id, job_id, "Arquiteto", f"Ideia organizada em {len(q_blocks)} blocos", "done")
+                if not q_blocks and mode not in ("orientar", "planejar"):
+                    q_blocks = fatias.fatiar_offline(texto)   # sem chave da OpenAI: divide em etapas sem gastar IA
+                    if q_blocks:
+                        await hub.emit_step(user_id, job_id, "Arquiteto", f"Pedido grande organizado em {len(q_blocks)} etapas", "done")
                 if len(q_blocks) >= 2:
                     for qb in q_blocks:
                         await hub.emit_step(user_id, job_id, f"Bloco {qb['index']}/{qb['total']}", f"{qb['title']} — Na fila", "working")
                     block_outputs: list[str] = []
                     used_model = "auto"
+                    _fatias_registradas = True
+                    _qa_testes = None
+                    if os.getenv("STUDIO_QA_FATIA", "sintaxe").strip().lower() == "testes":
+                        from app import qa_seal as _qa_seal
+                        _qa_testes = lambda d: _qa_seal.run_real_qa(Path(d), timeout=90)
                     for qb in q_blocks:
                         b_label = f"Bloco {qb['index']}/{qb['total']}"
-                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Executando...", "working")
+                        # Seletor por fatia: o ajudante mais barato que dá conta desta etapa
+                        sel_b = await asyncio.to_thread(
+                            fatias.camada_da_fatia, qb["prompt"], camada, ver_pre.risco, intencao,
+                            classify=arquiteto.classify, escolher=seletor.escolher,
+                        )
+                        if sel_b["bloqueado"]:
+                            await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Parado: {sel_b['motivo']}", "alert")
+                            block_outputs.append(f"⚠️ **{b_label} ({qb['title']}):** parado — {sel_b['motivo']}")
+                            break
+                        ajudante = fatias.rotulo_ajudante(sel_b["tier"])
+                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Executando (ajudante {ajudante})...", "working")
+                        _log.info("Etapa %s/%s: ajudante=%s complexidade=%s motivo=%s", qb["index"], qb["total"], sel_b["tier"], sel_b["complexidade"], sel_b["motivo"])
                         bt0 = time.time()
                         prev_ctx = ("\n\n[BLOCOS ANTERIORES CONCLUÍDOS]\n" + "\n".join(block_outputs[-2:])) if block_outputs else ""
                         b_prompt = prompt_senior.replace(f"[PEDIDO DO USUÁRIO]\n{texto}", f"[PEDIDO DO USUÁRIO]\n{qb['prompt']}{prev_ctx}")
-                        b_reply, b_model = await asyncio.to_thread(_invoke_llm_sync, b_prompt, exec_cwd, provider, mode, camada)
+                        b_reply, b_model = await asyncio.to_thread(_invoke_llm_sync, b_prompt, exec_cwd, provider, mode, sel_b["tier"])
                         bdur = round(time.time() - bt0, 1)
                         used_model = b_model
                         if b_model == "erro":
                             await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Pausado por segurança ({bdur}s)", "alert")
                             block_outputs.append(f"⚠️ **{b_label} ({qb['title']}):** pausado por segurança — {b_reply[:240]}")
                             break
-                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — OK ({bdur}s)", "done")
+                        seletor.registrar(sel_b["tier"], sel_b["estimativa"])
+                        # QA antes de seguir: sintaxe dos arquivos alterados (e testes, se STUDIO_QA_FATIA=testes)
+                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Conferindo a etapa...", "working")
+                        qa_b = await asyncio.to_thread(fatias.qa_da_fatia, exec_cwd, guardiao.validar_projeto_pos_edicao, _qa_testes)
+                        if not qa_b["ok"]:
+                            await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — A conferência reprovou ({bdur}s)", "alert")
+                            block_outputs.append(f"⚠️ **{b_label} ({qb['title']}):** a conferência reprovou e a fila parou — {'; '.join(qa_b['erros'])[:240]}")
+                            break
+                        await hub.emit_step(user_id, job_id, b_label, f"{qb['title']} — Conferido ({bdur}s)", "done")
                         clean_b = b_reply.split("---VOZ---")[0].strip()
-                        block_outputs.append(f"✅ **{b_label} ({qb['title']} · {bdur}s):**\n{clean_b[:700]}")
+                        block_outputs.append(f"✅ **{b_label} ({qb['title']} · {bdur}s · ajudante {ajudante} · {qa_b['verificados']} arquivo(s) conferido(s)):**\n{clean_b[:700]}")
                     reply = (
                         f"📌 **STATUS**\nFila automática executada ({len(block_outputs)}/{len(q_blocks)} blocos processados em {detected_proj or 'Projetos'}).\n\n"
                         f"✅ **O QUE FOI FEITO**\n" + "\n\n".join(block_outputs) + "\n\n"
@@ -1503,8 +1555,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Execução concluída ({used_model}, {dur}s)", "done")
 
         # 5. Sandbox Worktree + Revisão Multi-IA em paralelo OU Guardião Pós-Edição direto
-        await hub.emit(user_id, "guardiao", "working", "Auditando sintaxe, testes e revisão Multi-IA...")
-        await hub.emit_step(user_id, job_id, "Guardião QA", "Validando sintaxe e revisão Multi-IA...", "working")
+        await hub.emit(user_id, "guardiao", "working", "Conferindo sintaxe, testes e a revisão cruzada das IAs...")
+        await hub.emit_step(user_id, job_id, "Guardião QA", "Conferindo sintaxe e a revisão cruzada das IAs...", "working")
         if wt_dir is not None and mode not in ("planejar", "orientar"):
             rev_wt = await asyncio.to_thread(sandbox.revisar_diff_paralelo, proj_dir, wt_dir, "auto", used_model)
             # Modo Turbo: máximo 1 ciclo de auto-correção para evitar cascata de 7+ min
@@ -1514,8 +1566,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 heal_try += 1
                 diag_t = (rev_wt.get("testes") or {}).get("saida", "")[-400:]
                 diag_r = (rev_wt.get("revisao") or {}).get("resumo", "")[:400]
-                await hub.emit(user_id, "programador", "working", f"Auto-correção em worktree {heal_try}/{max_heal}...")
-                await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Auto-correção em worktree {heal_try}/{max_heal}...", "working")
+                await hub.emit(user_id, "programador", "working", f"Autocorreção na cópia isolada {heal_try}/{max_heal}...")
+                await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Autocorreção na cópia isolada {heal_try}/{max_heal}...", "working")
                 fix_prompt = (
                     f"{prompt_senior}\n\n"
                     f"[AUTO-CORREÇÃO EM SANDBOX WORKTREE — TENTATIVA {heal_try}/{max_heal}]\n"
@@ -1525,7 +1577,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 )
                 reply, used_model = await asyncio.to_thread(_invoke_llm_sync, fix_prompt, wt_dir, provider, mode, camada)
                 rev_wt = await asyncio.to_thread(sandbox.revisar_diff_paralelo, proj_dir, wt_dir, "auto", used_model)
-                await hub.emit(user_id, "programador", "done", f"Correção em worktree {heal_try}/{max_heal} concluída")
+                await hub.emit(user_id, "programador", "done", f"Correção na cópia isolada {heal_try}/{max_heal} concluída")
 
             app_wt: dict[str, Any] = {}
             if rev_wt.get("diff_bytes", 0) > 0:
@@ -1533,14 +1585,14 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                     mid = job_id or f"studio-{int(time.time())}"
                     app_wt = await asyncio.to_thread(sandbox.aplicar_worktree, wt_dir, proj_dir, mid)
                     worktree_note = sandbox.resumo_revisao_worktree(rev_wt, app_wt)
-                    await hub.emit(user_id, "guardiao", "done", f"Worktree aprovado por {rev_wt.get('revisor')} e aplicado")
-                    await hub.emit_step(user_id, job_id, "Guardião QA", "Worktree aprovado e aplicado com backup", "done")
+                    await hub.emit(user_id, "guardiao", "done", f"Cópia isolada aprovada por {rev_wt.get('revisor')} e aplicada")
+                    await hub.emit_step(user_id, job_id, "Guardião QA", "Cópia isolada aprovada e aplicada, com cópia de segurança", "done")
                 else:
                     worktree_note = sandbox.resumo_revisao_worktree(rev_wt)
-                    await hub.emit(user_id, "guardiao", "alert", "Merge bloqueado pelo Sandbox/Multi-IA")
-                    await hub.emit_step(user_id, job_id, "Guardião QA", "Merge bloqueado — projeto preservado", "alert")
+                    await hub.emit(user_id, "guardiao", "alert", "Junção bloqueada pela verificação de segurança")
+                    await hub.emit_step(user_id, job_id, "Guardião QA", "Junção bloqueada — projeto preservado", "alert")
             else:
-                await hub.emit(user_id, "guardiao", "done", "Worktree sem alterações pendentes")
+                await hub.emit(user_id, "guardiao", "done", "Cópia isolada sem alterações pendentes")
                 await hub.emit_step(user_id, job_id, "Guardião QA", "Validado sem erros", "done")
             worktree_meta = {
                 "usado": True,
@@ -1551,15 +1603,15 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 "bloqueados": len(app_wt.get("bloqueados") or []),
             }
         elif mode in ("planejar", "orientar"):
-            await hub.emit(user_id, "guardiao", "done", "Orientação/Plano seguro OK")
+            await hub.emit(user_id, "guardiao", "done", "Orientação e plano conferidos")
             await hub.emit_step(user_id, job_id, "Guardião QA", "Revisão segura aprovada", "done")
         elif detected_proj and proj_dir.is_dir():
             val = guardiao.validar_projeto_pos_edicao(proj_dir, auto_rollback=True)
             if not val.get("ok"):
                 rb = ", ".join(val.get("rolled_back") or []) or "nenhum"
                 alerta_guardiao = f"\n\n• **Guardião QA:** Erro de sintaxe revertido automaticamente ({rb})."
-                await hub.emit(user_id, "guardiao", "alert", f"Rollback em {rb}!")
-                await hub.emit_step(user_id, job_id, "Guardião QA", f"Rollback preventivo em {rb}", "alert")
+                await hub.emit(user_id, "guardiao", "alert", f"Alteração desfeita em {rb} para proteger o projeto!")
+                await hub.emit_step(user_id, job_id, "Guardião QA", f"Alteração desfeita por segurança em {rb}", "alert")
             else:
                 max_heal = 3 if mode == "work" else 1
                 qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
@@ -1578,10 +1630,10 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                     qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
                     await hub.emit(user_id, "programador", "done", f"Auto-correção {heal_try}/{max_heal} concluída")
                     await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Correção {heal_try}/{max_heal} aplicada", "done")
-                await hub.emit(user_id, "guardiao", "done", "Sintaxe e QA OK")
+                await hub.emit(user_id, "guardiao", "done", "Sintaxe e testes conferidos")
                 await hub.emit_step(user_id, job_id, "Guardião QA", "Validado sem erros", "done")
         else:
-            await hub.emit(user_id, "guardiao", "done", "Verificação OK")
+            await hub.emit(user_id, "guardiao", "done", "Verificação concluída")
             await hub.emit_step(user_id, job_id, "Guardião QA", "Validado sem erros", "done")
     finally:
         if wt_dir is not None:
@@ -1592,11 +1644,17 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     try:
         tier_real = provedores.model_to_tier(used_model) if used_model != "erro" else str(camada)
         if used_model != "erro":
-            seletor.registrar(tier_real, sel.estimativa)
+            if not _fatias_registradas:
+                seletor.registrar(tier_real, sel.estimativa)
         mentalista.registrar_execucao(intencao, tier_real, used_model, used_model != "erro", 1, dur)
     except Exception:
         _log.warning("Falha ignorada em _run_fast_http", exc_info=True)
     await hub.emit(user_id, "mentalista", "done", "Memória atualizada!")
+
+    # Botões guiados: tira o bloco ---OPCOES--- do texto e entrega as opções para a tela
+    reply, options = guided.extract_options(reply)
+    if not options:
+        options = guided.default_options(intencao, used_model == "erro", mode)
 
     voice_summary = ""
     if "---VOZ---" in reply:
@@ -1617,19 +1675,31 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
 
     await hub.emit_step(user_id, job_id, "Assessor", "Entrega final pronta", "done")
 
-    final_reply = reply + alerta_guardiao + qa_badge + worktree_note + svc_note
+    approvals_out: list[dict[str, Any]] = []
+    approval_note = ""
+    _negadas = cli_session.DENIALS.get() or []
+    if _negadas:
+        _decisoes = [permissions.classificar(str(d.get("tool_name") or ""), d.get("tool_input"), str(proj_dir)) for d in _negadas]
+        approvals_out = await asyncio.to_thread(APPROVALS.create_many, user_id, detected_proj, job_id, _decisoes, str(proj_dir))
+        _pend = sum(1 for a in approvals_out if a["can_approve"])
+        approval_note = (
+            f"\n\n⏸️ **Preciso da sua aprovação** para {_pend} ação(ões): veja os cartões abaixo."
+            if _pend else "\n\n🚫 O agente tentou algo que a política bloqueia por segurança: veja o cartão abaixo."
+        )
+
+    final_reply = reply + alerta_guardiao + qa_badge + worktree_note + svc_note + approval_note
     action, reason = _evaluate_context_hygiene(user_id, detected_proj, texto, final_reply, mode)
 
     if action == "clear":
-        await hub.emit(user_id, "mentalista", "working", f"Fim de etapa detectado ({reason}): salvando checkpoint (histórico preservado)...")
-        await hub.emit_step(user_id, job_id, "Mentalista", f"Salvando checkpoint ({reason})...", "working")
+        await hub.emit(user_id, "mentalista", "working", f"Fim de etapa detectado ({reason}): criando ponto de salvamento (histórico preservado)...")
+        await hub.emit_step(user_id, job_id, "Mentalista", f"Criando ponto de salvamento ({reason})...", "working")
         cp_note = await asyncio.to_thread(_auto_checkpoint, proj_dir, detected_proj) if detected_proj else ""
         # NÃO apagar o arquivo de histórico visível do Chat de Programação — manter todas as tarefas visíveis para acompanhamento
         extra = f" {cp_note}" if cp_note else ""
-        final_reply += f"\n\n🧹 **Higiene Automática (Mentalista):** Checkpoint salvo após fim de etapa (histórico preservado no chat).{extra}"
+        final_reply += f"\n\n🧹 **Higiene Automática (Mentalista):** Ponto de salvamento criado após o fim da etapa (histórico preservado no chat).{extra}"
         _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
-        await hub.emit(user_id, "mentalista", "done", "Checkpoint salvo e histórico preservado ✅")
-        await hub.emit_step(user_id, job_id, "Mentalista", "Checkpoint salvo (histórico preservado)", "done")
+        await hub.emit(user_id, "mentalista", "done", "Ponto de salvamento criado e histórico preservado ✅")
+        await hub.emit_step(user_id, job_id, "Mentalista", "Ponto de salvamento criado (histórico preservado)", "done")
         await hub.emit_context_action(user_id, detected_proj, "compact", {"reason": reason, "checkpoint": cp_note})
     elif action == "compact":
         await hub.emit(user_id, "mentalista", "working", f"Contexto acumulado ({reason}): compactando histórico...")
@@ -1651,7 +1721,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     else:
         _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
     asyncio.create_task(_delayed_idle(user_id))
-    return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "tier": camada, "intent": intencao, "duration": dur, "project": detected_proj, "mode": mode, "worktree": worktree_meta}
+    return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "tier": camada, "intent": intencao, "duration": dur, "project": detected_proj, "mode": mode, "worktree": worktree_meta, "options": options, "approvals": approvals_out}
 
 
 import sqlite3
@@ -2239,6 +2309,18 @@ def _agents_dir() -> Path:
 
 
 app.include_router(create_evolution_router(get_current_user, _agents_dir, JOBS_DB_PATH))
+
+APPROVALS = approvals.ApprovalStore(JOBS_DB_PATH)
+
+
+def _approval_follow_up(user_id: str, project: str, message: str, approval_id: str) -> tuple[str, str, int]:
+    """Inicia a tarefa de continuação depois que o pastor aprova um cartão (libera só aquele comando, uma vez)."""
+    req = ChatReq(message=message, project=project, async_mode=True, approval_id=approval_id)
+    detected = _auto_detect_project(message, USERS[user_id]["workspace"], project)
+    return _start_async_chat_job(req, user_id, detected, message)
+
+
+app.include_router(create_approvals_router(get_current_user, APPROVALS, _approval_follow_up))
 
 
 def _hr_memory_path() -> Path:

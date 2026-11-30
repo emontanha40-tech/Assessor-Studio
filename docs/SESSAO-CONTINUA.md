@@ -17,8 +17,8 @@ Objetivo: aproximar o Assessor de Programação da dinâmica de conversa que o p
 - Sessões em worktree isolado não são retomadas (cada worktree é uma pasta nova).
 - O comando agora recebe o pedido pela entrada padrão (não pelos argumentos), evitando limite de tamanho e exposição na lista de processos.
 
-## Ainda não é a etapa 2
-O CLI continua com `--dangerously-skip-permissions` (como o caminho antigo). A troca por uma política de permissões com cartão "Aprovar?" é a etapa 2.
+## Etapa 2 (feita): permissões
+Com `STUDIO_PERMISSIONS=politica` (padrão) o CLI roda com a política de permissões e cartão "Aprovar?" (veja `docs/PERMISSOES.md`); `livre` volta ao `--dangerously-skip-permissions`.
 
 ## Conferir no servidor
 `python3 scripts/sessao_smoke.py` (2 chamadas curtas ao Claude real). Se o resultado mostrar ❌ em "memória" ou "retomada", **não ligue** `STUDIO_SESSION_MODE`.

@@ -7,6 +7,9 @@ import time
 import uuid
 
 args = sys.argv[1:]
+if "--help" in args:
+    print("Usage: claude [options]\n  --permission-mode <mode>\n" + ("  --permission-prompts <target>  Who answers permission prompts\n" if os.environ.get("FAKE_HELP_PP", "1") == "1" else ""))
+    sys.exit(0)
 prompt = sys.stdin.read()
 log = os.environ.get("FAKE_LOG")
 resume = args[args.index("--resume") + 1] if "--resume" in args else None
@@ -30,8 +33,22 @@ if mode == "resume_fail" and resume:
     sys.exit(1)
 sid = resume or str(uuid.uuid4())
 out({"type": "system", "subtype": "init", "session_id": sid})
+if mode == "slow_active":          # demora, mas sempre mexendo: NÃO pode ser considerado travado
+    for i in range(8):
+        out({"type": "assistant", "session_id": sid, "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file_path": f"a{i}.py"}}]}})
+        time.sleep(0.4)
+if mode == "endless":              # nunca termina: só o limite total para
+    while True:
+        out({"type": "assistant", "session_id": sid, "message": {"content": [{"type": "tool_use", "name": "Grep", "input": {}}]}})
+        time.sleep(0.2)
 out({"type": "assistant", "session_id": sid, "message": {"content": [{"type": "text", "text": "Vou ler o arquivo e ajustar.\nDepois testo."}]}})
 out({"type": "assistant", "session_id": sid, "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "app/main.py"}}]}})
 out({"type": "assistant", "session_id": sid, "message": {"content": [{"type": "tool_use", "name": "Edit", "input": {"file_path": "app/main.py"}}]}})
 out({"type": "assistant", "session_id": sid, "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "python -m unittest token=abc123456789"}}]}})
-out({"type": "result", "subtype": "success", "is_error": False, "result": f"Feito. Resposta {'retomada' if resume else 'nova'}.", "session_id": sid, "total_cost_usd": 0.0123})
+res = {"type": "result", "subtype": "success", "is_error": False, "result": f"Feito. Resposta {'retomada' if resume else 'nova'}.", "session_id": sid, "total_cost_usd": 0.0123}
+if mode == "denials":
+    res["permission_denials"] = [
+        {"tool_name": "Bash", "tool_use_id": "t1", "tool_input": {"command": "git push origin main"}},
+        {"tool_name": "Bash", "tool_use_id": "t2", "tool_input": {"command": "sudo rm -rf /"}},
+    ]
+out(res)

@@ -27,3 +27,4 @@
 - `app/night_factory.py` — fila + janela + recuperação da Fábrica Noturna (executor em `app/main.py`, opt-in)
 - `scripts/mcp_smoke.py` — conferência da conexão MCP no servidor no ar
 - `app/mcp_auth.py` — tokens de acesso ao MCP (hash, validade, revogação, escopos); guia em `docs/MCP-TOKEN.md`
+- `docs/REGRAS_ENGENHEIRO.md`, `docs/REGRAS_ENGENHEIRO_SENIOR.md` — cópia das regras de engenharia do Assessor-Programacao (fonte única lá; IP do servidor trocado por marcador)

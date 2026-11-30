@@ -7,6 +7,8 @@ Atualizado em: 2026-11-30
 - **Segurança do plano B do MCP:** se a extensão falhar, só acesso total usa o servidor base (que não confere escopo).
 - **Testes:** +27 (IP, janela deslizante, tokens, escopos, e2e com token, login). `scripts/mcp_smoke.py` aceita `--token`.
 - **Atenção no servidor:** se o app ficar atrás de proxy que não seja a própria máquina, configurar `STUDIO_TRUSTED_PROXIES`, senão todos aparecem com o IP do proxy e compartilham o bloqueio.
+- **Regras de engenharia sênior no projeto:** copiadas do Assessor-Programacao para `docs/` e referenciadas no `CLAUDE.md`, para todo agente/sessão futura carregá-las. Se a fonte mudar, atualizar a cópia (cabeçalho indica o commit de origem).
+- **Suíte com a biblioteca real:** 104 testes, 1 falha só de ambiente (sem token do GitHub fora do servidor).
 - **Falta:** testar com o Claude conectado de verdade; ferramentas de leitura novas (tarefas/QA/lições); registro das chamadas em tabela; ferramentas de ação com confirmação.
 
 ## 0000. Auditoria — prioridade baixa (2026-11-30, branch `claude/prioridade-baixa`)

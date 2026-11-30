@@ -1,11 +1,16 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 0000. Auditoria — prioridade baixa (2026-11-30, branch `claude/prioridade-baixa`)
+- **Nenhum erro engolido em silêncio em `app/`:** os 53 `except Exception` restantes agora registram no log (aviso de uma linha + detalhe completo em nível DEBUG; as sondas "serviço no ar?" só em DEBUG para não poluir). Teste `tests/test_sem_erros_silenciosos.py` (roda no CI) falha se alguém voltar a esconder um erro.
+- **Código duplicado removido:** `app/routes_auxiliary.py` (cópia não ligada de rotas que continuam no `main.py`) foi apagado; o `main.py` segue com as versões ativas.
+- **Falta:** retomar automaticamente tarefas do chat após reinício (precisa de decisão: refazer código sozinho tem risco); dividir o restante do `main.py` (~3.200 linhas); MCP com ações (hoje só leitura).
+
 ## 000. Auditoria — prioridade média (2026-11-30, branch `claude/prioridade-media`, parte da `claude/auditoria-prioridade-alta`)
 - **Agentes colaboram de verdade (`app/evolution.py`):** a retrospectiva lê fatos de `jobs.db` (erros, interrupções, selos de QA) e só propõe quando há evidência (sem mais frases fixas nem repetição). Aprovar põe a habilidade **em prova**; a nota só sobe quando o indicador melhora (`comprovada`); se não melhorar, a habilidade é retirada. As lições entram no prompt do CEO (Conexão 6) e da Sala de Programação. Tela da Sala de Evolução mostra evidência e estado. RH não duplica mais a mesma anotação.
 - **Fábrica Noturna executa:** `STUDIO_NIGHT_FACTORY=1` liga o executor (janela 22h–6h, fuso `STUDIO_TZ`, uma tarefa por vez, QA ao final; pedidos interrompidos por reinício voltam à fila, até 2 tentativas). **Desligada por padrão.**
 - **MCP:** teste de ponta a ponta (`tests/test_mcp_e2e.py`) e `scripts/mcp_smoke.py <url> <usuario> <pin>` para conferir o servidor no ar. Corrigido: as rotas MCP agora vêm de `app/routes_mcp.py` (antes o módulo era código morto e as chamadas não eram registradas no log).
-- **main.py:** saíram dele as rotas de evolução e as de MCP (3.411 → ~3.240 linhas). `routes_auxiliary.py` ainda é cópia não ligada de rotas que continuam no `main.py` (screenshot, decisões, site-builder, backoffice, missões): decidir se liga ou apaga.
+- **main.py:** saíram dele as rotas de evolução e as de MCP (3.411 → ~3.240 linhas). `routes_auxiliary.py` (cópia não ligada) foi apagado na prioridade baixa.
 - **Testes:** +26 (evolução, fábrica noturna, executor, MCP).
 
 ## 00. Auditoria — prioridade alta (2026-11-30, branch `claude/auditoria-prioridade-alta`)

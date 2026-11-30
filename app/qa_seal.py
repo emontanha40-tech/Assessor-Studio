@@ -54,6 +54,8 @@ def run_real_qa(project_dir: Path | None, timeout: int = QA_TIMEOUT_S) -> tuple[
             c = subprocess.run([sys.executable, "-m", "py_compile", *py_files],
                                capture_output=True, text=True, timeout=60, cwd=str(project_dir))
         except Exception as exc:
+            _log.warning("Falha tratada em run_real_qa: %r", exc)
+            _log.debug("Detalhe da falha em run_real_qa", exc_info=True)
             return "QA_PENDENTE_OU_ERRO", f"falha ao compilar: {str(exc)[:120]}"
         if c.returncode != 0:
             return "QA_ALERTA", "erro de sintaxe: " + (c.stderr or "")[-160:].strip()
@@ -66,6 +68,8 @@ def run_real_qa(project_dir: Path | None, timeout: int = QA_TIMEOUT_S) -> tuple[
     except subprocess.TimeoutExpired:
         return "QA_PENDENTE_OU_ERRO", f"teste excedeu {timeout}s"
     except Exception as exc:
+        _log.warning("Falha tratada em run_real_qa: %r", exc)
+        _log.debug("Detalhe da falha em run_real_qa", exc_info=True)
         return "QA_PENDENTE_OU_ERRO", f"falha ao rodar testes: {str(exc)[:120]}"
     # unittest (stdlib, sempre disponível) escreve o resumo em stderr: "Ran N tests" + "OK"/"FAILED"
     out = ((r.stderr or "") + (r.stdout or "")).strip().splitlines()
@@ -97,7 +101,9 @@ def get_seal(job_id: str, db_path: Path | None = None) -> dict | None:
             conn.execute(_SCHEMA)
             row = conn.execute("SELECT status, detail FROM qa_seals WHERE job_id=?", (job_id,)).fetchone()
         return {"status": row[0], "detail": row[1]} if row else None
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em get_seal: %r", _exc)
+        _log.debug("Detalhe da falha em get_seal", exc_info=True)
         return None
 
 

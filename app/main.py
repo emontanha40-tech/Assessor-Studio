@@ -55,7 +55,9 @@ def _load_history(user_id: str, project: str) -> list[dict[str, Any]]:
     try:
         data = json.loads(fp.read_text(encoding="utf-8"))
         return data if isinstance(data, list) else []
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em _load_history: %r", _exc)
+        _log.debug("Detalhe da falha em _load_history", exc_info=True)
         return []
 
 
@@ -183,7 +185,9 @@ class OfficeHub:
         for ws in list(self._conns.get(user_id, set())):
             try:
                 await ws.send_json(payload)
-            except Exception:
+            except Exception as _exc:
+                _log.warning("Falha tratada em emit: %r", _exc)
+                _log.debug("Detalhe da falha em emit", exc_info=True)
                 dead.append(ws)
         for ws in dead:
             self.disconnect(user_id, ws)
@@ -198,7 +202,9 @@ class OfficeHub:
         for ws in list(self._conns.get(user_id, set())):
             try:
                 await ws.send_json(payload)
-            except Exception:
+            except Exception as _exc:
+                _log.warning("Falha tratada em emit_app_updated: %r", _exc)
+                _log.debug("Detalhe da falha em emit_app_updated", exc_info=True)
                 dead.append(ws)
         for ws in dead:
             self.disconnect(user_id, ws)
@@ -209,7 +215,9 @@ class OfficeHub:
         for ws in list(self._conns.get(user_id, set())):
             try:
                 await ws.send_json(payload)
-            except Exception:
+            except Exception as _exc:
+                _log.warning("Falha tratada em emit_progress: %r", _exc)
+                _log.debug("Detalhe da falha em emit_progress", exc_info=True)
                 dead.append(ws)
         for ws in dead:
             self.disconnect(user_id, ws)
@@ -240,7 +248,9 @@ class OfficeHub:
         for ws in list(self._conns.get(user_id, set())):
             try:
                 await ws.send_json(payload)
-            except Exception:
+            except Exception as _exc:
+                _log.warning("Falha tratada em emit_step: %r", _exc)
+                _log.debug("Detalhe da falha em emit_step", exc_info=True)
                 dead.append(ws)
         for ws in dead:
             self.disconnect(user_id, ws)
@@ -251,7 +261,9 @@ class OfficeHub:
         for ws in list(self._conns.get(user_id, set())):
             try:
                 await ws.send_json(payload)
-            except Exception:
+            except Exception as _exc:
+                _log.warning("Falha tratada em emit_chat_result: %r", _exc)
+                _log.debug("Detalhe da falha em emit_chat_result", exc_info=True)
                 dead.append(ws)
         for ws in dead:
             self.disconnect(user_id, ws)
@@ -262,7 +274,9 @@ class OfficeHub:
         for ws in list(self._conns.get(user_id, set())):
             try:
                 await ws.send_json(payload)
-            except Exception:
+            except Exception as _exc:
+                _log.warning("Falha tratada em emit_chat_error: %r", _exc)
+                _log.debug("Detalhe da falha em emit_chat_error", exc_info=True)
                 dead.append(ws)
         for ws in dead:
             self.disconnect(user_id, ws)
@@ -273,7 +287,9 @@ class OfficeHub:
         for ws in list(self._conns.get(user_id, set())):
             try:
                 await ws.send_json(payload)
-            except Exception:
+            except Exception as _exc:
+                _log.warning("Falha tratada em emit_context_action: %r", _exc)
+                _log.debug("Detalhe da falha em emit_context_action", exc_info=True)
                 dead.append(ws)
         for ws in dead:
             self.disconnect(user_id, ws)
@@ -413,6 +429,8 @@ async def prof_ask(req: ProfAskReq, user_id: str = Depends(get_current_user)) ->
                     _log.warning("Falha ignorada em _ask", exc_info=True)
                 return {"ok": True, "answer": ans, "total_learned": total_mem}
         except Exception as exc:
+            _log.warning("Falha tratada em _ask: %r", exc)
+            _log.debug("Detalhe da falha em _ask", exc_info=True)
             raise HTTPException(status_code=503, detail=f"Professor temporariamente indisponível: {str(exc)[:120]}") from exc
     raise HTTPException(status_code=503, detail="Motor de resposta rápida não configurado")
 
@@ -702,12 +720,16 @@ async def telemetry(project: str = "", user_id: str = Depends(get_current_user))
         try:
             _inst, authed, _det = provedores.detectar_cli_oauth(prov)
             oauth[prov] = bool(authed)
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em telemetry: %r", _exc)
+            _log.debug("Detalhe da falha em telemetry", exc_info=True)
             oauth[prov] = False
     try:
         _inst_ag, ok_ag, _det_ag = provedores.detectar_antigravity_cli()
         oauth["antigravity"] = bool(ok_ag)
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em telemetry: %r", _exc)
+        _log.debug("Detalhe da falha em telemetry", exc_info=True)
         oauth["antigravity"] = False
 
     svp_env = _load_env_file(USERS[user_id]["workspace"] / "studio-visual-pro" / ".env")
@@ -728,7 +750,9 @@ async def telemetry(project: str = "", user_id: str = Depends(get_current_user))
             "details": det_ol,
             "name": "Ollama Local (Qwen 3.5 2B)",
         }
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em telemetry: %r", _exc)
+        _log.debug("Detalhe da falha em telemetry", exc_info=True)
         local_ais["ollama"] = {
             "active": False,
             "model": "qwen3.5:2b",
@@ -756,7 +780,9 @@ async def telemetry(project: str = "", user_id: str = Depends(get_current_user))
     if custos_path.exists():
         try:
             custos = json.loads(custos_path.read_text(encoding="utf-8"))
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em telemetry: %r", _exc)
+            _log.debug("Detalhe da falha em telemetry", exc_info=True)
             custos = {}
 
     ws = USERS[user_id]["workspace"]
@@ -888,6 +914,8 @@ async def text_to_speech(req: TtsReq, user_id: str = Depends(get_current_user)) 
         if chunks:
             return Response(content=b"".join(chunks), media_type="audio/mpeg")
     except Exception as exc:
+        _log.warning("Falha tratada em _gen_openai: %r", exc)
+        _log.debug("Detalhe da falha em _gen_openai", exc_info=True)
         raise HTTPException(status_code=503, detail=f"TTS indisponível: {exc}") from exc
 
     raise HTTPException(status_code=503, detail="Nenhum provedor de TTS disponível")
@@ -1121,7 +1149,9 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         tier_req = "neon"
         try:
             comp_req = max(2, int(comp_req))
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em _process_chat_pipeline: %r", _exc)
+            _log.debug("Detalhe da falha em _process_chat_pipeline", exc_info=True)
             comp_req = 2
     sel = seletor.escolher(tier_req, comp_req, risco=ver_pre.risco, intent=intencao)
     camada = sel.tier or "neon"
@@ -1298,7 +1328,9 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 f"Após concluir, o sistema rodará testes e revisão Multi-IA em paralelo antes de aplicar no projeto principal."
             )
             await hub.emit_step(user_id, job_id, "Sandbox", "Worktree isolado pronto", "done")
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em _process_chat_pipeline: %r", _exc)
+            _log.debug("Detalhe da falha em _process_chat_pipeline", exc_info=True)
             wt_dir = None
             exec_cwd = ws_root
 
@@ -1671,7 +1703,9 @@ def _job_db_get(job_id: str) -> dict | None:
                 "created_at": row["created_at"],
                 "updated_at": row["updated_at"],
             }
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em _job_db_get: %r", _exc)
+        _log.debug("Detalhe da falha em _job_db_get", exc_info=True)
         return None
 
 
@@ -1692,7 +1726,9 @@ def _job_db_active(user_id: str) -> dict | None:
                 "step_label": row["step_label"] or "Executando tarefa...",
                 "created_at": row["created_at"],
             }
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em _job_db_active: %r", _exc)
+        _log.debug("Detalhe da falha em _job_db_active", exc_info=True)
         return None
 
 
@@ -1811,6 +1847,8 @@ async def _run_chat_job(job_id: str, req: ChatReq, user_id: str) -> None:
             _job_db_upsert(job_id, user_id, CHAT_JOBS[job_id].get("project", ""), req.message, "cancelled", "Cancelada", error=err, created_at=CHAT_JOBS[job_id].get("created_at"))
         await hub.emit_chat_error(user_id, job_id, err)
     except Exception as exc:
+        _log.warning("Falha tratada em _mark_running: %r", exc)
+        _log.debug("Detalhe da falha em _mark_running", exc_info=True)
         err = f"Erro interno ao processar pedido: {str(exc)[:240]}"
         CHAT_JOBS[job_id].update({"status": "error", "error": err, "finished_at": time.time()})
         _job_db_upsert(job_id, user_id, CHAT_JOBS[job_id].get("project", ""), req.message, "error", "Erro", error=err, created_at=CHAT_JOBS[job_id].get("created_at"))
@@ -2067,7 +2105,9 @@ def _is_app_online(cfg: dict[str, Any]) -> bool:
     try:
         with socket.create_connection((host, port), timeout=0.25):
             return True
-    except Exception:
+    except Exception as _exc:
+        _log.debug("Falha tratada em _is_app_online: %r", _exc)
+        _log.debug("Detalhe da falha em _is_app_online", exc_info=True)
         return False
 
 
@@ -2088,7 +2128,9 @@ def _smoke_test_http(project: str) -> tuple[bool, str]:
                 code = getattr(resp, "status", 200)
                 if 200 <= code < 400:
                     return True, f"HTTP {code} OK"
-        except Exception:
+        except Exception as _exc:
+            _log.debug("Falha tratada em _smoke_test_http: %r", _exc)
+            _log.debug("Detalhe da falha em _smoke_test_http", exc_info=True)
             time.sleep(0.8)
     return False, "sem resposta HTTP após reinício"
 
@@ -2114,6 +2156,8 @@ def _auto_restart_project_service(project: str) -> str:
                 return f"\n\n⚠️ `{svc}` reiniciado, mas smoke test falhou ({det})."
             return f"\n\n⚠️ Não consegui reiniciar `{svc}`: {(r.stderr or '').strip()[:120]}"
         except Exception as exc:
+            _log.warning("Falha tratada em _auto_restart_project_service: %r", exc)
+            _log.debug("Detalhe da falha em _auto_restart_project_service", exc_info=True)
             return f"\n\n⚠️ Falha ao reiniciar `{svc}`: {str(exc)[:120]}"
     elif project == "Assessor-Studio":
         try:
@@ -2164,7 +2208,9 @@ def _load_hr_memory(user_id: str) -> list[dict[str, Any]]:
         data = json.loads(fp.read_text(encoding="utf-8"))
         items = data.get(user_id, []) if isinstance(data, dict) else []
         return items if isinstance(items, list) else []
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em _load_hr_memory: %r", _exc)
+        _log.debug("Detalhe da falha em _load_hr_memory", exc_info=True)
         return []
 
 
@@ -2176,7 +2222,9 @@ def _append_hr_memory(user_id: str, note: str, tag: str = "conversa") -> None:
             raw = json.loads(fp.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
                 data = raw
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em _append_hr_memory: %r", _exc)
+            _log.debug("Detalhe da falha em _append_hr_memory", exc_info=True)
             data = {}
     items = data.get(user_id, [])
     if not isinstance(items, list):
@@ -2316,7 +2364,9 @@ async def agents_hr_chat(req: dict[str, Any], user_id: str = Depends(get_current
                         if ext in {".txt", ".md", ".json", ".py", ".js", ".ts", ".html", ".css", ".csv"}:
                             try:
                                 snippet = p.read_text(encoding="utf-8", errors="ignore")[:800]
-                            except Exception:
+                            except Exception as _exc:
+                                _log.warning("Falha tratada em _run_hr_fast_http: %r", _exc)
+                                _log.debug("Detalhe da falha em _run_hr_fast_http", exc_info=True)
                                 snippet = ""
                         extra_notes.append(f"Arquivo anexado: {p.name} ({mb} MB)" + (f"\nTrecho:\n{snippet}" if snippet else ""))
 
@@ -2353,7 +2403,9 @@ async def agents_hr_chat(req: dict[str, Any], user_id: str = Depends(get_current
             if isinstance(parsed, dict) and parsed.get("name"):
                 blueprint = parsed
                 clean_reply = (clean_reply[: m.start()] + clean_reply[m.end() :]).strip()
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em _run_hr_fast_http: %r", _exc)
+            _log.debug("Detalhe da falha em _run_hr_fast_http", exc_info=True)
             blueprint = None
 
     _append_hr_memory(
@@ -2415,7 +2467,9 @@ async def get_agents_registry(user_id: str = Depends(get_current_user)) -> dict:
     if reg_path.is_file():
         try:
             agents = json.loads(reg_path.read_text(encoding="utf-8"))
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em get_agents_registry: %r", _exc)
+            _log.debug("Detalhe da falha em get_agents_registry", exc_info=True)
             agents = []
 
     known_ids = {str(a.get("id", "")).lower() for a in agents}
@@ -2525,7 +2579,9 @@ def _get_github_token() -> str:
         line = cred_file.read_text(encoding="utf-8").strip()
         p = urllib.parse.urlparse(line)
         return p.password or ""
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em _get_github_token: %r", _exc)
+        _log.debug("Detalhe da falha em _get_github_token", exc_info=True)
         return ""
 
 
@@ -2668,6 +2724,8 @@ async def git_set_visibility(req: GitVisibilityReq, user_id: str = Depends(get_c
         err_msg = e.read().decode()[:200]
         raise HTTPException(status_code=400, detail=f"Erro GitHub: {err_msg}")
     except Exception as e:
+        _log.warning("Falha tratada em git_set_visibility: %r", e)
+        _log.debug("Detalhe da falha em git_set_visibility", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -2690,7 +2748,9 @@ def _capture_screenshot_sync(url: str, wait_ms: int = 1500) -> Path | None:
             page.screenshot(path=str(dest), full_page=False)
             browser.close()
             return dest
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em _capture_screenshot_sync: %r", _exc)
+        _log.debug("Detalhe da falha em _capture_screenshot_sync", exc_info=True)
         return None
 
 
@@ -2831,7 +2891,9 @@ async def iphone_bridge(request: Request) -> dict:
     else:
         try:
             body = await request.json()
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em iphone_bridge: %r", _exc)
+            _log.debug("Detalhe da falha em iphone_bridge", exc_info=True)
             body = {}
         if isinstance(body, dict):
             url_val = str(body.get("url") or "").strip()
@@ -2958,7 +3020,9 @@ def _load_ceo_mem() -> list[str]:
     try:
         d = json.loads(CEO_MEM_FILE.read_text(encoding="utf-8"))
         return d if isinstance(d, list) else []
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em _load_ceo_mem: %r", _exc)
+        _log.debug("Detalhe da falha em _load_ceo_mem", exc_info=True)
         return []
 
 
@@ -2979,7 +3043,9 @@ def _load_ceo_hist() -> list[dict]:
     try:
         d = json.loads(CEO_HIST_FILE.read_text(encoding="utf-8"))
         return d if isinstance(d, list) else []
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em _load_ceo_hist: %r", _exc)
+        _log.debug("Detalhe da falha em _load_ceo_hist", exc_info=True)
         return []
 
 
@@ -3021,7 +3087,9 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
     try:
         brain_ctx = await asyncio.to_thread(ceo_brain.build_ceo_brain_context, jobs_db_path=JOBS_DB_PATH)
         brain_block = brain_ctx.get("prompt_block") or ""
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em ceo_executive_chat: %r", _exc)
+        _log.debug("Detalhe da falha em ceo_executive_chat", exc_info=True)
         brain_block = ""
     brain_section = f"\n\n{brain_block}\n" if brain_block else "\n"
     sys_prompt = (
@@ -3141,6 +3209,8 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
             _append_ceo_hist("assistant", rep_txt, disp)
             return {"ok": True, "reply": rep_txt, "dispatch": disp, "decision_card": dcard, "model": used_m}
         except Exception as exc:
+            _log.warning("Falha tratada em ceo_executive_chat: %r", exc)
+            _log.debug("Detalhe da falha em ceo_executive_chat", exc_info=True)
             return {"ok": False, "reply": f"Falha temporária no motor do CEO: {exc}", "dispatch": None}
     try:
         from openai import OpenAI
@@ -3170,6 +3240,8 @@ async def ceo_executive_chat(request: Request, user_id: str = Depends(get_curren
         _append_ceo_hist("assistant", rep_txt, disp)
         return {"ok": True, "reply": rep_txt, "dispatch": disp, "decision_card": dcard}
     except Exception as exc:
+        _log.warning("Falha tratada em ceo_executive_chat: %r", exc)
+        _log.debug("Detalhe da falha em ceo_executive_chat", exc_info=True)
         return {"ok": False, "reply": f"Falha temporária no CEO Executivo: {exc}", "dispatch": None}
 
 
@@ -3178,7 +3250,9 @@ def _ceo_apply_qa_guard(text: str) -> str:
         from app import ceo_brain
         qa = ceo_brain.collect_observability_and_qa(jobs_db_path=JOBS_DB_PATH)["qa_by_project"]
         return ceo_brain.qa_guard_reply(text, qa)
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em _ceo_apply_qa_guard: %r", _exc)
+        _log.debug("Detalhe da falha em _ceo_apply_qa_guard", exc_info=True)
         return text
 
 
@@ -3255,11 +3329,15 @@ async def agent_direct_chat(request: Request, user_id: str = Depends(get_current
                         "project": str(cand.get("project") or "Assessor-Studio").strip(),
                         "prompt": str(cand.get("prompt") or "").strip(),
                     }
-            except Exception:
+            except Exception as _exc:
+                _log.warning("Falha tratada em agent_direct_chat: %r", _exc)
+                _log.debug("Detalhe da falha em agent_direct_chat", exc_info=True)
                 escalate = None
             rep_txt = rep_txt[:m_esc.start()].strip()
         return {"ok": True, "reply": rep_txt, "escalate": escalate, "model": used_m}
     except Exception as exc:
+        _log.warning("Falha tratada em agent_direct_chat: %r", exc)
+        _log.debug("Detalhe da falha em agent_direct_chat", exc_info=True)
         return {"ok": False, "reply": f"Falha temporária no chat de {ag_name}: {exc}", "escalate": None}
 
 

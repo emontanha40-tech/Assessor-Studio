@@ -150,7 +150,9 @@ def collect_projects_memory(workspace_root: Path | None = None) -> list[dict[str
             raw = chosen_file.read_text(encoding="utf-8", errors="ignore")[:3000]
             resumo = _compact_markdown(raw, max_chars=220) or "Status vazio."
             items.append({"projeto": label, "fonte": chosen_file.name, "resumo": resumo})
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em collect_projects_memory: %r", _exc)
+            _log.debug("Detalhe da falha em collect_projects_memory", exc_info=True)
             items.append({"projeto": label, "fonte": "erro", "resumo": "Não foi possível ler o status atual."})
     return items
 
@@ -174,7 +176,9 @@ def _check_systemd_unit(unit: str, user_scope: bool = False) -> str:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=1.5, env=env)
         state = (proc.stdout or proc.stderr or "").strip().splitlines()
         return state[0].strip() if state else ("active" if proc.returncode == 0 else "inactive")
-    except Exception:
+    except Exception as _exc:
+        _log.debug("Falha tratada em _check_systemd_unit: %r", _exc)
+        _log.debug("Detalhe da falha em _check_systemd_unit", exc_info=True)
         return "indisponivel"
 
 
@@ -235,7 +239,9 @@ def _evaluate_job_qa(status: str, step_label: str, result_json: str | None, erro
             parsed = json.loads(result_json)
             if isinstance(parsed, dict):
                 reply_txt = str(parsed.get("reply") or "")
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em _evaluate_job_qa: %r", _exc)
+            _log.debug("Detalhe da falha em _evaluate_job_qa", exc_info=True)
             reply_txt = str(result_json)
     combined = f"{step_label or ''} {reply_txt}".lower()
     if any(m in combined for m in _QA_FAIL_MARKERS):
@@ -252,7 +258,9 @@ def collect_observability_and_qa(jobs_db_path: Path | None = None) -> dict[str, 
         mcp_tools = mcp_observability.listar_ferramentas()
         mcp_count = len(mcp_tools)
         mcp_ok = mcp_count > 0
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em collect_observability_and_qa: %r", _exc)
+        _log.debug("Detalhe da falha em collect_observability_and_qa", exc_info=True)
         mcp_count = 0
         mcp_ok = False
 

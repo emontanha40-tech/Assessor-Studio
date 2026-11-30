@@ -6,6 +6,9 @@
 """
 from __future__ import annotations
 
+from app.logging_setup import get_logger
+_log = get_logger(__name__)
+
 from app.config import STUDIO_ROOT
 
 import html
@@ -125,7 +128,9 @@ def agendar_disparo(data: dict[str, Any]) -> dict[str, Any]:
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 enviado_webhook = 200 <= r.status < 300
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em agendar_disparo: %r", _exc)
+            _log.debug("Detalhe da falha em agendar_disparo", exc_info=True)
             enviado_webhook = False
 
     entry = {

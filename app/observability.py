@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from app.logging_setup import get_logger
+_log = get_logger(__name__)
+
 import socket
 import time
 import urllib.error
@@ -70,7 +73,9 @@ def _is_app_online(cfg: dict[str, Any]) -> bool:
     try:
         with socket.create_connection((host, port), timeout=0.25):
             return True
-    except Exception:
+    except Exception as _exc:
+        _log.debug("Falha tratada em _is_app_online: %r", _exc)
+        _log.debug("Detalhe da falha em _is_app_online", exc_info=True)
         return False
 
 
@@ -90,7 +95,9 @@ def _smoke_test_http(project: str) -> tuple[bool, str]:
                 code = getattr(resp, "status", 200)
                 if 200 <= code < 400:
                     return True, f"HTTP {code} OK"
-        except Exception:
+        except Exception as _exc:
+            _log.debug("Falha tratada em _smoke_test_http: %r", _exc)
+            _log.debug("Detalhe da falha em _smoke_test_http", exc_info=True)
             time.sleep(0.8)
     return False, "sem resposta HTTP após reinício"
 
@@ -146,6 +153,8 @@ def check_project_health(project: str, cfg: dict[str, Any], timeout: float = 1.5
                     "latency_ms": latency_ms,
                 }
         except Exception as exc:
+            _log.debug("Falha tratada em check_project_health: %r", exc)
+            _log.debug("Detalhe da falha em check_project_health", exc_info=True)
             last_err = str(exc)[:120]
             if not _is_app_online(cfg):
                 break

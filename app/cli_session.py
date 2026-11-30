@@ -1,0 +1,317 @@
+"""Etapa 1 da "dinâmica de conversa": sessão contínua, estilo e progresso real.
+
+Roda o Claude Code CLI em modo conversa:
+- **Memória:** guarda o `session_id` por usuário + projeto + pasta e retoma (`--resume`) na mensagem seguinte.
+- **Estilo:** envia o estilo de conversa (`ESTILO`) como instrução de sistema.
+- **Progresso real:** lê o fluxo `stream-json` e avisa cada passo ("Lendo arquivo X", "Editando Y"...).
+
+Desligado por padrão: ative com `STUDIO_SESSION_MODE=1`. Se algo falhar (CLI ausente, sem login,
+cota), o chamador usa o caminho antigo. O módulo não depende do FastAPI (fácil de testar).
+"""
+
+from __future__ import annotations
+
+import contextvars
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from app.config import STUDIO_ROOT
+from app.logging_setup import get_logger, redact
+
+_log = get_logger(__name__)
+
+DEFAULT_DB = STUDIO_ROOT / "data" / "jobs.db"
+SESSION_TTL_H = float(os.getenv("STUDIO_SESSION_TTL_H", "24"))
+SESSION_MAX_TURNS = int(os.getenv("STUDIO_SESSION_MAX_TURNS", "60"))
+PROGRESS_MIN_GAP_S = 1.5
+
+ESTILO = (
+    "ESTILO DE CONVERSA (obrigatório):\n"
+    "- Escreva sempre em português do Brasil, simples e direto, para quem não é programador. Evite jargão.\n"
+    "- Antes de agir, diga em uma frase curta o que vai fazer; ao terminar cada etapa, diga o que fez.\n"
+    "- Trabalhe em fatias pequenas e confira cada uma (sintaxe, testes) antes de seguir.\n"
+    "- Relate com honestidade: se um teste falhou, diga com o resultado real; se algo não foi verificado, diga.\n"
+    "- Nunca esconda erro nem diga 'pronto' sem ter conferido.\n"
+    "- Peça confirmação ao pastor ANTES de ações com efeito fora da pasta do projeto: enviar ao GitHub, juntar "
+    "Pull Request, publicar/reiniciar em produção, apagar dados, enviar mensagens a terceiros. "
+    "Pare e pergunte; a resposta dele chegará na próxima mensagem.\n"
+    "- Nunca mostre senhas, tokens ou chaves.\n"
+    "- Ao final, resuma em poucas linhas: o que mudou, como foi conferido e o próximo passo."
+)
+
+# Contexto da requisição atual (copiado automaticamente para as threads do asyncio.to_thread)
+SESSION_OWNER: contextvars.ContextVar[tuple[str, str] | None] = contextvars.ContextVar("studio_session_owner", default=None)
+PROGRESS_CB: contextvars.ContextVar[Callable[[str], None] | None] = contextvars.ContextVar("studio_progress_cb", default=None)
+
+
+def enabled() -> bool:
+    return os.getenv("STUDIO_SESSION_MODE") == "1"
+
+
+def wants(provider: str, tier: str | None) -> bool:
+    """Só usa o caminho de sessão quando a escolha efetiva é o Claude."""
+    pref = (provider or "auto").strip().lower()
+    return pref == "claude" or (pref == "auto" and tier == "claude")
+
+
+# ---------- armazenamento da sessão ----------
+
+_SCHEMA = (
+    "CREATE TABLE IF NOT EXISTS cli_sessions ("
+    "key TEXT PRIMARY KEY, session_id TEXT NOT NULL, updated_at REAL NOT NULL, turns INTEGER NOT NULL DEFAULT 0)"
+)
+
+
+class SessionStore:
+    def __init__(self, db_path: Path | None = None) -> None:
+        self.db_path = Path(db_path or DEFAULT_DB)
+
+    def _conn(self) -> sqlite3.Connection:
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(self.db_path), timeout=5)
+        conn.execute(_SCHEMA)
+        return conn
+
+    @staticmethod
+    def make_key(user_id: str, project: str, cwd: str | Path) -> str:
+        h = hashlib.sha256(str(cwd).encode("utf-8")).hexdigest()[:10]
+        return f"{user_id}|{project or '_geral'}|{h}"
+
+    def get(self, key: str, now: float | None = None) -> str | None:
+        t = now if now is not None else time.time()
+        with self._conn() as conn:
+            row = conn.execute("SELECT session_id, updated_at, turns FROM cli_sessions WHERE key=?", (key,)).fetchone()
+            if row is None:
+                return None
+            if t - row[1] > SESSION_TTL_H * 3600 or row[2] >= SESSION_MAX_TURNS:
+                conn.execute("DELETE FROM cli_sessions WHERE key=?", (key,))
+                return None
+            return row[0]
+
+    def save(self, key: str, session_id: str, now: float | None = None) -> None:
+        t = now if now is not None else time.time()
+        with self._conn() as conn:
+            row = conn.execute("SELECT session_id, turns FROM cli_sessions WHERE key=?", (key,)).fetchone()
+            turns = (row[1] + 1) if row and row[0] == session_id else 1
+            conn.execute(
+                "INSERT INTO cli_sessions (key, session_id, updated_at, turns) VALUES (?,?,?,?) "
+                "ON CONFLICT(key) DO UPDATE SET session_id=excluded.session_id, updated_at=excluded.updated_at, turns=excluded.turns",
+                (key, session_id, t, turns),
+            )
+
+    def forget(self, key: str) -> None:
+        with self._conn() as conn:
+            conn.execute("DELETE FROM cli_sessions WHERE key=?", (key,))
+
+    def forget_project(self, user_id: str, project: str) -> int:
+        """Esquece todas as sessões de um usuário/projeto (botão 'Limpar contexto')."""
+        with self._conn() as conn:
+            return conn.execute("DELETE FROM cli_sessions WHERE key LIKE ?", (f"{user_id}|{project or '_geral'}|%",)).rowcount
+
+
+# ---------- tradução do progresso ----------
+
+def _short(path: Any) -> str:
+    p = str(path or "")
+    return p if len(p) <= 48 else "…" + p[-47:]
+
+
+def describe_event(ev: dict[str, Any]) -> list[str]:
+    """Frases curtas, em português, para o que o agente está fazendo (a partir de um evento do stream-json)."""
+    out: list[str] = []
+    if ev.get("type") != "assistant":
+        return out
+    for block in (ev.get("message") or {}).get("content") or []:
+        if not isinstance(block, dict):
+            continue
+        if block.get("type") == "text":
+            first = (block.get("text") or "").strip().splitlines()
+            if first and first[0].strip():
+                out.append("💬 " + redact(first[0].strip())[:90])
+        elif block.get("type") == "tool_use":
+            name, inp = block.get("name", ""), block.get("input") or {}
+            f = _short(inp.get("file_path") or inp.get("path") or inp.get("notebook_path"))
+            if name == "Read":
+                out.append(f"Lendo {f}")
+            elif name in ("Edit", "MultiEdit", "NotebookEdit"):
+                out.append(f"Editando {f}")
+            elif name == "Write":
+                out.append(f"Criando {f}")
+            elif name == "Bash":
+                cmd = redact(str(inp.get("command") or "")).strip()
+                out.append(("Rodando: " + cmd.splitlines()[0][:60]) if cmd else "Rodando um comando")
+            elif name in ("Grep", "Glob", "LS"):
+                out.append("Procurando no projeto")
+            elif name in ("WebSearch", "WebFetch"):
+                out.append("Pesquisando na internet")
+            elif name in ("Task", "Agent"):
+                out.append("Chamando um ajudante")
+            elif name == "TodoWrite":
+                out.append("Organizando as tarefas")
+            elif name:
+                out.append(f"Usando {name}")
+    return out
+
+
+# ---------- execução ----------
+
+@dataclass
+class SessionResult:
+    ok: bool
+    text: str = ""
+    error_type: str = ""  # not_installed | auth | quota | timeout | error
+    error_detail: str = ""
+    session_id: str = ""
+    duration_s: float = 0.0
+    cost_usd: float | None = None
+    resumed: bool = False
+
+
+def _binary() -> str | None:
+    forced = os.getenv("STUDIO_CLAUDE_BIN", "").strip()
+    if forced:
+        return forced if Path(forced).exists() else None
+    try:
+        from assessor import provedores
+
+        return provedores._resolver_binario("claude")
+    except Exception:
+        _log.warning("Não foi possível localizar o CLI do Claude", exc_info=True)
+        return None
+
+
+def _classify(text: str) -> str:
+    low = text.lower()
+    if any(k in low for k in ("login", "auth", "unauthenticated", "sign in", "credential")):
+        return "auth"
+    if any(k in low for k in ("quota", "rate limit", "usage limit", "429", "overloaded")):
+        return "quota"
+    return "error"
+
+
+def _run_once(binary: str, prompt: str, cwd: Path, resume_id: str | None, timeout: int,
+              progress: Callable[[str], None] | None) -> SessionResult:
+    cmd = [binary, "--dangerously-skip-permissions", "-p", "--output-format", "stream-json", "--verbose",
+           "--append-system-prompt", ESTILO]
+    if resume_id:
+        cmd += ["--resume", resume_id]
+    env = os.environ.copy()
+    env.pop("ANTHROPIC_API_KEY", None)  # usa o login da assinatura, como o caminho antigo
+    t0 = time.time()
+    try:
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, cwd=str(cwd), env=env, bufsize=1)
+    except OSError as exc:
+        return SessionResult(False, error_type="not_installed", error_detail=str(exc)[:200])
+
+    timed_out = threading.Event()
+
+    def _kill() -> None:
+        timed_out.set()
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+    timer = threading.Timer(timeout, _kill)
+    timer.start()
+    result_ev: dict[str, Any] | None = None
+    session_id = resume_id or ""
+    texts: list[str] = []
+    noise: list[str] = []
+    last_emit, last_label = 0.0, ""
+    try:
+        try:
+            proc.stdin.write(prompt)
+            proc.stdin.close()
+        except (OSError, ValueError):
+            pass
+        for raw in proc.stdout:  # type: ignore[union-attr]
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                noise.append(line[:200])
+                continue
+            if not isinstance(ev, dict):
+                continue
+            session_id = ev.get("session_id") or session_id
+            if ev.get("type") == "result":
+                result_ev = ev
+            elif ev.get("type") == "assistant":
+                for block in (ev.get("message") or {}).get("content") or []:
+                    if isinstance(block, dict) and block.get("type") == "text" and block.get("text"):
+                        texts.append(block["text"])
+                if progress:
+                    for label in describe_event(ev):
+                        now = time.time()
+                        if label != last_label and now - last_emit >= PROGRESS_MIN_GAP_S:
+                            try:
+                                progress(label)
+                            except Exception:
+                                _log.warning("Falha ao enviar progresso", exc_info=True)
+                            last_emit, last_label = now, label
+        proc.wait()
+    finally:
+        timer.cancel()
+        try:
+            proc.stdout.close()  # type: ignore[union-attr]
+        except (OSError, ValueError):
+            pass  # já estava fechada: nada a fazer
+    dur = round(time.time() - t0, 2)
+    if timed_out.is_set():
+        return SessionResult(False, error_type="timeout", error_detail=f"Timeout após {timeout}s", session_id=session_id, duration_s=dur)
+    text = ""
+    is_error = proc.returncode != 0
+    if result_ev is not None:
+        text = str(result_ev.get("result") or "").strip()
+        is_error = is_error or bool(result_ev.get("is_error"))
+    if not text:
+        text = "\n".join(texts).strip()
+    if is_error or not text:
+        detail = (text or " ".join(noise) or f"código de saída {proc.returncode}")[:240]
+        return SessionResult(False, error_type=_classify(detail), error_detail=redact(detail), session_id=session_id, duration_s=dur)
+    cost = result_ev.get("total_cost_usd") if result_ev else None
+    return SessionResult(True, text=text, session_id=session_id, duration_s=dur,
+                         cost_usd=cost if isinstance(cost, (int, float)) else None, resumed=bool(resume_id))
+
+
+def run(prompt: str, cwd: Path, user_id: str, project: str, timeout: int,
+        progress: Callable[[str], None] | None = None, store: SessionStore | None = None) -> SessionResult:
+    """Executa o pedido em sessão contínua. Se a retomada falhar, tenta de novo uma vez com sessão nova."""
+    binary = _binary()
+    if not binary:
+        return SessionResult(False, error_type="not_installed", error_detail="CLI do Claude não encontrado")
+    st = store or SessionStore()
+    key = st.make_key(user_id, project, cwd)
+    try:
+        resume = st.get(key)
+    except sqlite3.Error:
+        _log.warning("Banco de sessões indisponível; seguindo sem memória.", exc_info=True)
+        resume = None
+    res = _run_once(binary, prompt, Path(cwd), resume, timeout, progress)
+    if not res.ok and resume and res.error_type in ("error",):
+        _log.warning("Retomada da sessão falhou (%s); recomeçando com sessão nova.", res.error_detail[:120])
+        try:
+            st.forget(key)
+        except sqlite3.Error:
+            pass
+        res = _run_once(binary, prompt, Path(cwd), None, timeout, progress)
+    if res.ok and res.session_id:
+        try:
+            st.save(key, res.session_id)
+        except sqlite3.Error:
+            _log.warning("Não foi possível salvar a sessão.", exc_info=True)
+    _log.info("Sessão CLI: ok=%s retomada=%s duração=%.1fs custo=%s erro=%s", res.ok, res.resumed, res.duration_s, res.cost_usd, res.error_type or "-")
+    return res

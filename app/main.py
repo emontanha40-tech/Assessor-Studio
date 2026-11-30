@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.config import ASSESSOR_ROOT, PROJECTS_ROOT, PROJECTS_ROOT_ESPOSA
-from app import evolution, security
+from app import cli_session, evolution, security
 from app.routes_evolution import create_evolution_router
 from app.logging_setup import get_logger
 _log = get_logger(__name__)
@@ -679,6 +679,10 @@ async def clear_history(req: ClearReq, user_id: str = Depends(get_current_user))
         cp_msg = await asyncio.to_thread(_auto_checkpoint, USERS[user_id]["workspace"] / req.project, req.project)
     fp = _history_file(user_id, req.project)
     fp.unlink(missing_ok=True)
+    try:
+        await asyncio.to_thread(cli_session.SessionStore(JOBS_DB_PATH).forget_project, user_id, req.project)
+    except Exception as _exc:
+        _log.warning("Falha tratada em clear_history (sessões): %r", _exc)
     await hub.reset_all(user_id)
     await hub.emit_context_action(user_id, req.project, "clear", {"checkpoint": cp_msg})
     return {"ok": True, "project": req.project, "checkpoint": cp_msg}
@@ -1009,6 +1013,33 @@ def _is_quota_error(text: str) -> bool:
     return provedores.is_quota_error(text)
 
 
+def _make_progress_cb(user_id: str, job_id: str, loop: asyncio.AbstractEventLoop):
+    """Entrega o passo atual do agente à tela (chamado de dentro de uma thread)."""
+
+    def _cb(label: str) -> None:
+        asyncio.run_coroutine_threadsafe(hub.emit_step(user_id, job_id, "Programador", label, "working"), loop)
+
+    return _cb
+
+
+def _try_session_run(prompt: str, cwd: Path, timeout: int) -> tuple[str, str] | None:
+    """Conversa contínua com o Claude (memória, estilo e progresso real). None = usar o caminho antigo."""
+    owner = cli_session.SESSION_OWNER.get()
+    if not owner or provedores.motor_llm.em_cooldown("claude"):
+        return None
+    res = cli_session.run(prompt, cwd, owner[0], owner[1], timeout, cli_session.PROGRESS_CB.get())
+    if res.ok:
+        provedores.motor_llm.registrar_sucesso("claude")
+        return res.text, "claude-sessao"
+    if res.error_type == "timeout":
+        # não repete: a tarefa pode ter alterado arquivos antes de estourar o tempo
+        return f"Não consegui concluir a tempo ({res.error_detail}).", "erro"
+    if res.error_type in ("quota", "auth"):
+        provedores.motor_llm.registrar_falha("claude", res.error_type, res.error_detail)
+    _log.warning("Sessão contínua falhou (%s: %s); usando o caminho antigo.", res.error_type, res.error_detail[:120])
+    return None
+
+
 def _run_llm_sync(
     prompt: str,
     cwd: Path,
@@ -1023,6 +1054,10 @@ def _run_llm_sync(
     dyn_timeout = int(os.environ.get("STUDIO_LLM_TIMEOUT_LONG", "300")) if (len(prompt) > 1200 or mode == "work") else int(os.environ.get("STUDIO_LLM_TIMEOUT", "180"))
     if "MODO NOTURNO" in prompt.upper():
         dyn_timeout = max(dyn_timeout, int(os.environ.get("STUDIO_LLM_TIMEOUT_NIGHT", "900")))
+    if cli_session.enabled() and cli_session.wants(pref, tier) and cli_session.SESSION_OWNER.get():
+        sess = _try_session_run(prompt, cwd, dyn_timeout)
+        if sess is not None:
+            return sess
     res = provedores.motor_llm.executar_roteado(
         prompt=prompt,
         tier=tier,
@@ -1109,6 +1144,9 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     if not proj_dir.exists():
         proj_dir = ws_root
         detected_proj = ""
+
+    cli_session.SESSION_OWNER.set((user_id, detected_proj))
+    cli_session.PROGRESS_CB.set(_make_progress_cb(user_id, job_id, asyncio.get_running_loop()))
 
     # 1. Guardião pré-cheque (0 tokens)
     ver_pre = guardiao.verificar_pedido(texto)

@@ -8,6 +8,9 @@ Compõe o Hub MCP base (`assessor.mcp_hub`) com ferramentas seguras de observabi
 
 from __future__ import annotations
 
+from app.logging_setup import get_logger
+_log = get_logger(__name__)
+
 from app.config import ASSESSOR_ROOT
 
 import json
@@ -116,7 +119,9 @@ def _tool_docker_containers_status(params: dict[str, Any]) -> dict[str, Any]:
             continue
         try:
             row = json.loads(line)
-        except Exception:
+        except Exception as _exc:
+            _log.warning("Falha tratada em _tool_docker_containers_status: %r", _exc)
+            _log.debug("Detalhe da falha em _tool_docker_containers_status", exc_info=True)
             continue
         name = str(row.get("Names") or "")
         # Preserva isolamento do pastoreio.app.br (não inspeciona nem expõe)
@@ -228,6 +233,8 @@ def executar_ferramenta(nome: str, params: dict[str, Any] | None = None) -> dict
         try:
             return fn(params or {})
         except Exception as exc:
+            _log.warning("Falha tratada em executar_ferramenta: %r", exc)
+            _log.debug("Detalhe da falha em executar_ferramenta", exc_info=True)
             return {"ok": False, "erro": _redact_secrets(str(exc))[:200]}
     return mcp_hub.executar_ferramenta(nome, params)
 

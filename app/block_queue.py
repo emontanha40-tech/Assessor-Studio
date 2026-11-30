@@ -6,6 +6,9 @@ evitando timeouts de 150-300s e desperdício de cota.
 """
 from __future__ import annotations
 
+from app.logging_setup import get_logger
+_log = get_logger(__name__)
+
 import json
 import os
 import re
@@ -117,5 +120,7 @@ def split_freeform_with_architect(texto: str, max_blocks: int = 4) -> list[dict[
                 "prompt": f"[EXECUÇÃO EM FILA — BLOCO {i + 1}/{total}: {title}]\n{b_prompt}",
             })
         return out if len(out) >= 2 else []
-    except Exception:
+    except Exception as _exc:
+        _log.warning("Falha tratada em split_freeform_with_architect: %r", _exc)
+        _log.debug("Detalhe da falha em split_freeform_with_architect", exc_info=True)
         return []

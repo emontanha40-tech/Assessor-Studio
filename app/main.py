@@ -1363,8 +1363,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     exec_cwd = ws_root
     if usar_worktree and detected_proj and proj_dir.is_dir():
         try:
-            await hub.emit(user_id, "guardiao", "working", f"Isolando {detected_proj} em git worktree...")
-            await hub.emit_step(user_id, job_id, "Sandbox", f"Criando worktree isolado de {detected_proj}...", "working")
+            await hub.emit(user_id, "guardiao", "working", f"Preparando uma cópia isolada de {detected_proj}...")
+            await hub.emit_step(user_id, job_id, "Ambiente isolado", f"Criando cópia isolada de {detected_proj}...", "working")
             wt_dir = await asyncio.to_thread(sandbox.criar_worktree, proj_dir)
             exec_cwd = wt_dir
             prompt_senior = (
@@ -1373,7 +1373,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 f"Trabalhe e edite os arquivos exclusivamente no worktree isolado: {wt_dir}\n"
                 f"Após concluir, o sistema rodará testes e revisão Multi-IA em paralelo antes de aplicar no projeto principal."
             )
-            await hub.emit_step(user_id, job_id, "Sandbox", "Worktree isolado pronto", "done")
+            await hub.emit_step(user_id, job_id, "Ambiente isolado", "Cópia isolada pronta", "done")
         except Exception as _exc:
             _log.warning("Falha tratada em _process_chat_pipeline: %r", _exc)
             _log.debug("Detalhe da falha em _process_chat_pipeline", exc_info=True)
@@ -1504,8 +1504,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Execução concluída ({used_model}, {dur}s)", "done")
 
         # 5. Sandbox Worktree + Revisão Multi-IA em paralelo OU Guardião Pós-Edição direto
-        await hub.emit(user_id, "guardiao", "working", "Auditando sintaxe, testes e revisão Multi-IA...")
-        await hub.emit_step(user_id, job_id, "Guardião QA", "Validando sintaxe e revisão Multi-IA...", "working")
+        await hub.emit(user_id, "guardiao", "working", "Conferindo sintaxe, testes e a revisão cruzada das IAs...")
+        await hub.emit_step(user_id, job_id, "Guardião QA", "Conferindo sintaxe e a revisão cruzada das IAs...", "working")
         if wt_dir is not None and mode not in ("planejar", "orientar"):
             rev_wt = await asyncio.to_thread(sandbox.revisar_diff_paralelo, proj_dir, wt_dir, "auto", used_model)
             # Modo Turbo: máximo 1 ciclo de auto-correção para evitar cascata de 7+ min
@@ -1515,8 +1515,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 heal_try += 1
                 diag_t = (rev_wt.get("testes") or {}).get("saida", "")[-400:]
                 diag_r = (rev_wt.get("revisao") or {}).get("resumo", "")[:400]
-                await hub.emit(user_id, "programador", "working", f"Auto-correção em worktree {heal_try}/{max_heal}...")
-                await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Auto-correção em worktree {heal_try}/{max_heal}...", "working")
+                await hub.emit(user_id, "programador", "working", f"Autocorreção na cópia isolada {heal_try}/{max_heal}...")
+                await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Autocorreção na cópia isolada {heal_try}/{max_heal}...", "working")
                 fix_prompt = (
                     f"{prompt_senior}\n\n"
                     f"[AUTO-CORREÇÃO EM SANDBOX WORKTREE — TENTATIVA {heal_try}/{max_heal}]\n"
@@ -1526,7 +1526,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 )
                 reply, used_model = await asyncio.to_thread(_invoke_llm_sync, fix_prompt, wt_dir, provider, mode, camada)
                 rev_wt = await asyncio.to_thread(sandbox.revisar_diff_paralelo, proj_dir, wt_dir, "auto", used_model)
-                await hub.emit(user_id, "programador", "done", f"Correção em worktree {heal_try}/{max_heal} concluída")
+                await hub.emit(user_id, "programador", "done", f"Correção na cópia isolada {heal_try}/{max_heal} concluída")
 
             app_wt: dict[str, Any] = {}
             if rev_wt.get("diff_bytes", 0) > 0:
@@ -1534,14 +1534,14 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                     mid = job_id or f"studio-{int(time.time())}"
                     app_wt = await asyncio.to_thread(sandbox.aplicar_worktree, wt_dir, proj_dir, mid)
                     worktree_note = sandbox.resumo_revisao_worktree(rev_wt, app_wt)
-                    await hub.emit(user_id, "guardiao", "done", f"Worktree aprovado por {rev_wt.get('revisor')} e aplicado")
-                    await hub.emit_step(user_id, job_id, "Guardião QA", "Worktree aprovado e aplicado com backup", "done")
+                    await hub.emit(user_id, "guardiao", "done", f"Cópia isolada aprovada por {rev_wt.get('revisor')} e aplicada")
+                    await hub.emit_step(user_id, job_id, "Guardião QA", "Cópia isolada aprovada e aplicada, com cópia de segurança", "done")
                 else:
                     worktree_note = sandbox.resumo_revisao_worktree(rev_wt)
-                    await hub.emit(user_id, "guardiao", "alert", "Merge bloqueado pelo Sandbox/Multi-IA")
-                    await hub.emit_step(user_id, job_id, "Guardião QA", "Merge bloqueado — projeto preservado", "alert")
+                    await hub.emit(user_id, "guardiao", "alert", "Junção bloqueada pela verificação de segurança")
+                    await hub.emit_step(user_id, job_id, "Guardião QA", "Junção bloqueada — projeto preservado", "alert")
             else:
-                await hub.emit(user_id, "guardiao", "done", "Worktree sem alterações pendentes")
+                await hub.emit(user_id, "guardiao", "done", "Cópia isolada sem alterações pendentes")
                 await hub.emit_step(user_id, job_id, "Guardião QA", "Validado sem erros", "done")
             worktree_meta = {
                 "usado": True,
@@ -1552,15 +1552,15 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 "bloqueados": len(app_wt.get("bloqueados") or []),
             }
         elif mode in ("planejar", "orientar"):
-            await hub.emit(user_id, "guardiao", "done", "Orientação/Plano seguro OK")
+            await hub.emit(user_id, "guardiao", "done", "Orientação e plano conferidos")
             await hub.emit_step(user_id, job_id, "Guardião QA", "Revisão segura aprovada", "done")
         elif detected_proj and proj_dir.is_dir():
             val = guardiao.validar_projeto_pos_edicao(proj_dir, auto_rollback=True)
             if not val.get("ok"):
                 rb = ", ".join(val.get("rolled_back") or []) or "nenhum"
                 alerta_guardiao = f"\n\n• **Guardião QA:** Erro de sintaxe revertido automaticamente ({rb})."
-                await hub.emit(user_id, "guardiao", "alert", f"Rollback em {rb}!")
-                await hub.emit_step(user_id, job_id, "Guardião QA", f"Rollback preventivo em {rb}", "alert")
+                await hub.emit(user_id, "guardiao", "alert", f"Alteração desfeita em {rb} para proteger o projeto!")
+                await hub.emit_step(user_id, job_id, "Guardião QA", f"Alteração desfeita por segurança em {rb}", "alert")
             else:
                 max_heal = 3 if mode == "work" else 1
                 qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
@@ -1579,10 +1579,10 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                     qa_badge = await asyncio.to_thread(_run_independent_qa, proj_dir)
                     await hub.emit(user_id, "programador", "done", f"Auto-correção {heal_try}/{max_heal} concluída")
                     await hub.emit_step(user_id, job_id, "Engenheiro Sênior", f"Correção {heal_try}/{max_heal} aplicada", "done")
-                await hub.emit(user_id, "guardiao", "done", "Sintaxe e QA OK")
+                await hub.emit(user_id, "guardiao", "done", "Sintaxe e testes conferidos")
                 await hub.emit_step(user_id, job_id, "Guardião QA", "Validado sem erros", "done")
         else:
-            await hub.emit(user_id, "guardiao", "done", "Verificação OK")
+            await hub.emit(user_id, "guardiao", "done", "Verificação concluída")
             await hub.emit_step(user_id, job_id, "Guardião QA", "Validado sem erros", "done")
     finally:
         if wt_dir is not None:
@@ -1627,15 +1627,15 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     action, reason = _evaluate_context_hygiene(user_id, detected_proj, texto, final_reply, mode)
 
     if action == "clear":
-        await hub.emit(user_id, "mentalista", "working", f"Fim de etapa detectado ({reason}): salvando checkpoint (histórico preservado)...")
-        await hub.emit_step(user_id, job_id, "Mentalista", f"Salvando checkpoint ({reason})...", "working")
+        await hub.emit(user_id, "mentalista", "working", f"Fim de etapa detectado ({reason}): criando ponto de salvamento (histórico preservado)...")
+        await hub.emit_step(user_id, job_id, "Mentalista", f"Criando ponto de salvamento ({reason})...", "working")
         cp_note = await asyncio.to_thread(_auto_checkpoint, proj_dir, detected_proj) if detected_proj else ""
         # NÃO apagar o arquivo de histórico visível do Chat de Programação — manter todas as tarefas visíveis para acompanhamento
         extra = f" {cp_note}" if cp_note else ""
-        final_reply += f"\n\n🧹 **Higiene Automática (Mentalista):** Checkpoint salvo após fim de etapa (histórico preservado no chat).{extra}"
+        final_reply += f"\n\n🧹 **Higiene Automática (Mentalista):** Ponto de salvamento criado após o fim da etapa (histórico preservado no chat).{extra}"
         _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
-        await hub.emit(user_id, "mentalista", "done", "Checkpoint salvo e histórico preservado ✅")
-        await hub.emit_step(user_id, job_id, "Mentalista", "Checkpoint salvo (histórico preservado)", "done")
+        await hub.emit(user_id, "mentalista", "done", "Ponto de salvamento criado e histórico preservado ✅")
+        await hub.emit_step(user_id, job_id, "Mentalista", "Ponto de salvamento criado (histórico preservado)", "done")
         await hub.emit_context_action(user_id, detected_proj, "compact", {"reason": reason, "checkpoint": cp_note})
     elif action == "compact":
         await hub.emit(user_id, "mentalista", "working", f"Contexto acumulado ({reason}): compactando histórico...")

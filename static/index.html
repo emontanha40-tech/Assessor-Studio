@@ -3714,7 +3714,7 @@
     function startJobPolling(jobId) {
       activeJobId = jobId;
       stopJobPolling();
-      jobPollTimer = setInterval(checkActiveJob, 4000);
+      jobPollTimer = setInterval(checkActiveJob, 1500);
     }
 
     document.addEventListener('visibilitychange', () => {

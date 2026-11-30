@@ -169,7 +169,8 @@ class TestDescricoes(unittest.TestCase):
         self.assertEqual(d(self.ev("WebSearch", {})), ["Pesquisando na internet"])
         self.assertEqual(d(self.ev("Task", {})), ["Chamando um ajudante"])
         self.assertEqual(d(self.ev("Bash", {"command": "   "})), ["Rodando um comando"])
-        self.assertEqual(d(self.ev("Coisa", {})), ["Usando Coisa"])
+        self.assertEqual(d(self.ev("Coisa", {})), ["Usando uma ferramenta"])
+        self.assertEqual(d(self.ev("mcp__x__y", {})), ["Consultando uma ferramenta externa"])
         self.assertEqual(d({"type": "user"}), [])
 
     def test_caminho_longo_e_encurtado(self):

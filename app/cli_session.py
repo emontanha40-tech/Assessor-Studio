@@ -32,7 +32,7 @@ _log = get_logger(__name__)
 DEFAULT_DB = STUDIO_ROOT / "data" / "jobs.db"
 SESSION_TTL_H = float(os.getenv("STUDIO_SESSION_TTL_H", "24"))
 SESSION_MAX_TURNS = int(os.getenv("STUDIO_SESSION_MAX_TURNS", "60"))
-PROGRESS_MIN_GAP_S = 1.5
+PROGRESS_MIN_GAP_S = 0.5   # mesma cadência de resposta do chat: avisa logo que algo acontece
 
 ESTILO = (
     "ESTILO DE CONVERSA (obrigatório):\n"
@@ -125,6 +125,20 @@ def _short(path: Any) -> str:
     return p if len(p) <= 48 else "…" + p[-47:]
 
 
+_EN = {"the", "and", "let", "i'll", "i", "will", "to", "this", "that", "now", "with", "for", "is", "are", "first", "next", "going", "need", "let's"}
+_PT = {"o", "a", "os", "as", "de", "do", "da", "que", "para", "vou", "uma", "um", "em", "com", "não", "agora", "primeiro", "depois", "preciso", "e", "no", "na", "se", "foi", "está"}
+
+
+def parece_portugues(texto: str) -> bool:
+    """O acompanhamento é só em português: falas do agente em inglês não aparecem."""
+    palavras = [w.strip(".,:;!?()[]\"'`*").lower() for w in (texto or "").split()]
+    if any(ch in (texto or "") for ch in "ãõáéíóúâêôç"):
+        return True
+    en = sum(1 for w in palavras if w in _EN)
+    pt = sum(1 for w in palavras if w in _PT)
+    return pt >= en
+
+
 def describe_event(ev: dict[str, Any]) -> list[str]:
     """Frases curtas, em português, para o que o agente está fazendo (a partir de um evento do stream-json)."""
     out: list[str] = []
@@ -135,7 +149,7 @@ def describe_event(ev: dict[str, Any]) -> list[str]:
             continue
         if block.get("type") == "text":
             first = (block.get("text") or "").strip().splitlines()
-            if first and first[0].strip():
+            if first and first[0].strip() and parece_portugues(first[0]):
                 out.append("💬 " + redact(first[0].strip())[:90])
         elif block.get("type") == "tool_use":
             name, inp = block.get("name", ""), block.get("input") or {}
@@ -157,8 +171,10 @@ def describe_event(ev: dict[str, Any]) -> list[str]:
                 out.append("Chamando um ajudante")
             elif name == "TodoWrite":
                 out.append("Organizando as tarefas")
+            elif name.startswith("mcp__"):
+                out.append("Consultando uma ferramenta externa")
             elif name:
-                out.append(f"Usando {name}")
+                out.append("Usando uma ferramenta")
     return out
 
 

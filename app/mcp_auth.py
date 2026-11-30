@@ -30,7 +30,11 @@ MAX_DAYS = 365
 SCOPES = ("read", "full")
 
 # Ferramentas que um token "read" pode chamar (todas somente leitura).
-_BASE_READ_TOOLS = {"docker_containers_status", "service_recent_logs", "projects_health_check", "systemd_status"}
+# Conferidas no código do Assessor-Programacao (mcp_hub.py): só leem. `memoria_anotar` GRAVA, por isso fica só no escopo `full`.
+_BASE_READ_TOOLS = {
+    "docker_containers_status", "service_recent_logs", "projects_health_check",  # observabilidade do Studio
+    "git_status", "systemd_status", "memoria_buscar", "finops_relatorio",          # hub base (somente leitura)
+}
 
 
 def read_tools() -> set[str]:

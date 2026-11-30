@@ -9,8 +9,8 @@ Clientes externos (como o Claude) não fazem login por PIN. Para eles existe o *
 
 | Escopo | O que pode | Quem cria |
 |---|---|---|
-| `read` | Só as ferramentas de leitura: `docker_containers_status`, `service_recent_logs`, `projects_health_check`, `systemd_status` | Qualquer usuário |
-| `full` | Todas as ferramentas do MCP | Só o administrador |
+| `read` | Só ferramentas de leitura: `docker_containers_status`, `service_recent_logs`, `projects_health_check`, `git_status`, `systemd_status`, `memoria_buscar`, `finops_relatorio` | Qualquer usuário |
+| `full` | Todas, inclusive `memoria_anotar` (que grava na memória do Mentalista) | Só o administrador |
 
 Validade: de 1 a 365 dias (padrão 90).
 

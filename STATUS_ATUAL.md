@@ -2,7 +2,7 @@
 Atualizado em: 2026-11-30
 
 ## 00000. MCP com token + correção do login (2026-11-30, branch `claude/mcp-token-e-login`)
-- **Token de acesso ao MCP** (`app/mcp_auth.py`, `docs/MCP-TOKEN.md`): `Authorization: Bearer mcp_...`, só o hash fica no banco (`mcp_tokens` em `jobs.db`), validade 1–365 dias, revogável, escopos `read` (só 4 ferramentas de leitura) e `full` (só admin cria). Token não cria token. 60 chamadas/min. Cookie (PIN) segue com acesso total.
+- **Token de acesso ao MCP** (`app/mcp_auth.py`, `docs/MCP-TOKEN.md`): `Authorization: Bearer mcp_...`, só o hash fica no banco (`mcp_tokens` em `jobs.db`), validade 1–365 dias, revogável, escopos `read` (7 ferramentas só de leitura, conferidas no código do Assessor-Programacao; `memoria_anotar` grava e fica só no `full`) e `full` (só admin cria). Token não cria token. 60 chamadas/min. Cookie (PIN) segue com acesso total.
 - **Login:** o IP vem da conexão real; `X-Forwarded-For` só vale vindo de proxy de confiança (`STUDIO_TRUSTED_PROXIES`, padrão 127.0.0.1/::1) — fim do desvio do bloqueio por cabeçalho forjado. Novo limite por usuário (20 erros/15 min, qualquer IP).
 - **Segurança do plano B do MCP:** se a extensão falhar, só acesso total usa o servidor base (que não confere escopo).
 - **Testes:** +27 (IP, janela deslizante, tokens, escopos, e2e com token, login). `scripts/mcp_smoke.py` aceita `--token`.

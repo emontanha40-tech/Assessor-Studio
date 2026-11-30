@@ -66,6 +66,10 @@ class TestTokens(unittest.TestCase):
     def test_escopos_de_ferramentas(self):
         self.assertTrue(mcp_auth.tool_allowed("read", "service_recent_logs"))
         self.assertFalse(mcp_auth.tool_allowed("read", "qualquer_outra"))
+        for leitura in ("git_status", "systemd_status", "memoria_buscar", "finops_relatorio"):
+            self.assertTrue(mcp_auth.tool_allowed("read", leitura), leitura)
+        self.assertFalse(mcp_auth.tool_allowed("read", "memoria_anotar"))  # grava: só escopo full
+        self.assertTrue(mcp_auth.tool_allowed("full", "memoria_anotar"))
         self.assertTrue(mcp_auth.tool_allowed("full", "qualquer_outra"))
         self.assertFalse(mcp_auth.tool_allowed("nada", "service_recent_logs"))
 

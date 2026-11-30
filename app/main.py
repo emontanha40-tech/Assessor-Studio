@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from app.config import ASSESSOR_ROOT, PROJECTS_ROOT, PROJECTS_ROOT_ESPOSA
-from app import cli_session, evolution, fatias, guided, security
+from app import approvals, cli_session, evolution, fatias, guided, permissions, security
+from app.routes_approvals import create_approvals_router
 from app.routes_evolution import create_evolution_router
 from app.logging_setup import get_logger
 _log = get_logger(__name__)
@@ -323,6 +324,7 @@ class ChatReq(BaseModel):
     async_mode: bool = False
     voice_live: bool = False
     use_worktree: bool | None = None
+    approval_id: str = ""   # aprovação do pastor (uso único); o servidor confere, o cliente nunca envia a permissão
 
 
 class RestartReq(BaseModel):
@@ -1022,12 +1024,12 @@ def _make_progress_cb(user_id: str, job_id: str, loop: asyncio.AbstractEventLoop
     return _cb
 
 
-def _try_session_run(prompt: str, cwd: Path, timeout: int) -> tuple[str, str] | None:
+def _try_session_run(prompt: str, cwd: Path, timeout: int, mode: str = "executar") -> tuple[str, str] | None:
     """Conversa contínua com o Claude (memória, estilo e progresso real). None = usar o caminho antigo."""
     owner = cli_session.SESSION_OWNER.get()
     if not owner or provedores.motor_llm.em_cooldown("claude"):
         return None
-    res = cli_session.run(prompt, cwd, owner[0], owner[1], timeout, cli_session.PROGRESS_CB.get())
+    res = cli_session.run(prompt, cwd, owner[0], owner[1], timeout, cli_session.PROGRESS_CB.get(), mode=mode)
     if res.ok:
         provedores.motor_llm.registrar_sucesso("claude")
         return res.text, "claude-sessao"
@@ -1055,7 +1057,7 @@ def _run_llm_sync(
     if "MODO NOTURNO" in prompt.upper():
         dyn_timeout = max(dyn_timeout, int(os.environ.get("STUDIO_LLM_TIMEOUT_NIGHT", "900")))
     if cli_session.enabled() and cli_session.wants(pref, tier) and cli_session.SESSION_OWNER.get():
-        sess = _try_session_run(prompt, cwd, dyn_timeout)
+        sess = _try_session_run(prompt, cwd, dyn_timeout, mode)
         if sess is not None:
             return sess
     res = provedores.motor_llm.executar_roteado(
@@ -1068,7 +1070,10 @@ def _run_llm_sync(
         allow_local=allow_local,
     )
     if res.sucesso and res.texto:
-        return res.texto.strip(), res.modelo or res.provedor
+        nota = ""
+        if cli_session.enabled() and cli_session.wants(pref, tier) and cli_session.SESSION_OWNER.get() and permissions.modo() == permissions.POLITICA:
+            nota = "\n\n⚠️ Esta resposta usou o caminho alternativo, **sem a política de permissões** (a sessão contínua não estava disponível)."
+        return res.texto.strip() + nota, res.modelo or res.provedor
     return f"Não consegui resposta dos provedores ({res.erro_detalhe or 'sem detalhe'}).", "erro"
 
 
@@ -1146,6 +1151,14 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         detected_proj = ""
 
     cli_session.SESSION_OWNER.set((user_id, detected_proj))
+    cli_session.DENIALS.set([])
+    cli_session.ALLOWED_EXTRA.set(None)
+    if req.approval_id:   # continuação de um cartão aprovado: libera SÓ aquele comando, UMA vez
+        _padrao = await asyncio.to_thread(APPROVALS.consume, req.approval_id, user_id)
+        if _padrao:
+            cli_session.ALLOWED_EXTRA.set([_padrao])
+        else:
+            _log.warning("Aprovação %s inválida, usada ou expirada: seguindo sem liberação extra.", req.approval_id)
     cli_session.PROGRESS_CB.set(_make_progress_cb(user_id, job_id, asyncio.get_running_loop()))
 
     # 1. Guardião pré-cheque (0 tokens)
@@ -1662,7 +1675,19 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
 
     await hub.emit_step(user_id, job_id, "Assessor", "Entrega final pronta", "done")
 
-    final_reply = reply + alerta_guardiao + qa_badge + worktree_note + svc_note
+    approvals_out: list[dict[str, Any]] = []
+    approval_note = ""
+    _negadas = cli_session.DENIALS.get() or []
+    if _negadas:
+        _decisoes = [permissions.classificar(str(d.get("tool_name") or ""), d.get("tool_input"), str(proj_dir)) for d in _negadas]
+        approvals_out = await asyncio.to_thread(APPROVALS.create_many, user_id, detected_proj, job_id, _decisoes, str(proj_dir))
+        _pend = sum(1 for a in approvals_out if a["can_approve"])
+        approval_note = (
+            f"\n\n⏸️ **Preciso da sua aprovação** para {_pend} ação(ões): veja os cartões abaixo."
+            if _pend else "\n\n🚫 O agente tentou algo que a política bloqueia por segurança: veja o cartão abaixo."
+        )
+
+    final_reply = reply + alerta_guardiao + qa_badge + worktree_note + svc_note + approval_note
     action, reason = _evaluate_context_hygiene(user_id, detected_proj, texto, final_reply, mode)
 
     if action == "clear":
@@ -1696,7 +1721,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     else:
         _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
     asyncio.create_task(_delayed_idle(user_id))
-    return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "tier": camada, "intent": intencao, "duration": dur, "project": detected_proj, "mode": mode, "worktree": worktree_meta, "options": options}
+    return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "tier": camada, "intent": intencao, "duration": dur, "project": detected_proj, "mode": mode, "worktree": worktree_meta, "options": options, "approvals": approvals_out}
 
 
 import sqlite3
@@ -2284,6 +2309,18 @@ def _agents_dir() -> Path:
 
 
 app.include_router(create_evolution_router(get_current_user, _agents_dir, JOBS_DB_PATH))
+
+APPROVALS = approvals.ApprovalStore(JOBS_DB_PATH)
+
+
+def _approval_follow_up(user_id: str, project: str, message: str, approval_id: str) -> tuple[str, str, int]:
+    """Inicia a tarefa de continuação depois que o pastor aprova um cartão (libera só aquele comando, uma vez)."""
+    req = ChatReq(message=message, project=project, async_mode=True, approval_id=approval_id)
+    detected = _auto_detect_project(message, USERS[user_id]["workspace"], project)
+    return _start_async_chat_job(req, user_id, detected, message)
+
+
+app.include_router(create_approvals_router(get_current_user, APPROVALS, _approval_follow_up))
 
 
 def _hr_memory_path() -> Path:

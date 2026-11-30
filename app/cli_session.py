@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from app import permissions
 from app.config import STUDIO_ROOT
 from app.logging_setup import get_logger, redact
 
@@ -33,6 +34,9 @@ DEFAULT_DB = STUDIO_ROOT / "data" / "jobs.db"
 SESSION_TTL_H = float(os.getenv("STUDIO_SESSION_TTL_H", "24"))
 SESSION_MAX_TURNS = int(os.getenv("STUDIO_SESSION_MAX_TURNS", "60"))
 PROGRESS_MIN_GAP_S = 0.5   # mesma cadência de resposta do chat: avisa logo que algo acontece
+# Vigilância "ainda anda": só para se ficar parado (sem nenhuma saída) ou passar do limite total.
+IDLE_MIN_S = int(os.getenv("STUDIO_SESSION_IDLE_S", "300"))        # sem atividade por tanto tempo = travou
+MAX_TOTAL_S = int(os.getenv("STUDIO_SESSION_MAX_TOTAL_S", "3600"))  # teto de segurança de uma execução
 
 ESTILO = (
     "ESTILO DE CONVERSA (obrigatório):\n"
@@ -44,6 +48,8 @@ ESTILO = (
     "- Peça confirmação ao pastor ANTES de ações com efeito fora da pasta do projeto: enviar ao GitHub, juntar "
     "Pull Request, publicar/reiniciar em produção, apagar dados, enviar mensagens a terceiros. "
     "Pare e pergunte; a resposta dele chegará na próxima mensagem.\n"
+    "- Se um comando for NEGADO por falta de permissão, NÃO tente contornar (outro comando, outro caminho): explique em uma frase "
+    "o que queria fazer e pare. O sistema mostra ao pastor um botão de aprovação; se ele aprovar, você receberá a ordem.\n"
     "- Nunca mostre senhas, tokens ou chaves.\n"
     "- Ao final, resuma em poucas linhas: o que mudou, como foi conferido e o próximo passo."
 )
@@ -51,6 +57,9 @@ ESTILO = (
 # Contexto da requisição atual (copiado automaticamente para as threads do asyncio.to_thread)
 SESSION_OWNER: contextvars.ContextVar[tuple[str, str] | None] = contextvars.ContextVar("studio_session_owner", default=None)
 PROGRESS_CB: contextvars.ContextVar[Callable[[str], None] | None] = contextvars.ContextVar("studio_progress_cb", default=None)
+# Liberações aprovadas pelo pastor para ESTA execução (uma vez, comando exato) e lista onde caem os pedidos negados
+ALLOWED_EXTRA: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar("studio_allowed_extra", default=None)
+DENIALS: contextvars.ContextVar[list[dict[str, Any]] | None] = contextvars.ContextVar("studio_denials", default=None)
 
 
 def enabled() -> bool:
@@ -190,6 +199,7 @@ class SessionResult:
     duration_s: float = 0.0
     cost_usd: float | None = None
     resumed: bool = False
+    denials: list[dict[str, Any]] | None = None
 
 
 def _binary() -> str | None:
@@ -205,6 +215,28 @@ def _binary() -> str | None:
         return None
 
 
+_CAPS: dict[str, bool] = {}
+
+
+def _suporta_prompts_none(binary: str) -> bool:
+    """O CLI tem `--permission-prompts`? (versões antigas não têm; nelas o modo não interativo já nega o que pediria permissão)"""
+    forced = os.getenv("STUDIO_PERMISSION_PROMPTS", "").strip().lower()
+    if forced in ("none", "on"):
+        return True
+    if forced in ("off", "no"):
+        return False
+    if binary in _CAPS:
+        return _CAPS[binary]
+    ok = False
+    try:
+        r = subprocess.run([binary, "--help"], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+        ok = "--permission-prompts" in (r.stdout or "") + (r.stderr or "")
+    except (OSError, subprocess.SubprocessError):
+        _log.warning("Não foi possível ler a ajuda do CLI do Claude; seguindo sem --permission-prompts.", exc_info=True)
+    _CAPS[binary] = ok
+    return ok
+
+
 def _classify(text: str) -> str:
     low = text.lower()
     if any(k in low for k in ("login", "auth", "unauthenticated", "sign in", "credential")):
@@ -215,9 +247,11 @@ def _classify(text: str) -> str:
 
 
 def _run_once(binary: str, prompt: str, cwd: Path, resume_id: str | None, timeout: int,
-              progress: Callable[[str], None] | None) -> SessionResult:
-    cmd = [binary, "--dangerously-skip-permissions", "-p", "--output-format", "stream-json", "--verbose",
-           "--append-system-prompt", ESTILO]
+              progress: Callable[[str], None] | None, perm_flags: list[str] | None = None,
+              max_total: int | None = None) -> SessionResult:
+    """`timeout` é o limite SEM ATIVIDADE (idle); `max_total` é o teto de segurança da execução inteira."""
+    flags = perm_flags if perm_flags is not None else permissions.flags_cli("executar", None, _suporta_prompts_none(binary))
+    cmd = [binary, *flags, "-p", "--output-format", "stream-json", "--verbose", "--append-system-prompt", ESTILO]
     if resume_id:
         cmd += ["--resume", resume_id]
     env = os.environ.copy()
@@ -229,17 +263,28 @@ def _run_once(binary: str, prompt: str, cwd: Path, resume_id: str | None, timeou
     except OSError as exc:
         return SessionResult(False, error_type="not_installed", error_detail=str(exc)[:200])
 
-    timed_out = threading.Event()
+    idle_s = max(int(timeout), IDLE_MIN_S)
+    total_s = int(max_total if max_total is not None else MAX_TOTAL_S)
+    ultima = [time.time()]            # última vez que o agente "mexeu" (qualquer linha de saída)
+    parou = {"motivo": ""}
+    fim = threading.Event()
 
-    def _kill() -> None:
-        timed_out.set()
-        try:
-            proc.kill()
-        except OSError:
-            pass
+    def _vigia() -> None:
+        while not fim.wait(0.5):
+            agora = time.time()
+            if agora - t0 > total_s:
+                parou["motivo"] = f"Passou do limite total de {total_s}s"
+            elif agora - ultima[0] > idle_s:
+                parou["motivo"] = f"Sem atividade por {idle_s}s"
+            if parou["motivo"]:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+                return
 
-    timer = threading.Timer(timeout, _kill)
-    timer.start()
+    vigia = threading.Thread(target=_vigia, daemon=True)
+    vigia.start()
     result_ev: dict[str, Any] | None = None
     session_id = resume_id or ""
     texts: list[str] = []
@@ -252,6 +297,7 @@ def _run_once(binary: str, prompt: str, cwd: Path, resume_id: str | None, timeou
         except (OSError, ValueError):
             pass
         for raw in proc.stdout:  # type: ignore[union-attr]
+            ultima[0] = time.time()
             line = raw.strip()
             if not line:
                 continue
@@ -280,14 +326,14 @@ def _run_once(binary: str, prompt: str, cwd: Path, resume_id: str | None, timeou
                             last_emit, last_label = now, label
         proc.wait()
     finally:
-        timer.cancel()
+        fim.set()
         try:
             proc.stdout.close()  # type: ignore[union-attr]
         except (OSError, ValueError):
             pass  # já estava fechada: nada a fazer
     dur = round(time.time() - t0, 2)
-    if timed_out.is_set():
-        return SessionResult(False, error_type="timeout", error_detail=f"Timeout após {timeout}s", session_id=session_id, duration_s=dur)
+    if parou["motivo"]:
+        return SessionResult(False, error_type="timeout", error_detail=parou["motivo"], session_id=session_id, duration_s=dur)
     text = ""
     is_error = proc.returncode != 0
     if result_ev is not None:
@@ -297,14 +343,18 @@ def _run_once(binary: str, prompt: str, cwd: Path, resume_id: str | None, timeou
         text = "\n".join(texts).strip()
     if is_error or not text:
         detail = (text or " ".join(noise) or f"código de saída {proc.returncode}")[:240]
-        return SessionResult(False, error_type=_classify(detail), error_detail=redact(detail), session_id=session_id, duration_s=dur)
+        return SessionResult(False, error_type=_classify(detail), error_detail=redact(detail), session_id=session_id, duration_s=dur,
+                             denials=[d for d in ((result_ev or {}).get("permission_denials") or []) if isinstance(d, dict)] or None)
     cost = result_ev.get("total_cost_usd") if result_ev else None
+    negadas = [d for d in ((result_ev or {}).get("permission_denials") or []) if isinstance(d, dict)]
     return SessionResult(True, text=text, session_id=session_id, duration_s=dur,
-                         cost_usd=cost if isinstance(cost, (int, float)) else None, resumed=bool(resume_id))
+                         cost_usd=cost if isinstance(cost, (int, float)) else None, resumed=bool(resume_id),
+                         denials=negadas or None)
 
 
 def run(prompt: str, cwd: Path, user_id: str, project: str, timeout: int,
-        progress: Callable[[str], None] | None = None, store: SessionStore | None = None) -> SessionResult:
+        progress: Callable[[str], None] | None = None, store: SessionStore | None = None,
+        mode: str = "executar", max_total: int | None = None) -> SessionResult:
     """Executa o pedido em sessão contínua. Se a retomada falhar, tenta de novo uma vez com sessão nova."""
     binary = _binary()
     if not binary:
@@ -316,14 +366,20 @@ def run(prompt: str, cwd: Path, user_id: str, project: str, timeout: int,
     except sqlite3.Error:
         _log.warning("Banco de sessões indisponível; seguindo sem memória.", exc_info=True)
         resume = None
-    res = _run_once(binary, prompt, Path(cwd), resume, timeout, progress)
+    perm = permissions.flags_cli(mode, ALLOWED_EXTRA.get(), _suporta_prompts_none(binary))
+    res = _run_once(binary, prompt, Path(cwd), resume, timeout, progress, perm, max_total)
     if not res.ok and resume and res.error_type in ("error",):
         _log.warning("Retomada da sessão falhou (%s); recomeçando com sessão nova.", res.error_detail[:120])
         try:
             st.forget(key)
         except sqlite3.Error:
             pass
-        res = _run_once(binary, prompt, Path(cwd), None, timeout, progress)
+        res = _run_once(binary, prompt, Path(cwd), None, timeout, progress, perm, max_total)
+    if res.denials:
+        sink = DENIALS.get()
+        if sink is not None:
+            sink.extend(res.denials)
+        _log.warning("Permissão negada a %d ação(ões): %s", len(res.denials), ", ".join(str(d.get("tool_name")) for d in res.denials))
     if res.ok and res.session_id:
         try:
             st.save(key, res.session_id)

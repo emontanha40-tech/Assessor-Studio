@@ -119,7 +119,8 @@ class TestProgressoEErros(Base):
 
     def test_estouro_de_tempo_nao_refaz(self):
         os.environ["FAKE_MODE"] = "timeout"
-        r = self.run_it(timeout=1)
+        with patch.object(cli_session, "IDLE_MIN_S", 0):
+            r = self.run_it(timeout=1)
         self.assertEqual(r.error_type, "timeout")
         self.assertEqual(len(self.calls()), 1)
 

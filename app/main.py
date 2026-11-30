@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from app.config import ASSESSOR_ROOT, PROJECTS_ROOT, PROJECTS_ROOT_ESPOSA
-from app import security
+from app import evolution, security
+from app.routes_evolution import create_evolution_router
 from app.logging_setup import get_logger
 _log = get_logger(__name__)
 
@@ -30,6 +31,8 @@ if str(ASSESSOR_ROOT) not in sys.path:
     sys.path.insert(0, str(ASSESSOR_ROOT))
 
 from assessor import arquiteto, guardiao, mcp_hub, mcp_server, mentalista, provedores, regras, sandbox, seletor  # noqa: E402
+
+from app.routes_mcp import create_mcp_router  # noqa: E402  (precisa do caminho do `assessor` já configurado)
 
 STUDIO_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = STUDIO_ROOT / "static"
@@ -958,6 +961,12 @@ def _build_project_context(proj_dir: Path) -> str:
             partes.append(mem)
     except Exception:
         _log.warning("Falha ignorada em _build_project_context", exc_info=True)
+    try:
+        licoes = evolution.lessons_digest(_agents_dir())
+        if licoes:
+            partes.append(licoes)
+    except Exception:
+        _log.warning("Falha ao ler as lições da equipe", exc_info=True)
     return "\n\n".join(partes)
 
 
@@ -1852,6 +1861,28 @@ def _estimate_task_eta(texto: str, project: str = "") -> tuple[str, int]:
     return f"~{low_m}–{high_m} min", est
 
 
+def _start_async_chat_job(req: ChatReq, user_id: str, detected_proj: str, texto: str) -> tuple[str, str, int]:
+    """Cria e dispara um job de chat em segundo plano (usado pelo chat e pela Fábrica Noturna)."""
+    _prune_old_jobs()
+    job_id = secrets.token_hex(6)
+    eta_label, eta_secs = _estimate_task_eta(texto, detected_proj)
+    now = time.time()
+    CHAT_JOBS[job_id] = {
+        "status": "running",
+        "user_id": user_id,
+        "project": detected_proj,
+        "step_label": f"Entendi seu pedido — executando agora ({eta_label})...",
+        "eta_label": eta_label,
+        "eta_secs": eta_secs,
+        "created_at": now,
+        "result": None,
+        "error": None,
+    }
+    _job_db_upsert(job_id, user_id, detected_proj, texto, "running", f"Entendi seu pedido — executando agora ({eta_label})...", created_at=now)
+    CHAT_JOB_TASKS[job_id] = asyncio.create_task(_run_chat_job(job_id, req, user_id))
+    return job_id, eta_label, eta_secs
+
+
 @app.post("/api/chat")
 async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     texto = req.message.strip()
@@ -1860,28 +1891,81 @@ async def chat(req: ChatReq, user_id: str = Depends(get_current_user)) -> dict:
     ws_root = USERS[user_id]["workspace"]
     detected_proj = _auto_detect_project(texto, ws_root, req.project)
     if req.async_mode:
-        _prune_old_jobs()
-        job_id = secrets.token_hex(6)
-        eta_label, eta_secs = _estimate_task_eta(texto, detected_proj)
-        now = time.time()
-        CHAT_JOBS[job_id] = {
-            "status": "running",
-            "user_id": user_id,
-            "project": detected_proj,
-            "step_label": f"Entendi seu pedido — executando agora ({eta_label})...",
-            "eta_label": eta_label,
-            "eta_secs": eta_secs,
-            "created_at": now,
-            "result": None,
-            "error": None,
-        }
-        _job_db_upsert(job_id, user_id, detected_proj, texto, "running", f"Entendi seu pedido — executando agora ({eta_label})...", created_at=now)
-        CHAT_JOB_TASKS[job_id] = asyncio.create_task(_run_chat_job(job_id, req, user_id))
+        job_id, eta_label, eta_secs = _start_async_chat_job(req, user_id, detected_proj, texto)
         return {"ok": True, "async": True, "job_id": job_id, "project": detected_proj, "eta_label": eta_label, "eta_secs": eta_secs}
     return await _run_with_project_lock(
         detected_proj,
         lambda: _process_chat_pipeline(req, user_id),
     )
+
+
+# ---------- Fábrica Noturna: executor (desligado por padrão) ----------
+NIGHT_TASK: asyncio.Task | None = None
+
+
+def _night_job_alive(job_id: str) -> bool:
+    return bool(job_id) and CHAT_JOBS.get(job_id, {}).get("status") == "running"
+
+
+async def _night_factory_tick() -> None:
+    from app import night_factory as nf
+    from app import qa_seal
+
+    for it in nf.items_with_status("executando"):
+        jid = it.get("job_id") or ""
+        if _night_job_alive(jid):
+            return  # uma tarefa por vez
+        job = CHAT_JOBS.get(jid) or _job_db_get(jid) or {}
+        st = job.get("status")
+        if st == "done":
+            seal = await asyncio.to_thread(qa_seal.get_seal, jid, JOBS_DB_PATH)
+            nf.update_item(it["id"], status="feito", qa=(seal or {}).get("status", "sem_selo"), finished_at=int(time.time()))
+            _log.info("Fábrica Noturna: '%s' concluída (QA=%s).", it.get("title"), (seal or {}).get("status"))
+        else:
+            nf.update_item(it["id"], status="erro", error=str(job.get("error") or "job não concluiu")[:200], finished_at=int(time.time()))
+            _log.warning("Fábrica Noturna: '%s' terminou com erro: %s", it.get("title"), job.get("error"))
+    if not nf.in_window(nf.local_hour()):
+        return
+    item = nf.claim_next()
+    if item is None:
+        return
+    admin_ws = USERS["admin"]["workspace"]
+    proj = _auto_detect_project(item["prompt"], admin_ws, item["project"])
+    if not (admin_ws / proj).is_dir():
+        nf.update_item(item["id"], status="erro", error=f"projeto '{item['project']}' não encontrado", finished_at=int(time.time()))
+        _log.warning("Fábrica Noturna: projeto '%s' não encontrado.", item["project"])
+        return
+    req = ChatReq(message=item["prompt"], project=proj, async_mode=True)
+    job_id, _, _ = _start_async_chat_job(req, "admin", proj, item["prompt"])
+    nf.update_item(item["id"], job_id=job_id)
+    _log.info("Fábrica Noturna: iniciou '%s' em %s (job %s).", item.get("title"), proj, job_id)
+
+
+async def _night_factory_loop() -> None:
+    from app import night_factory as nf
+
+    nf.recover_interrupted(lambda jid: _night_job_alive(jid) or (_job_db_get(jid) or {}).get("status") == "done")
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await _night_factory_tick()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            _log.error("Fábrica Noturna: falha no ciclo (segue no próximo).", exc_info=True)
+
+
+@app.on_event("startup")
+async def _start_night_factory() -> None:
+    global NIGHT_TASK
+    from app import night_factory as nf
+
+    if nf.enabled():
+        NIGHT_TASK = asyncio.create_task(_night_factory_loop())
+        _log.info("Fábrica Noturna ATIVA (janela %02dh–%02dh, fuso %s).", nf.WINDOW_START, nf.WINDOW_END, nf.TZ_NAME)
+    else:
+        _log.info("Fábrica Noturna desligada (defina STUDIO_NIGHT_FACTORY=1 para ativar).")
+
 
 
 @app.get("/api/chat/active")
@@ -2056,14 +2140,7 @@ def _auto_restart_project_service(project: str) -> str:
     return ""
 
 
-def _score_to_level(score: int) -> str:
-    if score >= 95:
-        return "Principal"
-    if score >= 85:
-        return "Sênior"
-    if score >= 70:
-        return "Pleno"
-    return "Básico"
+_score_to_level = evolution.score_to_level
 
 
 def _agents_dir() -> Path:
@@ -2072,169 +2149,7 @@ def _agents_dir() -> Path:
     return d
 
 
-def _load_evolution_log() -> list[dict[str, Any]]:
-    fp = _agents_dir() / "evolution_log.json"
-    if not fp.is_file():
-        return []
-    try:
-        data = json.loads(fp.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
-
-
-def _save_evolution_log(items: list[dict[str, Any]]) -> None:
-    fp = _agents_dir() / "evolution_log.json"
-    fp.write_text(json.dumps(items[-60:], ensure_ascii=False, indent=2), encoding="utf-8")
-
-
-@app.get("/api/agents/evolution")
-async def get_agents_evolution(user_id: str = Depends(get_current_user)) -> dict:
-    """Retorna histórico de retrospectivas, propostas entre agentes e métricas reais recentes."""
-    stats = {"total_jobs": 0, "done_jobs": 0, "error_jobs": 0}
-    try:
-        with _jobs_db_conn() as conn:
-            row = conn.execute(
-                "SELECT COUNT(*) AS total, "
-                "SUM(CASE WHEN status='done' THEN 1 ELSE 0 END) AS ok_cnt, "
-                "SUM(CASE WHEN status='error' THEN 1 ELSE 0 END) AS err_cnt "
-                "FROM chat_jobs"
-            ).fetchone()
-            if row:
-                stats["total_jobs"] = int(row["total"] or 0)
-                stats["done_jobs"] = int(row["ok_cnt"] or 0)
-                stats["error_jobs"] = int(row["err_cnt"] or 0)
-    except Exception:
-        _log.warning("Falha ignorada em get_agents_evolution", exc_info=True)
-    log = _load_evolution_log()
-    return {"ok": True, "stats": stats, "proposals": list(reversed(log))}
-
-
-@app.post("/api/agents/retrospective")
-async def run_agents_retrospective(user_id: str = Depends(get_current_user)) -> dict:
-    """Executa uma Retrospectiva Controlada entre os agentes usando dados reais recentes e gera propostas de evolução."""
-    reg_path = _agents_dir() / "registry.json"
-    agents: list[dict[str, Any]] = []
-    if reg_path.is_file():
-        try:
-            agents = json.loads(reg_path.read_text(encoding="utf-8"))
-        except Exception:
-            agents = []
-
-    err_jobs = 0
-    done_jobs = 0
-    try:
-        with _jobs_db_conn() as conn:
-            row = conn.execute(
-                "SELECT SUM(CASE WHEN status='done' THEN 1 ELSE 0 END) AS ok_cnt, "
-                "SUM(CASE WHEN status='error' THEN 1 ELSE 0 END) AS err_cnt FROM chat_jobs"
-            ).fetchone()
-            if row:
-                done_jobs = int(row["ok_cnt"] or 0)
-                err_jobs = int(row["err_cnt"] or 0)
-    except Exception:
-        _log.warning("Falha ignorada em run_agents_retrospective", exc_info=True)
-
-    by_id = {str(a.get("id")): a for a in agents}
-    now_ts = time.time()
-    stamp = time.strftime("%d/%m %H:%M UTC", time.gmtime(now_ts))
-    candidates = [
-        (
-            "guardiao-qa",
-            "assessor-senior",
-            "Execução Síncrona & Validação Direta",
-            f"Baseado em {done_jobs} entregas e {err_jobs} interrupções: reforçar checagem síncrona com smoke test antes de encerrar o turno.",
-            2,
-        ),
-        (
-            "mentalista",
-            "seletor-ia",
-            "Otimização Preditiva de Cota",
-            "Cruzar histórico compactado com tier de modelo para reduzir chamadas desnecessárias em tarefas simples.",
-            3,
-        ),
-        (
-            "assessor-senior",
-            "publicador",
-            "Health-Check Pós-Restart Automático",
-            "Aguardar porta HTTP ativa após reinício de serviço antes de confirmar deploy ao usuário.",
-            3,
-        ),
-        (
-            "rh-agentes",
-            "guardiao-qa",
-            "Detecção Proativa de Lacunas de Agentes",
-            f"Em parceria RH + Controle de Qualidade ({done_jobs} entregas / {err_jobs} alertas): mapear gargalos recorrentes entre todos os projetos e sinalizar quando criar um novo especialista.",
-            2,
-        ),
-    ]
-
-    log = _load_evolution_log()
-    existing_pending = {(p.get("target_id"), p.get("new_skill")) for p in log if p.get("status") == "pendente"}
-    created: list[dict[str, Any]] = []
-
-    for from_id, target_id, new_skill, insight, delta in candidates:
-        if target_id not in by_id or (target_id, new_skill) in existing_pending:
-            continue
-        from_ag = by_id.get(from_id, {"name": from_id})
-        tgt_ag = by_id[target_id]
-        prop = {
-            "id": f"evo-{int(now_ts * 1000)}-{target_id[:6]}",
-            "created_at": stamp,
-            "from_id": from_id,
-            "from_name": from_ag.get("name", from_id),
-            "target_id": target_id,
-            "target_name": tgt_ag.get("name", target_id),
-            "new_skill": new_skill,
-            "insight": insight,
-            "score_delta": delta,
-            "status": "pendente",
-        }
-        log.append(prop)
-        created.append(prop)
-
-    _save_evolution_log(log)
-    return {"ok": True, "created": len(created), "proposals": list(reversed(log))}
-
-
-@app.post("/api/agents/evolve")
-async def approve_agent_evolution(req: dict[str, Any], user_id: str = Depends(get_current_user)) -> dict:
-    """Aprova uma proposta da Sala de Evolução, adiciona a habilidade e promove o nível do agente no registry.json."""
-    prop_id = str(req.get("proposal_id") or "").strip()
-    if not prop_id:
-        raise HTTPException(status_code=400, detail="proposal_id obrigatório")
-
-    log = _load_evolution_log()
-    target_prop = next((p for p in log if p.get("id") == prop_id), None)
-    if not target_prop:
-        raise HTTPException(status_code=404, detail="Proposta não encontrada")
-    if target_prop.get("status") == "aprovado":
-        return {"ok": True, "already_approved": True, "proposal": target_prop}
-
-    reg_path = _agents_dir() / "registry.json"
-    agents: list[dict[str, Any]] = json.loads(reg_path.read_text(encoding="utf-8")) if reg_path.is_file() else []
-    updated_agent = None
-    for ag in agents:
-        if ag.get("id") == target_prop.get("target_id"):
-            skills = list(ag.get("skills") or [])
-            ns = str(target_prop.get("new_skill") or "").strip()
-            if ns and ns not in skills:
-                skills.append(ns)
-            ag["skills"] = skills
-            new_score = min(100, int(ag.get("level_score") or 75) + int(target_prop.get("score_delta") or 2))
-            ag["level_score"] = new_score
-            ag["level"] = _score_to_level(new_score)
-            updated_agent = ag
-            break
-
-    if not updated_agent:
-        raise HTTPException(status_code=404, detail="Agente alvo não encontrado no registry")
-
-    reg_path.write_text(json.dumps(agents, ensure_ascii=False, indent=2), encoding="utf-8")
-    target_prop["status"] = "aprovado"
-    target_prop["approved_at"] = time.strftime("%d/%m %H:%M UTC", time.gmtime())
-    _save_evolution_log(log)
-    return {"ok": True, "agent": updated_agent, "proposal": target_prop}
+app.include_router(create_evolution_router(get_current_user, _agents_dir, JOBS_DB_PATH))
 
 
 def _hr_memory_path() -> Path:
@@ -2266,11 +2181,14 @@ def _append_hr_memory(user_id: str, note: str, tag: str = "conversa") -> None:
     items = data.get(user_id, [])
     if not isinstance(items, list):
         items = []
+    nota = note.strip()[:260]
+    if any(i.get("tag") == tag and i.get("note") == nota for i in items):
+        return  # mesma anotação já registrada: não duplicar
     items.append(
         {
             "ts": time.strftime("%d/%m %H:%M UTC", time.gmtime()),
             "tag": tag,
-            "note": note.strip()[:260],
+            "note": nota,
         }
     )
     data[user_id] = items[-30:]
@@ -2808,41 +2726,7 @@ class DecisaoReq(BaseModel):
     impact: str = "alto"
 
 
-class McpCallReq(BaseModel):
-    tool: str
-    params: dict = {}
-
-
-@app.get("/api/mcp/tools")
-async def mcp_tools(user_id: str = Depends(get_current_user)) -> dict:
-    try:
-        from app import mcp_observability
-        return {"tools": mcp_observability.listar_ferramentas()}
-    except Exception:
-        return {"tools": mcp_hub.listar_ferramentas()}
-
-
-@app.post("/api/mcp/rpc")
-async def mcp_rpc(request: Request, user_id: str = Depends(get_current_user)):
-    try:
-        body = await request.json()
-    except Exception:
-        return JSONResponse(mcp_server._err(None, -32700, "Parse error"))
-    try:
-        from app import mcp_observability
-        res = await asyncio.to_thread(mcp_observability.handle_rpc, body)
-    except Exception:
-        res = await asyncio.to_thread(mcp_server.handle, body)
-    return Response(status_code=202) if res is None else JSONResponse(res)
-
-
-@app.post("/api/mcp/call")
-async def mcp_call(req: McpCallReq, user_id: str = Depends(get_current_user)) -> dict:
-    try:
-        from app import mcp_observability
-        return await asyncio.to_thread(mcp_observability.executar_ferramenta, req.tool, req.params)
-    except Exception:
-        return await asyncio.to_thread(mcp_hub.executar_ferramenta, req.tool, req.params)
+app.include_router(create_mcp_router(get_current_user))
 
 
 @app.post("/api/decisao")

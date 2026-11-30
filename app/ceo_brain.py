@@ -10,7 +10,7 @@ Pluga 5 conexões estritamente aditivas e somente leitura no contexto de decisã
 
 from __future__ import annotations
 
-from app.config import PROJECTS_ROOT
+from app.config import PROJECTS_ROOT, STUDIO_ROOT
 from app.logging_setup import get_logger
 _log = get_logger(__name__)
 
@@ -377,6 +377,16 @@ def build_ceo_brain_context(
         + "- Status real do Selo de QA por projeto: "
         + (", ".join(qa_parts) if qa_parts else "nenhum job recente registrado")
     )
+
+    lessons = ""
+    try:
+        from app import evolution
+
+        lessons = evolution.lessons_digest(STUDIO_ROOT / "agents")
+    except Exception:
+        _log.warning("Falha ao ler as lições da equipe para o CEO", exc_info=True)
+    if lessons:
+        prompt_block += "\n\nCONEXÃO 6 — " + lessons.replace("[LIÇÕES DA EQUIPE — aprendidas com fatos reais]", "LIÇÕES DA EQUIPE (aprendidas com fatos reais):", 1)
 
     prompt_block = sanitize_ceo_text(prompt_block)
     return {

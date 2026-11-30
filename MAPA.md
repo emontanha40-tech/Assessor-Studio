@@ -23,3 +23,6 @@
 - `app/config.py` — caminhos configuráveis por variável de ambiente
 - `app/logging_setup.py` — logs em arquivo rotativo com segredos ocultos (`data/logs/studio.log`)
 - `app/security.py` — sessão com validade, limite de tentativas de login, checagem de PIN fraco
+- `app/evolution.py` / `app/routes_evolution.py` — Sala de Evolução baseada em fatos, com prova e lições compartilhadas
+- `app/night_factory.py` — fila + janela + recuperação da Fábrica Noturna (executor em `app/main.py`, opt-in)
+- `scripts/mcp_smoke.py` — conferência da conexão MCP no servidor no ar

@@ -1,6 +1,14 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 00000. MCP com token + correção do login (2026-11-30, branch `claude/mcp-token-e-login`)
+- **Token de acesso ao MCP** (`app/mcp_auth.py`, `docs/MCP-TOKEN.md`): `Authorization: Bearer mcp_...`, só o hash fica no banco (`mcp_tokens` em `jobs.db`), validade 1–365 dias, revogável, escopos `read` (só 4 ferramentas de leitura) e `full` (só admin cria). Token não cria token. 60 chamadas/min. Cookie (PIN) segue com acesso total.
+- **Login:** o IP vem da conexão real; `X-Forwarded-For` só vale vindo de proxy de confiança (`STUDIO_TRUSTED_PROXIES`, padrão 127.0.0.1/::1) — fim do desvio do bloqueio por cabeçalho forjado. Novo limite por usuário (20 erros/15 min, qualquer IP).
+- **Segurança do plano B do MCP:** se a extensão falhar, só acesso total usa o servidor base (que não confere escopo).
+- **Testes:** +27 (IP, janela deslizante, tokens, escopos, e2e com token, login). `scripts/mcp_smoke.py` aceita `--token`.
+- **Atenção no servidor:** se o app ficar atrás de proxy que não seja a própria máquina, configurar `STUDIO_TRUSTED_PROXIES`, senão todos aparecem com o IP do proxy e compartilham o bloqueio.
+- **Falta:** testar com o Claude conectado de verdade; ferramentas de leitura novas (tarefas/QA/lições); registro das chamadas em tabela; ferramentas de ação com confirmação.
+
 ## 0000. Auditoria — prioridade baixa (2026-11-30, branch `claude/prioridade-baixa`)
 - **Nenhum erro engolido em silêncio em `app/`:** os 53 `except Exception` restantes agora registram no log (aviso de uma linha + detalhe completo em nível DEBUG; as sondas "serviço no ar?" só em DEBUG para não poluir). Teste `tests/test_sem_erros_silenciosos.py` (roda no CI) falha se alguém voltar a esconder um erro.
 - **Código duplicado removido:** `app/routes_auxiliary.py` (cópia não ligada de rotas que continuam no `main.py`) foi apagado; o `main.py` segue com as versões ativas.

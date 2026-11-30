@@ -94,3 +94,89 @@ class LoginLimiter:
         with self._mutex:
             self._fails.pop(key, None)
             self._locked_until.pop(key, None)
+
+
+# ---------- IP do cliente (anti-falsificação) ----------
+
+import ipaddress
+import os
+from collections import deque
+
+
+def _parse_trusted(raw: str) -> list:
+    nets = []
+    for part in (raw or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            nets.append(ipaddress.ip_network(part, strict=False))
+        except ValueError:
+            continue
+    return nets
+
+
+def trusted_proxies() -> list:
+    """Proxies em que confiamos para informar o IP real (padrão: só a própria máquina)."""
+    return _parse_trusted(os.getenv("STUDIO_TRUSTED_PROXIES", "127.0.0.1,::1"))
+
+
+def _is_trusted(addr: str, nets: list) -> bool:
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return False
+    return any(ip in n for n in nets)
+
+
+def client_ip(peer: str | None, forwarded_for: str | None, nets: list | None = None) -> str:
+    """IP real do cliente.
+
+    `X-Forwarded-For` só vale se quem conectou (`peer`) for um proxy de confiança; nesse caso
+    percorremos a lista da direita para a esquerda e ficamos com o primeiro IP que NÃO é proxy
+    de confiança. Assim um cliente não consegue forjar o próprio IP para fugir do bloqueio.
+    """
+    nets = trusted_proxies() if nets is None else nets
+    peer = (peer or "").strip() or "desconhecido"
+    if not forwarded_for or not _is_trusted(peer, nets):
+        return peer
+    hops = [h.strip() for h in forwarded_for.split(",") if h.strip()]
+    for hop in reversed(hops):
+        try:
+            ipaddress.ip_address(hop)
+        except ValueError:
+            return peer  # cabeçalho malformado: ignora
+        if not _is_trusted(hop, nets):
+            return hop
+    return peer
+
+
+def forwarded_proto(peer: str | None, header: str | None, scheme: str, nets: list | None = None) -> str:
+    """Esquema (http/https) real; o cabeçalho só vale se vier de proxy de confiança."""
+    nets = trusted_proxies() if nets is None else nets
+    if header and peer and _is_trusted(peer, nets):
+        return header.split(",")[0].strip().lower()
+    return scheme
+
+
+# ---------- limite por janela deslizante (uso geral) ----------
+
+class SlidingWindowLimiter:
+    """Permite no máximo `limit` eventos por `window` segundos para cada chave."""
+
+    def __init__(self, limit: int, window: int = 60) -> None:
+        self.limit = limit
+        self.window = window
+        self._hits: dict[str, deque] = {}
+        self._mutex = threading.Lock()
+
+    def allow(self, key: str, now: float | None = None) -> bool:
+        t = now if now is not None else time.time()
+        with self._mutex:
+            q = self._hits.setdefault(key, deque())
+            while q and t - q[0] >= self.window:
+                q.popleft()
+            if len(q) >= self.limit:
+                return False
+            q.append(t)
+            return True

@@ -83,5 +83,99 @@ class TestMcpPontaAPonta(unittest.TestCase):
         self.assertTrue(any("MCP call tool=service_recent_logs" in m for m in cap.output))
 
 
+class TestMcpComToken(unittest.TestCase):
+    def setUp(self):
+        studio.LOGIN_LIMITER = studio.security.LoginLimiter()
+        studio.LOGIN_USER_LIMITER = studio.security.LoginLimiter(max_failures=20, window=900, lock=300)
+        self.c = TestClient(studio.app)
+        self.c.post("/api/login", json={"user_id": "admin", "pin": studio.STUDIO_ENV["PIN_ADMIN"]})
+
+    def tearDown(self):
+        # não deixa tokens de teste ativos no banco real
+        from app import mcp_auth
+        store = mcp_auth.TokenStore(studio.JOBS_DB_PATH)
+        for dono in ("admin", "esposa"):
+            for t in store.list(dono):
+                if t["name"] in ("teste", "x"):
+                    store.revoke(t["id"], dono)
+
+    def novo_token(self, scope="read"):
+        r = self.c.post("/api/mcp/tokens", json={"name": "teste", "scope": scope, "days": 7})
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def cliente_externo(self):
+        return TestClient(studio.app)  # sem cookie
+
+    def hdr(self, token):
+        return {"Authorization": f"Bearer {token}"}
+
+    def test_token_funciona_sem_cookie(self):
+        tok = self.novo_token()["token"]
+        ext = self.cliente_externo()
+        r = ext.post("/api/mcp/rpc", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers=self.hdr(tok))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(ext.post("/api/mcp/rpc", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code, 401)
+
+    def test_token_invalido_ou_revogado_e_401(self):
+        ext = self.cliente_externo()
+        r = ext.post("/api/mcp/rpc", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers=self.hdr("mcp_falso"))
+        self.assertEqual(r.status_code, 401)
+        self.assertEqual(r.headers.get("www-authenticate"), "Bearer")
+        criado = self.novo_token()
+        self.assertEqual(self.c.delete(f"/api/mcp/tokens/{criado['id']}").status_code, 200)
+        r = ext.post("/api/mcp/rpc", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers=self.hdr(criado["token"]))
+        self.assertEqual(r.status_code, 401)
+
+    def test_token_read_so_ve_e_chama_ferramentas_de_leitura(self):
+        tok = self.novo_token("read")["token"]
+        ext = self.cliente_externo()
+        nomes = {t["name"] for t in ext.post("/api/mcp/rpc", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers=self.hdr(tok)).json()["result"]["tools"]}
+        self.assertTrue(EXTRAS <= nomes)
+        r = ext.post("/api/mcp/rpc", json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "ferramenta_de_escrita", "arguments": {}}}, headers=self.hdr(tok))
+        self.assertEqual(r.json()["error"]["code"], -32001)
+        r = ext.post("/api/mcp/call", json={"tool": "ferramenta_de_escrita", "params": {}}, headers=self.hdr(tok))
+        self.assertEqual(r.status_code, 403)
+        r = ext.post("/api/mcp/call", json={"tool": "service_recent_logs", "params": {"servico": "x"}}, headers=self.hdr(tok))
+        self.assertEqual(r.status_code, 200)
+
+    def test_lote_com_ferramenta_negada_nao_executa_a_negada(self):
+        tok = self.novo_token("read")["token"]
+        r = self.cliente_externo().post("/api/mcp/rpc", headers=self.hdr(tok), json=[
+            {"jsonrpc": "2.0", "id": 1, "method": "ping"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "outra", "arguments": {}}},
+        ])
+        por_id = {x["id"]: x for x in r.json()}
+        self.assertIn("result", por_id[1])
+        self.assertEqual(por_id[2]["error"]["code"], -32001)
+
+    def test_token_nao_cria_nem_lista_tokens(self):
+        tok = self.novo_token("full")["token"]
+        ext = self.cliente_externo()
+        self.assertEqual(ext.post("/api/mcp/tokens", json={"name": "x"}, headers=self.hdr(tok)).status_code, 401)
+        self.assertEqual(ext.get("/api/mcp/tokens", headers=self.hdr(tok)).status_code, 401)
+
+    def test_so_admin_cria_token_full(self):
+        esposa = TestClient(studio.app)
+        esposa.post("/api/login", json={"user_id": "esposa", "pin": studio.STUDIO_ENV["PIN_ESPOSA"]})
+        self.assertEqual(esposa.post("/api/mcp/tokens", json={"name": "x", "scope": "full"}).status_code, 403)
+        self.assertEqual(esposa.post("/api/mcp/tokens", json={"name": "x", "scope": "read"}).status_code, 200)
+        self.assertEqual(self.c.post("/api/mcp/tokens", json={"name": "x", "scope": "root"}).status_code, 400)
+
+    def test_listagem_nao_vaza_o_token(self):
+        criado = self.novo_token()
+        corpo = self.c.get("/api/mcp/tokens").text
+        self.assertNotIn(criado["token"], corpo)
+        self.assertIn(criado["id"], corpo)
+
+    def test_limite_de_chamadas_por_minuto(self):
+        tok = self.novo_token()["token"]
+        ext = self.cliente_externo()
+        from app import routes_mcp  # noqa: F401  (garante o módulo carregado)
+        codigos = [ext.post("/api/mcp/rpc", json={"jsonrpc": "2.0", "id": i, "method": "ping"}, headers=self.hdr(tok)).status_code for i in range(70)]
+        self.assertIn(429, codigos)
+        self.assertEqual(codigos[0], 200)
+
+
 if __name__ == "__main__":
     unittest.main()

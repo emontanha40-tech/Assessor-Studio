@@ -1,6 +1,14 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 0000000. Etapa 2 + visual "CEO" — EM ANDAMENTO (branch `claude/etapa2-permissoes-aprovacao`, 2026-11-30)
+**Trabalho em andamento. Não juntar na `main` antes de conferir os itens "não conferido".**
+- **Feito e testado (133/134 testes; a falha é só de ambiente):** `app/guided.py` (opções clicáveis extraídas do texto do agente + opções de reserva) ligado ao pipeline (`options` no resultado).
+- **Feito, NÃO conferido nas capturas de tela depois da última alteração:** tema "Conversa" (`static/tema-claude.css`/`.js`, modo claro sempre, ícones de 44 px, laranja `#C6613F`); app renomeado para **CEO** (título, cabeçalho, manifesto); cabeçalho limpo (as abas saíram; Repositórios, Time de IAs, QG dos Agentes e Dicionário foram para o menu ⋯; **a aba CEO Executivo foi escondida**, o backend dela continua); 152 trocas automáticas de cor única em `index.html`; linha laranja de progresso e botões brancos de sugestão; sem "Briefing da Missão" a cada envio (volta com `localStorage.studioBriefing='1'`).
+- **Sem testes ainda:** botões de sugestão (`guided.py`) e cartões "Aprovar?".
+- **Não feito:** tradução dos textos de progresso para só português (~22 textos em `app/main.py`); rapidez (consulta de tarefa de 4 s para ~1,5 s, progresso de 1,5 s para 0,5 s, resposta em cascata); **política de permissões e cartão "Aprovar?"** (`app/permissions.py`, `app/approvals.py`, rotas); vigilância "ainda anda" no lugar do tempo fixo; `docs/PERMISSOES.md`.
+- **Já descoberto:** o worktree isolado já é o padrão para pedidos de construção; `--permission-prompts none` existe no CLI 2.1.332 e nega na hora o que pediria permissão.
+
 ## 000000. Etapa 1 — conversa contínua (2026-11-30, branch `claude/etapa1-sessao-estilo-progresso`)
 - **`app/cli_session.py` + `docs/SESSAO-CONTINUA.md`:** Claude Code em modo conversa — memória por usuário/projeto/pasta (`--resume`), estilo de conversa como instrução de sistema (português simples, avisar passos, honestidade, **perguntar antes de ações de fora**) e progresso real do `stream-json` na linha "Programador" do Escritório Vivo. **Desligado por padrão** (`STUDIO_SESSION_MODE=1`).
 - **Segurança do encaixe:** falha de login/cota/CLI cai no caminho antigo; estouro de tempo não repete; retomada que falha recomeça uma vez; "Limpar contexto" esquece a sessão; prompt vai por stdin.

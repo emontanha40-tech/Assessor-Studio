@@ -27,7 +27,7 @@ class TestSessaoNoStudio(unittest.TestCase):
         self.log = base / "calls.jsonl"
         self.cwd = base / "proj"
         self.cwd.mkdir()
-        self.env = patch.dict(os.environ, {"STUDIO_CLAUDE_BIN": FAKE, "FAKE_LOG": str(self.log), "FAKE_MODE": "ok", "STUDIO_SESSION_MODE": "1"})
+        self.env = patch.dict(os.environ, {"STUDIO_CLAUDE_BIN": FAKE, "FAKE_LOG": str(self.log), "FAKE_MODE": "ok", "STUDIO_AGENT_ENV_EXTRA": "FAKE_*", "STUDIO_SESSION_MODE": "1"})
         self.env.start()
         self.db = patch.object(cli_session, "DEFAULT_DB", base / "s.db")
         self.db.start()

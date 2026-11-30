@@ -254,8 +254,7 @@ def _run_once(binary: str, prompt: str, cwd: Path, resume_id: str | None, timeou
     cmd = [binary, *flags, "-p", "--output-format", "stream-json", "--verbose", "--append-system-prompt", ESTILO]
     if resume_id:
         cmd += ["--resume", resume_id]
-    env = os.environ.copy()
-    env.pop("ANTHROPIC_API_KEY", None)  # usa o login da assinatura, como o caminho antigo
+    env = permissions.ambiente_do_agente()   # só o necessário: chaves e senhas do servidor não chegam ao agente
     t0 = time.time()
     try:
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

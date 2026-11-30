@@ -57,5 +57,8 @@ Espera as tarefas acabarem (até 180 s) e mostra `/api/health`. Reiniciar o serv
 - Código: `git checkout <commit anotado no passo 0>` e reiniciar.
 - Banco: copiar de volta o `jobs.db.bak-...`.
 
+## Ambiente mínimo do agente (etapa 3, fatia 1)
+O agente agora recebe só as variáveis necessárias (sem chaves do servidor). Se o `sessao_smoke.py` pedir login, o Claude usa uma variável fora da lista: libere pelo nome em `STUDIO_AGENT_ENV_EXTRA=NOME` (ou, só em emergência, `STUDIO_AGENT_ENV=total`).
+
 ## Ajustes opcionais
 `STUDIO_SESSION_IDLE_S` (300) e `STUDIO_SESSION_MAX_TOTAL_S` (3600): vigilância; `STUDIO_APPROVAL_TTL_MIN` (30): validade dos cartões; `STUDIO_QA_FATIA=testes`: roda testes entre fatias.

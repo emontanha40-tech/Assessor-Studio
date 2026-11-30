@@ -73,6 +73,44 @@ _CURINGA = re.compile(r"[*?\[\]()]")
 MAX_COMANDO = 300
 
 
+# ------------------------------------------------- ambiente mínimo do agente (etapa 3, fatia 1)
+
+# Só estas variáveis chegam ao agente. As chaves e senhas do servidor (FAL_KEY, GEMINI_API_KEY, tokens, PINs…) NÃO.
+ENV_PERMITIDAS = (
+    "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "LC_*", "TERM", "TZ", "TMPDIR", "PWD",
+    "XDG_*", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN",          # login do Claude (assinatura)
+    "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
+    "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS",
+    "VIRTUAL_ENV", "PYTHONPATH", "NODE_PATH",
+)
+
+
+def _casa(nome: str, padroes: tuple[str, ...] | list[str]) -> bool:
+    for pad in padroes:
+        if pad.endswith("*"):
+            if nome.startswith(pad[:-1]):
+                return True
+        elif nome == pad:
+            return True
+    return False
+
+
+def ambiente_do_agente(base: dict[str, str] | None = None) -> dict[str, str]:
+    """Variáveis de ambiente entregues ao agente.
+
+    `STUDIO_AGENT_ENV=minimo` (padrão): só a lista acima + o que estiver em `STUDIO_AGENT_ENV_EXTRA`
+    (nomes separados por vírgula; aceita `PREFIXO*`). `STUDIO_AGENT_ENV=total` volta ao comportamento
+    antigo (tudo, menos `ANTHROPIC_API_KEY`) — só para emergência.
+    """
+    base = dict(os.environ if base is None else base)
+    base.pop("ANTHROPIC_API_KEY", None)   # o agente usa o login da assinatura
+    if os.getenv("STUDIO_AGENT_ENV", "minimo").strip().lower() in ("total", "full", "tudo"):
+        return base
+    extras = [e.strip() for e in os.getenv("STUDIO_AGENT_ENV_EXTRA", "").split(",") if e.strip()]
+    permitidas = list(ENV_PERMITIDAS) + extras
+    return {k: v for k, v in base.items() if _casa(k, permitidas)}
+
+
 def modo() -> str:
     """`politica` (padrão) ou `livre` (emergência: volta ao comportamento antigo)."""
     return LIVRE if os.getenv("STUDIO_PERMISSIONS", POLITICA).strip().lower() in ("livre", "free", "off") else POLITICA

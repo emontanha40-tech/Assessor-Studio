@@ -31,13 +31,13 @@ DIRETIVA = (
     "por exemplo 'Enviar ao GitHub?'."
 )
 
-_BLOCK = re.compile(rf"(?:^|\n)[ \t]*{re.escape(MARK)}[ \t]*\n?((?:[ \t]*[-•*][^\n]*\n?)+)", re.IGNORECASE)
+_BLOCK = re.compile(rf"(?:^|\n)[ \t]*{re.escape(MARK)}[ \t]*\n?((?:[ \t]*(?:[-•*]|\d+[.)])[ \t]+[^\n]*\n?)+)", re.IGNORECASE)
 _MD = re.compile(r"[*_`#>]+")
 
 
 def clean_option(raw: str) -> str:
     """Limpa uma linha de opção: sem marcadores, sem markdown, sem segredos e com tamanho limitado."""
-    t = re.sub(r"^[\s\-•*\d.)]+", "", raw or "").strip()
+    t = re.sub(r"^\s*(?:[-•*]|\d+[.)])\s*", "", raw or "").strip()   # só o marcador (não come "3 passos")
     t = _MD.sub("", t).strip(" :.;")
     t = redact(re.sub(r"\s+", " ", t))
     if len(t) > MAX_LEN:

@@ -73,9 +73,9 @@ header.is-scrolled {
 .hdr-nav-btn.active { background: var(--surface); color: var(--brand); box-shadow: var(--shadow-sm); }
 .menu-btn { color: var(--text); }
 .exec-menu {
-  background: var(--glass) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
-  border-color: var(--border);
+  background: var(--surface) !important;   /* opaco: o texto de trás nunca atrapalha a leitura */
+  border-color: var(--border); min-width: 252px !important;
+  box-shadow: 0 14px 36px rgba(31, 30, 29, 0.16) !important;
 }
 .menu-item { color: var(--text); }
 .menu-item:hover { background: var(--surface-soft); }
@@ -376,3 +376,10 @@ button:disabled { opacity: 0.55; }
 .msg.bot > :nth-child(6) { animation-delay: 320ms; } .msg.bot > :nth-child(n+7) { animation-delay: 380ms; }
 @media (prefers-reduced-motion: reduce) { .msg.bot > * { animation: none !important; } }
 html.static-mode .msg.bot > * { animation: none !important; }
+
+/* Linha de progresso: o texto quebra por palavra, nunca é cortado no meio */
+.pipeline-card .pipe-prog-meta { align-items: flex-start; }
+.pipeline-card .pipe-prog-stage { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; align-items: flex-start; }
+.pipeline-card .pipe-prog-stage::before { margin-top: 2px; }
+.pipeline-card .pipe-prog-stats { flex: 0 0 auto; padding-top: 2px; }
+.pipeline-card .pipe-step .pipe-text { overflow-wrap: anywhere; }

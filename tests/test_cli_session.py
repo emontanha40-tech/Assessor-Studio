@@ -96,7 +96,7 @@ class TestProgressoEErros(Base):
         self.run_it(progress=vistos.append)
         self.assertIn("Lendo app/main.py", vistos)
         self.assertIn("Editando app/main.py", vistos)
-        self.assertTrue(any(v.startswith("💬 Vou ler o arquivo") for v in vistos))
+        self.assertTrue(any(v.startswith("Vou ler o arquivo") for v in vistos))
         bash = next(v for v in vistos if v.startswith("Rodando"))
         self.assertNotIn("abc123456789", bash)
 

@@ -71,7 +71,7 @@ class TestAcompanhamentoSoPortugues(unittest.TestCase):
         ev = {"type": "assistant", "message": {"content": [{"type": "text", "text": "Let me look at the code first"}]}}
         self.assertEqual(cli_session.describe_event(ev), [])
         ev["message"]["content"][0]["text"] = "Vou olhar o código primeiro"
-        self.assertEqual(cli_session.describe_event(ev), ["💬 Vou olhar o código primeiro"])
+        self.assertEqual(cli_session.describe_event(ev), ["Vou olhar o código primeiro"])
 
 
 if __name__ == "__main__":

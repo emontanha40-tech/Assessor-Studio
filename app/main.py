@@ -6,6 +6,7 @@ from app.config import ASSESSOR_ROOT, PROJECTS_ROOT, PROJECTS_ROOT_ESPOSA
 from app import approvals, cli_session, evolution, fatias, guided, permissions, security
 from app.routes_approvals import create_approvals_router
 from app.routes_evolution import create_evolution_router
+from app.texto_limpo import sem_emoji
 from app.logging_setup import get_logger
 _log = get_logger(__name__)
 
@@ -178,7 +179,7 @@ class OfficeHub:
             "type": "agent_event",
             "agent": agent,
             "state": state,
-            "bubble": bubble,
+            "bubble": sem_emoji(bubble),
             "meta": meta or {},
             "ts": time.time(),
         }
@@ -211,7 +212,7 @@ class OfficeHub:
             self.disconnect(user_id, ws)
 
     async def emit_progress(self, user_id: str, text: str, job_id: str = "") -> None:
-        payload = {"type": "progress", "text": text, "job_id": job_id, "ts": time.time()}
+        payload = {"type": "progress", "text": sem_emoji(text), "job_id": job_id, "ts": time.time()}
         dead: list[WebSocket] = []
         for ws in list(self._conns.get(user_id, set())):
             try:
@@ -224,6 +225,7 @@ class OfficeHub:
             self.disconnect(user_id, ws)
 
     async def emit_step(self, user_id: str, job_id: str, agent: str, summary: str, status: str = "working") -> None:
+        agent, summary = sem_emoji(agent), sem_emoji(summary)
         payload = {
             "type": "pipeline_step",
             "job_id": job_id,
@@ -1361,7 +1363,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             "Nada de molde fixo (STATUS / O QUE FOI FEITO / PRÓXIMO PASSO) em toda resposta: estruture só quando houve trabalho de verdade. "
             "Não reinicie o serviço assessor-studio no meio da tarefa. Para mostrar um app em teste local, use "
             "`![Nome](/api/screenshot?url=http://127.0.0.1:PORTA/caminho)`. Não use links file:/// nem caminhos longos. "
-            "No fim, uma linha ---VOZ--- e 1 frase curta e natural para leitura em áudio.\n"
+            "Não use emojis nem símbolos decorativos. No fim, uma linha ---VOZ--- e 1 frase curta e natural para leitura em áudio.\n"
             f"{guided.DIRETIVA}\n"
             f"- {regras.regras_texto(extras=True)}\n\n"
             f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
@@ -1395,7 +1397,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
             f"[PEDIDO DO USUÁRIO]\n{texto}"
         )
-    user_meta = f"📁 {detected_proj}" if detected_proj else ""
+    user_meta = detected_proj if detected_proj else ""
     _append_history(user_id, detected_proj, "user", texto, user_meta)
     _detalhado = os.getenv("STUDIO_MODO_DETALHADO") == "1"   # modo antigo: briefing e rodapés do Mentalista em toda resposta
     if _detalhado:
@@ -1730,7 +1732,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             if _pend else "\n\n🚫 O agente tentou algo que a política bloqueia por segurança: veja o cartão abaixo."
         )
 
-    final_reply = reply + alerta_guardiao + qa_badge + worktree_note + svc_note + approval_note
+    final_reply = sem_emoji(reply + alerta_guardiao + qa_badge + worktree_note + svc_note + approval_note)
     action, reason = _evaluate_context_hygiene(user_id, detected_proj, texto, final_reply, mode)
 
     if action == "clear":
@@ -1741,14 +1743,14 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         extra = f" {cp_note}" if cp_note else ""
         if _detalhado:
             final_reply += f"\n\n🧹 **Higiene Automática (Mentalista):** Ponto de salvamento criado após o fim da etapa (histórico preservado no chat).{extra}"
-        _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
+        _append_history(user_id, detected_proj, "bot", final_reply, f"{dur}s • {used_model}")
         await hub.emit(user_id, "mentalista", "done", "Ponto de salvamento criado e histórico preservado ✅")
         await hub.emit_step(user_id, job_id, "Mentalista", "Ponto de salvamento criado (histórico preservado)", "done")
         await hub.emit_context_action(user_id, detected_proj, "compact", {"reason": reason, "checkpoint": cp_note})
     elif action == "compact":
         await hub.emit(user_id, "mentalista", "working", f"Contexto acumulado ({reason}): compactando histórico...")
         await hub.emit_step(user_id, job_id, "Mentalista", f"Compactando histórico ({reason})...", "working")
-        _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
+        _append_history(user_id, detected_proj, "bot", final_reply, f"{dur}s • {used_model}")
         comp_res = _compact_history(user_id, detected_proj)
         if comp_res.get("compacted") and _detalhado:
             final_reply += (
@@ -1763,7 +1765,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         await hub.emit_step(user_id, job_id, "Mentalista", "Contexto compactado com sucesso", "done")
         await hub.emit_context_action(user_id, detected_proj, "compact", comp_res)
     else:
-        _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
+        _append_history(user_id, detected_proj, "bot", final_reply, f"{dur}s • {used_model}")
     asyncio.create_task(_delayed_idle(user_id))
     return {"reply": final_reply, "voice_text": voice_summary or reply, "model": used_model, "tier": camada, "intent": intencao, "duration": dur, "project": detected_proj, "mode": mode, "worktree": worktree_meta, "options": options, "approvals": approvals_out}
 

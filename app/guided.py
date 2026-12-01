@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 
 from app.logging_setup import redact
+from app.texto_limpo import sem_emoji
 
 MAX_OPTIONS = 4
 MAX_LEN = 70
@@ -39,7 +40,7 @@ def clean_option(raw: str) -> str:
     """Limpa uma linha de opção: sem marcadores, sem markdown, sem segredos e com tamanho limitado."""
     t = re.sub(r"^\s*(?:[-•*]|\d+[.)])\s*", "", raw or "").strip()   # só o marcador (não come "3 passos")
     t = _MD.sub("", t).strip(" :.;")
-    t = redact(re.sub(r"\s+", " ", t))
+    t = sem_emoji(redact(re.sub(r"\s+", " ", t))).strip()
     if len(t) > MAX_LEN:
         t = t[: MAX_LEN - 1].rstrip() + "…"
     return t

@@ -1,6 +1,11 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 000000000000. Sem emojis (branch `claude/sem-emojis`, 2026-12-01)
+- **Regra nova do pastor:** nada de emojis na interface; só ícones premium.
+- **Feito:** `app/texto_limpo.py` limpa respostas, histórico, etapas, progresso, rodapés e opções; `tema-claude.js` limpa a tela e desenha os cartões "Aprovar?" com ícones SVG (conferido no navegador: sem emoji, sem erro de JS). +9 testes (242; só falha o do token do GitHub).
+- **Falta:** ícones próprios para os painéis secundários; linha de progresso sem comandos crus; resposta ao vivo; conversa sem esperar obra; revisar a fatia A que o CEO fez.
+
 ## 00000000000. Testes confiáveis (branch `claude/testes-confiaveis`, 2026-12-01)
 - **Pedido leve no ar** (PR #12; servidor atualizado e reiniciado às 19:03): "Olá" responde em **5,6 s**, curto e natural, sem o molde de entrega.
 - **Falha achada pelo pastor no iPhone:** o CEO disse que a fatia A estava feita, mas os testes não rodaram (`fastapi` ausente no Python do sistema). Mudança podia passar sem teste.

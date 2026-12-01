@@ -8,7 +8,7 @@ import uuid
 
 args = sys.argv[1:]
 if "--help" in args:
-    print("Usage: claude [options]\n  --permission-mode <mode>\n" + ("  --permission-prompts <target>  Who answers permission prompts\n" if os.environ.get("FAKE_HELP_PP", "1") == "1" else ""))
+    print("Usage: claude [options]\n  --permission-mode <mode>\n" + ("  --permission-prompts <target>  Who answers permission prompts\n" if os.environ.get("FAKE_HELP_PP", "1") == "1" else "") + ("  --include-partial-messages  Include partial message chunks\n" if os.environ.get("FAKE_HELP_PARCIAL", "1") == "1" else ""))
     sys.exit(0)
 prompt = sys.stdin.read()
 log = os.environ.get("FAKE_LOG")
@@ -33,6 +33,11 @@ if mode == "resume_fail" and resume:
     sys.exit(1)
 sid = resume or str(uuid.uuid4())
 out({"type": "system", "subtype": "init", "session_id": sid})
+if "--include-partial-messages" in args:        # texto aos poucos, como o Claude de verdade
+    out({"type": "stream_event", "session_id": sid, "event": {"type": "message_start"}})
+    for pedaco in ("Olá, ", "tudo ", "bem! ---VOZ--- oi"):
+        out({"type": "stream_event", "session_id": sid, "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": pedaco}}})
+    out({"type": "stream_event", "session_id": sid, "event": {"type": "message_stop"}})
 if mode == "slow_active":          # demora, mas sempre mexendo: NÃO pode ser considerado travado
     for i in range(8):
         out({"type": "assistant", "session_id": sid, "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file_path": f"a{i}.py"}}]}})

@@ -90,6 +90,31 @@
     }).observe(doc.body, { childList: true, subtree: true, characterData: true });
   }
 
+  // ---------- resposta ao vivo (texto que chega aos poucos) ----------
+  var vivo = null;
+  function pertoDoFim(chat) { return chat.scrollHeight - chat.scrollTop - chat.clientHeight < 160; }
+  window.studioTextoParcial = function (jobId, texto) {
+    var chat = $('chat');
+    texto = semEmoji(texto);
+    if (!chat || !String(texto).trim()) return;
+    var seguir = pertoDoFim(chat);
+    if (!vivo || !vivo.isConnected) {
+      vivo = doc.createElement('div');
+      vivo.className = 'msg bot live-reply';
+      vivo.setAttribute('aria-live', 'polite');
+      vivo.innerHTML = '<div class="live-text"></div>';
+      chat.appendChild(vivo);
+    }
+    vivo.setAttribute('data-job', jobId || '');
+    var alvo = vivo.querySelector('.live-text');
+    alvo.innerHTML = (typeof formatBotHtml === 'function') ? formatBotHtml(texto) : esc(texto).replace(/\n/g, '<br>');
+    if (seguir) chat.scrollTop = chat.scrollHeight;
+  };
+  window.studioLimparTextoParcial = function () {
+    if (vivo && vivo.parentNode) vivo.parentNode.removeChild(vivo);
+    vivo = null;
+  };
+
   // ---------- tela inicial (chat vazio) ----------
   var SPARK = '<svg class="hero-spark" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true">' +
     '<path d="M24 5v38M5 24h38M10.6 10.6l26.8 26.8M37.4 10.6 10.6 37.4"/></svg>';

@@ -200,5 +200,28 @@ class TestConversaSemFila(unittest.TestCase):
         self.assertEqual((usadas, status), ([""], "done"))
 
 
+class TestTextoAoVivoNoHub(unittest.TestCase):
+    class WsFalso:
+        def __init__(self):
+            self.recebidos = []
+
+        async def send_json(self, payload):
+            self.recebidos.append(payload)
+
+    def test_emit_text_corta_marcadores_e_emojis(self):
+        import asyncio
+        ws = self.WsFalso()
+        studio.hub._conns["admin-vivo"] = {ws}
+        try:
+            asyncio.run(studio.hub.emit_text("admin-vivo", "j1", "📌 Olá, tudo bem?\n---OPCOES---\n- Rodar testes"))
+            asyncio.run(studio.hub.emit_text("admin-vivo", "j1", "Resposta curta ---VOZ--- fala em áudio"))
+        finally:
+            studio.hub._conns.pop("admin-vivo", None)
+        self.assertEqual([p["type"] for p in ws.recebidos], ["partial_text", "partial_text"])
+        self.assertEqual(ws.recebidos[0]["text"], "Olá, tudo bem?")
+        self.assertEqual(ws.recebidos[1]["text"], "Resposta curta")
+        self.assertEqual(ws.recebidos[0]["job_id"], "j1")
+
+
 if __name__ == "__main__":
     unittest.main()

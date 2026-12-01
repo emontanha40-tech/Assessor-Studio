@@ -3759,10 +3759,15 @@
             chat.scrollTop = chat.scrollHeight;
           }
         }
+        if (data.type === 'partial_text' && window.studioTextoParcial) {
+          window.studioTextoParcial(data.job_id, data.text);   // resposta ao vivo, palavra por palavra
+        }
         if (data.type === 'chat_result' && data.result) {
+          if (window.studioLimparTextoParcial) window.studioLimparTextoParcial();
           deliverChatResult(data.job_id, data.result);
         }
         if (data.type === 'chat_error') {
+          if (window.studioLimparTextoParcial) window.studioLimparTextoParcial();
           deliverChatError(data.job_id, data.detail);
         }
       };
@@ -4193,6 +4198,7 @@
     function addMsg(text, who, meta = '') {
       // Briefing da Missão (resquício do modo antigo, ainda no histórico salvo): só aparece com localStorage.studioBriefing='1'
       try { if (who === 'bot' && String(meta || '').includes('Briefing da Missão') && localStorage.getItem('studioBriefing') !== '1') return; } catch (e) {}
+      if (who === 'bot' && window.studioLimparTextoParcial) window.studioLimparTextoParcial();   // a resposta final substitui o texto ao vivo
       const chat = document.getElementById('chat');
       const div = document.createElement('div');
       div.className = `msg ${who}`;

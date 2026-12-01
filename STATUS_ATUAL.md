@@ -1,6 +1,11 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 000000000000000. Resposta ao vivo (branch `claude/resposta-ao-vivo`, 2026-12-01)
+- **Feito:** o texto do CEO aparece enquanto ele escreve (balão que cresce; a resposta final o substitui). `STUDIO_STREAM_TEXTO=0` desliga. +5 testes e teste no navegador (um balão só, formatação, sem emoji, sem erro de JS). 
+- **Atenção:** o formato real dos eventos parciais do Claude **ainda não foi visto no servidor**. Conferir após atualizar; se não aparecer texto ao vivo, a resposta final continua chegando normalmente.
+- **Falta:** ícones próprios nos painéis secundários; revisar a fatia A que o CEO fez; reinício automático sem confirmação; atualizar o servidor com tudo isso.
+
 ## 00000000000000. Conversa sem fila (branch `claude/conversa-sem-fila`, 2026-12-01)
 - **Feito:** só obra espera a fila do projeto; conversa, pergunta e plano respondem na hora (um "Olá" chegou a esperar 17 min atrás de uma obra). +4 testes e 3 testes de fila ajustados (mensagem de obra); 246 testes, só falha o do token do GitHub.
 - **Já na `main`:** pedido leve, testes confiáveis, sem emojis, progresso sem comandos crus (PR #15).

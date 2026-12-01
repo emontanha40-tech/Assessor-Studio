@@ -52,3 +52,8 @@ Com `STUDIO_PERMISSIONS=politica` (padrão) o CLI roda com a política de permis
 ## Progresso sem comandos crus (2026-12-01)
 - A linha laranja não mostra mais o comando de terminal ("Rodando: cd /home/ubuntu/workspaces/... && wc -l"). `cli_session.traduzir_comando` troca por uma frase curta em português: "Rodando os testes", "Conferindo a sintaxe", "Conferindo as mudanças", "Lendo o projeto", "Enviando ao GitHub", "Mexendo em um serviço"… Comando desconhecido vira "Rodando um comando". Caminhos e segredos nunca aparecem.
 - O cartão "Aprovar?" continua mostrando o comando completo, porque é ali que o pastor decide.
+
+## Resposta ao vivo (2026-12-01)
+- **Como funciona:** o servidor pede ao Claude o texto aos poucos (`--include-partial-messages`, quando o CLI tem o recurso) e manda cada trecho para a tela pelo WebSocket (`partial_text`, no máximo a cada 0,15 s). A tela mostra um balão que cresce enquanto o CEO escreve (com a mesma formatação da resposta final); quando a resposta final chega, ela substitui o balão. Texto sem emojis, sem os marcadores `---VOZ---` e `---OPCOES---`, e sem segredos.
+- **Desligar:** `STUDIO_STREAM_TEXTO=0`. CLI antigo, sem o recurso: segue como antes (só a resposta final).
+- **Não validado com o Claude real:** o formato exato dos eventos `stream_event` foi escrito pela documentação do formato e testado com o Claude de mentira. Conferir no servidor depois de atualizar.

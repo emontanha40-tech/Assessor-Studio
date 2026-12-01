@@ -51,6 +51,7 @@ ESTILO = (
     "- Se um comando for NEGADO por falta de permissão, NÃO tente contornar (outro comando, outro caminho): explique em uma frase "
     "o que queria fazer e pare. O sistema mostra ao pastor um botão de aprovação; se ele aprovar, você receberá a ordem.\n"
     "- Nunca mostre senhas, tokens ou chaves.\n"
+    "- Não use emojis nem símbolos decorativos: a interface usa ícones próprios. Texto simples, com negrito só quando ajudar.\n"
     "- Ao final, resuma em poucas linhas: o que mudou, como foi conferido e o próximo passo."
 )
 
@@ -171,7 +172,7 @@ def describe_event(ev: dict[str, Any]) -> list[str]:
         if block.get("type") == "text":
             first = (block.get("text") or "").strip().splitlines()
             if first and first[0].strip() and parece_portugues(first[0]):
-                out.append("💬 " + redact(first[0].strip())[:90])
+                out.append(redact(first[0].strip())[:90])
         elif block.get("type") == "tool_use":
             name, inp = block.get("name", ""), block.get("input") or {}
             f = _short(inp.get("file_path") or inp.get("path") or inp.get("notebook_path"))

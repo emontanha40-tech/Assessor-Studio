@@ -131,5 +131,30 @@ class TestTesteAntesDeAplicar(unittest.TestCase):
             self.assertTrue(all(ord(c) < 0x2190 for c in nota), nota)
 
 
+class TestSemEmojiNoServidor(unittest.TestCase):
+    def setUp(self):
+        studio.LOGIN_LIMITER = studio.security.LoginLimiter()
+        studio.LOGIN_USER_LIMITER = studio.security.LoginLimiter(max_failures=99, window=900, lock=300)
+        self.c = TestClient(studio.app)
+        self.c.post("/api/login", json={"user_id": "admin", "pin": studio.STUDIO_ENV["PIN_ADMIN"]})
+
+    def test_resposta_e_historico_saem_sem_emoji(self):
+        with patch("app.main._run_llm_sync", return_value=("📌 **STATUS** feito ✅\n⚠️ confira os testes 🚀", "claude-sessao")):
+            d = self.c.post("/api/chat", json={"message": "Olá, tudo bem com você?", "project": ""}).json()
+        self.assertEqual(d["reply"], "**STATUS** feito\nAtenção: confira os testes")
+        h = studio._load_history("admin", "")
+        self.assertNotIn("\u23f1", h[-1].get("meta", ""))          # sem o cronômetro de emoji no rodapé
+        self.assertTrue(h[-1]["meta"].endswith("claude-sessao"))
+
+    def test_etapas_e_progresso_do_hub_saem_sem_emoji(self):
+        import asyncio
+        studio.CHAT_JOBS["j-emoji"] = {}
+        try:
+            asyncio.run(studio.hub.emit_step("admin", "j-emoji", "Guardião QA", "🛡️ Validado sem erros ✅", "done"))
+            self.assertEqual(studio.CHAT_JOBS["j-emoji"]["step_label"], "Guardião QA: Validado sem erros")
+        finally:
+            studio.CHAT_JOBS.pop("j-emoji", None)
+
+
 if __name__ == "__main__":
     unittest.main()

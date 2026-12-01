@@ -3,6 +3,7 @@
    - botão de enviar "apagado" quando o campo está vazio
    - cabeçalho compacto + barra de progresso de rolagem
    - cartões "Aprovar?" (permissões) renderizados no chat
+   - sem emojis: texto limpo e ícones próprios (traço fino, uma cor)
    Fail-safe: sem JS, com ?static=true ou prefers-reduced-motion tudo continua visível. */
 (function () {
   'use strict';
@@ -27,6 +28,66 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  // ---------- sem emojis: só ícones próprios ----------
+  var EMOJI_RX = new RegExp('[\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{26FF}\\u{2702}-\\u{2712}\\u{2714}\\u{2716}-\\u{27B0}' +
+    '\\u{2B00}-\\u{2BFF}\\u{231A}-\\u{23FF}\\u{2194}-\\u{21AA}\\u{25AA}-\\u{25FE}\\u{2934}\\u{2935}\\u{FE0F}\\u{200D}\\u{20E3}]+[ \\t]?', 'gu');
+  function semEmoji(t) {
+    return String(t == null ? '' : t).replace(/\u26A0\uFE0F?\s*/g, 'Atenção: ').replace(/([0-9#*])\uFE0F?\u20E3/g, '$1').replace(EMOJI_RX, '');
+  }
+  window.studioSemEmoji = semEmoji;
+
+  var ICONES = {
+    pausa: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+    bloqueio: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    ok: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
+    nao: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+    aviso: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/>'
+  };
+  function icone(nome) {
+    return '<svg class="ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONES[nome] || '') + '</svg>';
+  }
+
+  var PULAR = 'textarea, input, code, pre, script, style, .msg.user';
+  function limparTexto(t) {
+    var p = t.parentNode;
+    if (!p || (p.closest && p.closest(PULAR))) return;
+    var novo = semEmoji(t.nodeValue);
+    if (novo !== t.nodeValue) t.nodeValue = novo;
+  }
+  function limparNo(raiz) {
+    if (!raiz) return;
+    if (raiz.nodeType === 3) { limparTexto(raiz); return; }
+    if (raiz.nodeType !== 1) return;
+    var w = doc.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null), n, nos = [];
+    while ((n = w.nextNode())) nos.push(n);
+    nos.forEach(limparTexto);
+    ['title', 'aria-label', 'placeholder'].forEach(function (at) {
+      var itens = raiz.querySelectorAll ? raiz.querySelectorAll('[' + at + ']') : [];
+      Array.prototype.forEach.call(itens, function (el) {
+        var v = el.getAttribute(at), nv = semEmoji(v);
+        if (v !== nv) el.setAttribute(at, nv);
+      });
+    });
+  }
+  function vigiarEmojis() {
+    limparNo(doc.body);
+    if (!('MutationObserver' in window)) return;
+    var fila = [], agendado = false;
+    function rodar() {
+      agendado = false;
+      var lote = fila; fila = [];
+      lote.forEach(limparNo);
+    }
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        if (m.type === 'characterData') fila.push(m.target);
+        else Array.prototype.forEach.call(m.addedNodes, function (n) { fila.push(n); });
+      });
+      if (!agendado) { agendado = true; (window.requestAnimationFrame || setTimeout)(rodar); }
+    }).observe(doc.body, { childList: true, subtree: true, characterData: true });
   }
 
   // ---------- tela inicial (chat vazio) ----------
@@ -124,7 +185,7 @@
 
   function cartaoHtml(a) {
     var bloqueado = a.can_approve === false;
-    var titulo = '<p class="ap-title">' + (bloqueado ? '🚫 ' : '⏸️ ') + esc(a.title || 'Preciso da sua aprovação') + '</p>';
+    var titulo = '<p class="ap-title">' + icone(bloqueado ? 'bloqueio' : 'pausa') + esc(a.title || 'Preciso da sua aprovação') + '</p>';
     var porque = a.why ? '<p class="ap-why">' + esc(a.why) + '</p>' : '';
     var cmd = a.detail ? '<code class="ap-cmd">' + esc(a.detail) + '</code>' : '';
     var acoes = bloqueado
@@ -146,13 +207,13 @@
         var estado = doc.createElement('p');
         estado.className = 'ap-state';
         if (!res.ok) {
-          estado.textContent = '⚠️ ' + ((res.d && res.d.detail) || 'Não foi possível registrar sua decisão.');
+          estado.innerHTML = icone('aviso') + esc((res.d && res.d.detail) || 'Não foi possível registrar sua decisão.');
           botoes.forEach(function (b) { b.disabled = false; });
           card.appendChild(estado);
           return;
         }
         if (acoes) acoes.remove();
-        estado.textContent = aprovar ? '✅ Aprovado. Continuando…' : '✋ Recusado. Não vou fazer isso.';
+        estado.innerHTML = aprovar ? icone('ok') + 'Aprovado. Continuando…' : icone('nao') + 'Recusado. Não vou fazer isso.';
         card.appendChild(estado);
         if (aprovar && res.d.job_id && typeof followApprovedJob === 'function') {
           followApprovedJob(res.d.job_id, res.d.eta_label, res.d.eta_secs);
@@ -161,7 +222,7 @@
       .catch(function () {
         botoes.forEach(function (b) { b.disabled = false; });
         var e = doc.createElement('p');
-        e.className = 'ap-state'; e.textContent = '⚠️ Falha de rede. Tente de novo.';
+        e.className = 'ap-state'; e.innerHTML = icone('aviso') + 'Falha de rede. Tente de novo.';
         card.appendChild(e);
       });
   }
@@ -258,6 +319,7 @@
     setInterval(marcarEnvio, 800); // o campo é limpo por código ao enviar
     ligarRolagem();
     setTimeout(carregarPendentes, 1500);
+    vigiarEmojis();
   }
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', iniciar);

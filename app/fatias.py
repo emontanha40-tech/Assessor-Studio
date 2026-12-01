@@ -113,7 +113,7 @@ def pedido_vago(texto: str, intencao: str = "", complexidade: int = 0) -> bool:
 DIRETIVA_VAGO = (
     "\n[PEDIDO POUCO CLARO — NÃO ALTERE NADA AINDA]\n"
     "O pedido não diz exatamente o quê. Em vez de adivinhar: (1) diga em 1 frase como você entendeu; "
-    "(2) proponha de 2 a 3 interpretações concretas, a mais segura marcada com ⭐; (3) pergunte qual seguir. "
+    "(2) proponha de 2 a 3 interpretações concretas, a mais segura marcada como recomendada; (3) pergunte qual seguir. "
     "As opções clicáveis no final devem ser essas interpretações.\n"
 )
 

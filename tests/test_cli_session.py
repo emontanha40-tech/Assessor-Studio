@@ -21,7 +21,7 @@ class Base(unittest.TestCase):
         self.store = cli_session.SessionStore(base / "s.db")
         self.cwd = base / "proj"
         self.cwd.mkdir()
-        env = {"STUDIO_CLAUDE_BIN": FAKE, "FAKE_LOG": str(self.log), "FAKE_MODE": "ok"}
+        env = {"STUDIO_CLAUDE_BIN": FAKE, "FAKE_LOG": str(self.log), "FAKE_MODE": "ok", "STUDIO_AGENT_ENV_EXTRA": "FAKE_*"}
         self.env = patch.dict(os.environ, env)
         self.env.start()
         self.gap = patch.object(cli_session, "PROGRESS_MIN_GAP_S", 0.0)

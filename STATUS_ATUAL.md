@@ -1,6 +1,12 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 00000000. Etapa 3, fatia 1 — ambiente mínimo do agente (branch `claude/etapa3-ambiente-minimo`, 2026-11-30)
+- **Feito:** o agente (`claude`) deixou de herdar todas as variáveis do servidor. `permissions.ambiente_do_agente()` entrega só uma lista fixa (PATH, HOME, idioma, proxy/certificados, login do Claude…). Chaves e senhas (`FAL_KEY`, `GEMINI_API_KEY`, PINs, tokens) **não chegam mais ao agente**. `STUDIO_AGENT_ENV_EXTRA=NOME1,PREFIXO_*` libera nomes específicos; `STUDIO_AGENT_ENV=total` volta ao antigo (emergência).
+- **Testes:** +5 (lista, extras, modo total, ambiente do servidor intacto, e o CLI de mentira confirma que não recebe as chaves). Suíte: 217, só a falha de ambiente (token do GitHub).
+- **Risco a conferir no servidor:** se o login do Claude usar uma variável que não está na lista, o agente pede login. Rodar `scripts/sessao_smoke.py` e, se falhar, usar `STUDIO_AGENT_ENV_EXTRA` com o nome da variável. Plano completo em `docs/ETAPA3-ISOLAMENTO.md` (PR #7).
+- **Falta (etapa 3):** sondar o servidor (Docker?), contêiner descartável, internet por lista, registro em tabela, texto do cartão.
+
 ## 0000000. Etapa 2 + visual "CEO" — PRONTA PARA REVISÃO (branch `claude/etapa2-permissoes-aprovacao`, 2026-11-30)
 **Não juntar na `main` sem pedido do pastor. Antes de ligar `STUDIO_SESSION_MODE=1` no servidor, rodar `python3 scripts/sessao_smoke.py` e `python3 scripts/permissoes_smoke.py` (o formato real dos eventos e de `permission_denials` só foi testado com um CLI de mentira).**
 - **Feito, testado e conferido em capturas (iPhone 390 e 360 px, claro; sem rolagem lateral, sem erros, contraste AA):** tema "Conversa" (`static/tema-claude.css`/`.js`: modo claro sempre, ícones de 44 px, laranja `#C6613F`); app renomeado para **CEO**; cabeçalho limpo (abas saíram; Repositórios, Time de IAs, QG dos Agentes e Dicionário estão no menu ⋯, que agora é opaco; **a aba CEO Executivo foi escondida**, o backend dela continua); 152 trocas de cor única em `index.html` + regra de botões/ícones; **linha laranja de progresso** (símbolo girando + palavra da operação + tempo, sem barras grandes); **botões brancos de sugestão** (`app/guided.py`: o agente devolve `---OPCOES---`, o servidor tira do texto e entrega `options`; opções de reserva por tipo de pedido); sem "Briefing da Missão" a cada envio (volta com `localStorage.studioBriefing='1'`); cartão "Aprovar?" já desenhado na tela (backend ainda não).

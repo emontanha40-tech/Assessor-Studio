@@ -15,7 +15,7 @@ log = os.environ.get("FAKE_LOG")
 resume = args[args.index("--resume") + 1] if "--resume" in args else None
 if log:
     with open(log, "a", encoding="utf-8") as f:
-        f.write(json.dumps({"args": args, "prompt": prompt, "resume": resume}) + "\n")
+        f.write(json.dumps({"args": args, "prompt": prompt, "resume": resume, "env_keys": sorted(os.environ)}) + "\n")
 mode = os.environ.get("FAKE_MODE", "ok")
 
 

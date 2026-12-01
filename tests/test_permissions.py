@@ -108,6 +108,41 @@ class TestClassificacao(unittest.TestCase):
         self.assertIn("git push origin x", p)
 
 
+class TestAmbienteMinimo(unittest.TestCase):
+    BASE = {"PATH": "/usr/bin", "HOME": "/root", "LANG": "pt_BR.UTF-8", "LC_ALL": "C", "FAL_KEY": "x", "GEMINI_API_KEY": "y",
+            "ANTHROPIC_API_KEY": "z", "SEGREDO_TESTE": "s", "STUDIO_PIN": "1", "HTTPS_PROXY": "http://p", "CLAUDE_CONFIG_DIR": "/c"}
+
+    def _amb(self, **env):
+        with patch.dict(os.environ, env, clear=False):
+            for k in ("STUDIO_AGENT_ENV", "STUDIO_AGENT_ENV_EXTRA"):
+                if k not in env:
+                    os.environ.pop(k, None)
+            return permissions.ambiente_do_agente(dict(self.BASE))
+
+    def test_padrao_tira_chaves_e_senhas_e_mantem_o_necessario(self):
+        e = self._amb()
+        for k in ("FAL_KEY", "GEMINI_API_KEY", "ANTHROPIC_API_KEY", "SEGREDO_TESTE", "STUDIO_PIN"):
+            self.assertNotIn(k, e)
+        for k in ("PATH", "HOME", "LANG", "LC_ALL", "HTTPS_PROXY", "CLAUDE_CONFIG_DIR"):
+            self.assertIn(k, e)
+
+    def test_extra_libera_nome_exato_e_prefixo(self):
+        e = self._amb(STUDIO_AGENT_ENV_EXTRA="FAL_KEY, SEGREDO_*")
+        self.assertIn("FAL_KEY", e)
+        self.assertIn("SEGREDO_TESTE", e)
+        self.assertNotIn("GEMINI_API_KEY", e)
+
+    def test_modo_total_volta_ao_antigo_mas_nunca_leva_a_chave_anthropic(self):
+        e = self._amb(STUDIO_AGENT_ENV="total")
+        self.assertIn("FAL_KEY", e)
+        self.assertNotIn("ANTHROPIC_API_KEY", e)
+
+    def test_nao_altera_o_ambiente_do_servidor(self):
+        antes = dict(self.BASE)
+        self._amb()
+        self.assertEqual(self.BASE, antes)
+
+
 class TestCLIComPolitica(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -116,7 +151,7 @@ class TestCLIComPolitica(unittest.TestCase):
         self.store = cli_session.SessionStore(b / "s.db")
         self.cwd = b / "p"
         self.cwd.mkdir()
-        self.env = patch.dict(os.environ, {"STUDIO_CLAUDE_BIN": FAKE, "FAKE_LOG": str(self.log), "FAKE_MODE": "ok", "FAKE_HELP_PP": "1"})
+        self.env = patch.dict(os.environ, {"STUDIO_CLAUDE_BIN": FAKE, "FAKE_LOG": str(self.log), "FAKE_MODE": "ok", "STUDIO_AGENT_ENV_EXTRA": "FAKE_*", "FAKE_HELP_PP": "1"})
         self.env.start()
         cli_session._CAPS.clear()
 
@@ -130,6 +165,15 @@ class TestCLIComPolitica(unittest.TestCase):
 
     def run_it(self, **kw):
         return cli_session.run("faça", self.cwd, "admin", "P", 20, None, self.store, **kw)
+
+    def test_agente_nao_recebe_as_chaves_do_servidor(self):
+        import json
+        with patch.dict(os.environ, {"FAL_KEY": "segredo", "GEMINI_API_KEY": "segredo", "STUDIO_PIN": "1"}):
+            self.run_it()
+        chaves = json.loads(self.log.read_text(encoding="utf-8").splitlines()[0])["env_keys"]
+        for k in ("FAL_KEY", "GEMINI_API_KEY", "STUDIO_PIN"):
+            self.assertNotIn(k, chaves)
+        self.assertIn("PATH", chaves)
 
     def test_executa_com_politica_e_sem_a_chave_perigosa(self):
         self.run_it()
@@ -188,7 +232,7 @@ class TestVigilanciaAindaAnda(unittest.TestCase):
         self.store = cli_session.SessionStore(b / "s.db")
         self.cwd = b / "p"
         self.cwd.mkdir()
-        self.env = patch.dict(os.environ, {"STUDIO_CLAUDE_BIN": FAKE, "FAKE_MODE": "ok"})
+        self.env = patch.dict(os.environ, {"STUDIO_CLAUDE_BIN": FAKE, "FAKE_MODE": "ok", "STUDIO_AGENT_ENV_EXTRA": "FAKE_*"})
         self.env.start()
         cli_session._CAPS.clear()
 

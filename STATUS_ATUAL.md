@@ -1,6 +1,12 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 000000000. Caminho rápido do CEO (branch `claude/caminho-rapido`, 2026-12-01)
+- **Ligado no servidor** `STUDIO_SESSION_MODE=1` (reinício às 17:21; testes reais com o Claude: memória, retomada e permissões com aprovação de uso único ✅). Teste no iPhone: o CEO respondeu, mas **levou ~3 min** (resposta do modelo: 8 s).
+- **Causa (registros do servidor):** `cli_session.wants()` só usava o Claude na camada "claude"; o Seletor escolhia camadas baratas e o roteador antigo tentava IA local (`ollama/qwen3.5:2b`, tempo esgotado) e Gemini (`gemini-3.8-flash-high`, modelo inválido) antes de responder.
+- **Feito nesta fatia:** sessão do Claude para todo pedido automático; sem briefing e sem rodapés do Mentalista; tela não desenha o briefing antigo do histórico. +4 testes. Detalhes em `docs/SESSAO-CONTINUA.md`.
+- **Falta:** fila por projeto (obras longas travam a conversa), resposta ao vivo, limpar Gemini/Ollama do roteador.
+
 ## 00000000. Etapa 3, fatia 1 — ambiente mínimo do agente (branch `claude/etapa3-ambiente-minimo`, 2026-11-30)
 - **Feito:** o agente (`claude`) deixou de herdar todas as variáveis do servidor. `permissions.ambiente_do_agente()` entrega só uma lista fixa (PATH, HOME, idioma, proxy/certificados, login do Claude…). Chaves e senhas (`FAL_KEY`, `GEMINI_API_KEY`, PINs, tokens) **não chegam mais ao agente**. `STUDIO_AGENT_ENV_EXTRA=NOME1,PREFIXO_*` libera nomes específicos; `STUDIO_AGENT_ENV=total` volta ao antigo (emergência).
 - **Testes:** +5 (lista, extras, modo total, ambiente do servidor intacto, e o CLI de mentira confirma que não recebe as chaves). Suíte: 217, só a falha de ambiente (token do GitHub).

@@ -1,0 +1,63 @@
+"""Caminho rápido do CEO: conversa direto com o Claude, sem briefing e sem rodapés (precisa da biblioteca)."""
+import os
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from fastapi.testclient import TestClient
+
+from app import cli_session
+from app import main as studio
+
+
+class TestRoteamentoDaSessao(unittest.TestCase):
+    def chamar(self, env, tier="local"):
+        tok = cli_session.SESSION_OWNER.set(("admin", "P"))
+        try:
+            with patch.dict(os.environ, env):
+                return studio._run_llm_sync("Olá", Path("."), "auto", "orientar", tier=tier)
+        finally:
+            cli_session.SESSION_OWNER.reset(tok)
+
+    def test_camada_barata_tambem_usa_a_sessao_e_nao_o_roteador_antigo(self):
+        with patch.object(studio, "_try_session_run", return_value=("oi", "claude-sessao")), \
+             patch.object(studio.provedores.motor_llm, "executar_roteado", side_effect=AssertionError("não deve usar o caminho antigo")):
+            self.assertEqual(self.chamar({"STUDIO_SESSION_MODE": "1"}), ("oi", "claude-sessao"))
+
+    def test_tiers_claude_volta_ao_roteador_antigo(self):
+        res = SimpleNamespace(sucesso=True, texto="do roteador", modelo="m", provedor="p", erro_detalhe="")
+        with patch.object(studio, "_try_session_run", side_effect=AssertionError("não deve usar a sessão")), \
+             patch.object(studio.provedores.motor_llm, "executar_roteado", return_value=res):
+            self.assertEqual(self.chamar({"STUDIO_SESSION_MODE": "1", "STUDIO_SESSION_TIERS": "claude"}), ("do roteador", "m"))
+
+
+class TestSemRuido(unittest.TestCase):
+    def setUp(self):
+        studio.LOGIN_LIMITER = studio.security.LoginLimiter()
+        studio.LOGIN_USER_LIMITER = studio.security.LoginLimiter(max_failures=99, window=900, lock=300)
+        self.c = TestClient(studio.app)
+        self.c.post("/api/login", json={"user_id": "admin", "pin": studio.STUDIO_ENV["PIN_ADMIN"]})
+
+    def pedir(self, env=None):
+        with patch.dict(os.environ, env or {}), patch("app.main._run_llm_sync", return_value=("Feito.", "claude-sessao")):
+            self.c.post("/api/chat", json={"message": "Olá, tudo bem com você?", "project": ""})
+        return studio._load_history("admin", "")
+
+    def test_por_padrao_nao_grava_o_briefing_da_missao(self):
+        h = self.pedir()
+        self.assertEqual([m["who"] for m in h[-2:]], ["user", "bot"])      # pergunta e resposta, nada no meio
+        self.assertNotIn("Briefing", h[-1].get("meta", ""))
+
+    def test_modo_detalhado_traz_o_briefing_de_volta(self):
+        h = self.pedir({"STUDIO_MODO_DETALHADO": "1"})
+        self.assertTrue(any("Briefing" in (m.get("meta") or "") for m in h[-3:]))
+
+
+if __name__ == "__main__":
+    unittest.main()

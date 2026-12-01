@@ -179,11 +179,15 @@ class TestDescricoes(unittest.TestCase):
         self.assertLess(len(out), 60)
         self.assertTrue(out.endswith("x.py"))
 
-    def test_so_usa_sessao_para_claude(self):
+    def test_com_a_sessao_ligada_todo_pedido_automatico_vai_ao_claude(self):
         self.assertTrue(cli_session.wants("auto", "claude"))
         self.assertTrue(cli_session.wants("claude", None))
-        self.assertFalse(cli_session.wants("auto", "flash"))
-        self.assertFalse(cli_session.wants("gemini", "claude"))
+        self.assertTrue(cli_session.wants("auto", "flash"))      # antes caía no roteador de custo (local, Gemini…) e levava minutos
+        self.assertTrue(cli_session.wants("auto", "local"))
+        self.assertFalse(cli_session.wants("gemini", "claude"))   # quem escolhe outro motor de propósito continua com ele
+        with patch.dict(os.environ, {"STUDIO_SESSION_TIERS": "claude"}):
+            self.assertTrue(cli_session.wants("auto", "claude"))
+            self.assertFalse(cli_session.wants("auto", "flash"))  # volta ao desenho antigo
         os.environ.pop("STUDIO_SESSION_MODE", None)
         self.assertFalse(cli_session.enabled())
 

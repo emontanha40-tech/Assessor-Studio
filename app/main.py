@@ -1361,8 +1361,9 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         )
     user_meta = f"📁 {detected_proj}" if detected_proj else ""
     _append_history(user_id, detected_proj, "user", texto, user_meta)
-    briefing_md = _build_mission_briefing(texto, detected_proj)
-    _append_history(user_id, detected_proj, "bot", briefing_md, "🎯 Briefing da Missão")
+    _detalhado = os.getenv("STUDIO_MODO_DETALHADO") == "1"   # modo antigo: briefing e rodapés do Mentalista em toda resposta
+    if _detalhado:
+        _append_history(user_id, detected_proj, "bot", _build_mission_briefing(texto, detected_proj), "🎯 Briefing da Missão")
     t0 = time.time()
 
     _low_q = (texto or "").strip().lower()
@@ -1696,7 +1697,8 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         cp_note = await asyncio.to_thread(_auto_checkpoint, proj_dir, detected_proj) if detected_proj else ""
         # NÃO apagar o arquivo de histórico visível do Chat de Programação — manter todas as tarefas visíveis para acompanhamento
         extra = f" {cp_note}" if cp_note else ""
-        final_reply += f"\n\n🧹 **Higiene Automática (Mentalista):** Ponto de salvamento criado após o fim da etapa (histórico preservado no chat).{extra}"
+        if _detalhado:
+            final_reply += f"\n\n🧹 **Higiene Automática (Mentalista):** Ponto de salvamento criado após o fim da etapa (histórico preservado no chat).{extra}"
         _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
         await hub.emit(user_id, "mentalista", "done", "Ponto de salvamento criado e histórico preservado ✅")
         await hub.emit_step(user_id, job_id, "Mentalista", "Ponto de salvamento criado (histórico preservado)", "done")
@@ -1706,7 +1708,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         await hub.emit_step(user_id, job_id, "Mentalista", f"Compactando histórico ({reason})...", "working")
         _append_history(user_id, detected_proj, "bot", final_reply, f"⏱️ {dur}s • {used_model}")
         comp_res = _compact_history(user_id, detected_proj)
-        if comp_res.get("compacted"):
+        if comp_res.get("compacted") and _detalhado:
             final_reply += (
                 f"\n\n📦 **Otimização Automática (Mentalista):** Histórico anterior sintetizado e compactado "
                 f"({comp_res.get('saved', 0)} msgs condensadas) para economia de cota e foco na tarefa."

@@ -4191,6 +4191,8 @@
     }
 
     function addMsg(text, who, meta = '') {
+      // Briefing da Missão (resquício do modo antigo, ainda no histórico salvo): só aparece com localStorage.studioBriefing='1'
+      try { if (who === 'bot' && String(meta || '').includes('Briefing da Missão') && localStorage.getItem('studioBriefing') !== '1') return; } catch (e) {}
       const chat = document.getElementById('chat');
       const div = document.createElement('div');
       div.className = `msg ${who}`;

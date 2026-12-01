@@ -547,6 +547,24 @@ def _auto_checkpoint(proj_dir: Path, project: str) -> str:
     return ""
 
 
+def _avaliar_qa_da_copia(wt_dir: Path) -> tuple[bool, str]:
+    """Testes de verdade na cópia isolada, antes de aplicar. Devolve (bloqueia, nota em português, sem emoji).
+
+    Teste que falha BLOQUEIA a aplicação; teste que não pôde rodar não bloqueia, mas a resposta avisa claramente.
+    """
+    from app import qa_seal
+    try:
+        status, detalhe = qa_seal.run_real_qa(wt_dir)
+    except Exception as exc:
+        _log.warning("Falha tratada ao testar a cópia isolada: %r", exc)
+        status, detalhe = "QA_PENDENTE_OU_ERRO", f"erro ao rodar os testes: {str(exc)[:100]}"
+    if status == "QA_OK":
+        return False, f"\n\nTestes na cópia isolada: {detalhe}."
+    if status == "QA_ALERTA":
+        return True, f"\n\nNão apliquei: os testes falharam na cópia isolada ({detalhe}). O projeto principal ficou intacto."
+    return False, f"\n\nNão consegui testar automaticamente ({detalhe}). Revise antes de usar."
+
+
 def _run_independent_qa(proj_dir: Path) -> str:
     """Revisor independente pós-edição (0 tokens): roda check/sintaxe real se houve alteração."""
     if not proj_dir.is_dir() or not (proj_dir / ".git").exists():
@@ -1151,6 +1169,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         detected_proj = ""
 
     cli_session.SESSION_OWNER.set((user_id, detected_proj))
+    cli_session.PATH_EXTRA.set([d for d in (str(proj_dir / ".venv" / "bin"), str(Path(sys.executable).parent)) if Path(d).is_dir()])
     cli_session.DENIALS.set([])
     cli_session.ALLOWED_EXTRA.set(None)
     if req.approval_id:   # continuação de um cartão aprovado: libera SÓ aquele comando, UMA vez
@@ -1598,6 +1617,11 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
                 await hub.emit(user_id, "programador", "done", f"Correção na cópia isolada {heal_try}/{max_heal} concluída")
 
             app_wt: dict[str, Any] = {}
+            nota_qa = ""
+            if rev_wt.get("diff_bytes", 0) > 0:
+                bloqueia_qa, nota_qa = await asyncio.to_thread(_avaliar_qa_da_copia, wt_dir)
+                if bloqueia_qa:
+                    rev_wt = {**rev_wt, "aprovado": False}   # nunca aplica código que falha nos testes
             if rev_wt.get("diff_bytes", 0) > 0:
                 if rev_wt.get("aprovado"):
                     mid = job_id or f"studio-{int(time.time())}"
@@ -1612,6 +1636,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             else:
                 await hub.emit(user_id, "guardiao", "done", "Cópia isolada sem alterações pendentes")
                 await hub.emit_step(user_id, job_id, "Guardião QA", "Validado sem erros", "done")
+            worktree_note += nota_qa
             worktree_meta = {
                 "usado": True,
                 "aprovado": bool(rev_wt.get("aprovado")),

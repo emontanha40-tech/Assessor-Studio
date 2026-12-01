@@ -97,5 +97,39 @@ class TestPedidoLeve(unittest.TestCase):
         self.assertIn("REGRAS OBRIGATÓRIAS DE ENTREGA FINAL", p)
 
 
+class TestTesteAntesDeAplicar(unittest.TestCase):
+    def avaliar(self, status, detalhe):
+        with patch("app.qa_seal.run_real_qa", return_value=(status, detalhe)):
+            return studio._avaliar_qa_da_copia(Path("/tmp"))
+
+    def test_teste_que_falha_bloqueia_a_aplicacao(self):
+        bloqueia, nota = self.avaliar("QA_ALERTA", "testes falharam: FAILED (failures=1)")
+        self.assertTrue(bloqueia)
+        self.assertIn("Não apliquei", nota)
+        self.assertIn("intacto", nota)
+
+    def test_teste_que_passa_nao_bloqueia_e_conta_quantos(self):
+        bloqueia, nota = self.avaliar("QA_OK", "225 testes passaram")
+        self.assertFalse(bloqueia)
+        self.assertIn("225 testes passaram", nota)
+
+    def test_sem_teste_nao_bloqueia_mas_avisa_sem_esconder(self):
+        bloqueia, nota = self.avaliar("QA_PENDENTE_OU_ERRO", "projeto sem testes automatizados")
+        self.assertFalse(bloqueia)
+        self.assertIn("Não consegui testar", nota)
+        self.assertIn("sem testes automatizados", nota)
+
+    def test_erro_ao_rodar_os_testes_vira_aviso_e_nao_derruba_a_resposta(self):
+        with patch("app.qa_seal.run_real_qa", side_effect=RuntimeError("boom")):
+            bloqueia, nota = studio._avaliar_qa_da_copia(Path("/tmp"))
+        self.assertFalse(bloqueia)
+        self.assertIn("Não consegui testar", nota)
+
+    def test_notas_sem_emoji(self):
+        for st in ("QA_OK", "QA_ALERTA", "QA_PENDENTE_OU_ERRO"):
+            _, nota = self.avaliar(st, "x")
+            self.assertTrue(all(ord(c) < 0x2190 for c in nota), nota)
+
+
 if __name__ == "__main__":
     unittest.main()

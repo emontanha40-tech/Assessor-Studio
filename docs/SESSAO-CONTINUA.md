@@ -33,3 +33,8 @@ Com `STUDIO_PERMISSIONS=politica` (padrão) o CLI roda com a política de permis
 - Com `STUDIO_SESSION_MODE=1` o pedido enviado ao Claude é **enxuto**: contexto do projeto, regras, histórico recente, as opções clicáveis e a linha `---VOZ---`. Saíram o molde fixo "STATUS / O QUE FOI FEITO / PRÓXIMO PASSO" e a instrução de "100% de autonomia" (que contradizia a política de permissões). A resposta passa a ser natural e curta, como no Claude.
 - **Antes (teste no iPhone, 2026-12-01 18:44):** um "Olá" respondeu em 8,2 s, mas com "PRÓXIMO PASSO" numerado e "Sugestões" repetindo os botões.
 - `STUDIO_PROMPT_LEVE=0` volta ao pedido completo antigo. Sem a sessão ligada nada muda.
+
+## Testes confiáveis na cópia isolada (2026-12-01)
+- **Problema (iPhone, 2026-12-01 19:04):** o CEO disse que a fatia A estava feita, mas "os testes não rodaram, porque falta o `fastapi` neste ambiente". O agente rodava `python3` do sistema, sem as bibliotecas do projeto, e a mudança podia seguir sem ter sido testada.
+- **Agora:** o `PATH` do agente começa pelo Python do projeto (`<projeto>/.venv/bin`) e pelo Python do próprio servidor, então `python3 -m unittest` usa as bibliotecas certas (`cli_session.PATH_EXTRA`).
+- **Trava antes de aplicar:** depois da revisão, o servidor roda os testes de verdade na cópia isolada (`qa_seal.run_real_qa`). **Teste que falha bloqueia a aplicação** ("Não apliquei… o projeto principal ficou intacto"). **Projeto sem teste ou erro ao testar não bloqueia, mas a resposta avisa** ("Não consegui testar automaticamente…"). Teste que passa mostra quantos.

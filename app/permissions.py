@@ -95,7 +95,7 @@ def _casa(nome: str, padroes: tuple[str, ...] | list[str]) -> bool:
     return False
 
 
-def ambiente_do_agente(base: dict[str, str] | None = None) -> dict[str, str]:
+def ambiente_do_agente(base: dict[str, str] | None = None, path_extra: list[str] | None = None) -> dict[str, str]:
     """Variáveis de ambiente entregues ao agente.
 
     `STUDIO_AGENT_ENV=minimo` (padrão): só a lista acima + o que estiver em `STUDIO_AGENT_ENV_EXTRA`
@@ -105,10 +105,17 @@ def ambiente_do_agente(base: dict[str, str] | None = None) -> dict[str, str]:
     base = dict(os.environ if base is None else base)
     base.pop("ANTHROPIC_API_KEY", None)   # o agente usa o login da assinatura
     if os.getenv("STUDIO_AGENT_ENV", "minimo").strip().lower() in ("total", "full", "tudo"):
-        return base
-    extras = [e.strip() for e in os.getenv("STUDIO_AGENT_ENV_EXTRA", "").split(",") if e.strip()]
-    permitidas = list(ENV_PERMITIDAS) + extras
-    return {k: v for k, v in base.items() if _casa(k, permitidas)}
+        env = base
+    else:
+        extras = [e.strip() for e in os.getenv("STUDIO_AGENT_ENV_EXTRA", "").split(",") if e.strip()]
+        permitidas = list(ENV_PERMITIDAS) + extras
+        env = {k: v for k, v in base.items() if _casa(k, permitidas)}
+    # `python3` do agente deve ser o do projeto (com as bibliotecas dele), e não o do sistema: sem isso os testes
+    # falham com "No module named fastapi" e a mudança chega sem ter sido testada.
+    dirs = [d for d in (path_extra or []) if d and os.path.isdir(d)]
+    if dirs:
+        env["PATH"] = os.pathsep.join(dirs + [p for p in env.get("PATH", "").split(os.pathsep) if p and p not in dirs])
+    return env
 
 
 def modo() -> str:

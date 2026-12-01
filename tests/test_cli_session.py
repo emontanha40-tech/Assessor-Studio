@@ -98,7 +98,8 @@ class TestProgressoEErros(Base):
         self.assertIn("Editando app/main.py", vistos)
         self.assertTrue(any(v.startswith("Vou ler o arquivo") for v in vistos))
         bash = next(v for v in vistos if v.startswith("Rodando"))
-        self.assertNotIn("abc123456789", bash)
+        self.assertEqual(bash, "Rodando os testes")            # frase em português, nunca o comando cru
+        self.assertFalse(any("abc123456789" in v for v in vistos))
 
     def test_limite_de_frequencia_do_progresso(self):
         vistos = []
@@ -159,6 +160,38 @@ class TestArmazenamento(unittest.TestCase):
         self.assertNotIn("/home/", self.st.make_key("admin", "P", "/home/ubuntu/segredo"))
 
 
+class TestTraducaoDeComandos(unittest.TestCase):
+    def test_comandos_viram_frases_em_portugues(self):
+        t = cli_session.traduzir_comando
+        casos = {
+            "python3 -m unittest discover -s tests": "Rodando os testes",
+            "npm test": "Rodando os testes",
+            "python3 -m py_compile app/main.py": "Conferindo a sintaxe",
+            "git status --short": "Conferindo as mudanças",
+            "git -C /x/y diff": "Conferindo as mudanças",
+            "git add -A": "Preparando as mudanças",
+            "git commit -m x": "Salvando um ponto no histórico",
+            "git push origin main": "Enviando ao GitHub",
+            "cd /home/ubuntu/workspaces/Projetos/P && ls -la": "Lendo o projeto",
+            "mkdir novo": "Criando uma pasta",
+            "rm arquivo": "Apagando arquivos",
+            "curl -s https://x.com": "Acessando a internet",
+            "sudo systemctl restart app": "Mexendo em um serviço",
+            "pip install requests": "Instalando pacotes",
+            "python3 script.py": "Rodando um programa",
+            "comando-desconhecido --x": "Rodando um comando",
+            "": "Rodando um comando",
+        }
+        for cmd, esperado in casos.items():
+            self.assertEqual(t(cmd), esperado, cmd)
+
+    def test_nunca_mostra_caminho_nem_segredo(self):
+        for cmd in ("cat /home/ubuntu/.ssh/id_rsa", "curl -H 'Authorization: Bearer sk-abc123456789' https://x"):
+            frase = cli_session.traduzir_comando(cmd)
+            self.assertNotIn("/home", frase)
+            self.assertNotIn("abc123456789", frase)
+
+
 class TestDescricoes(unittest.TestCase):
     def ev(self, name, inp):
         return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}}
@@ -170,6 +203,7 @@ class TestDescricoes(unittest.TestCase):
         self.assertEqual(d(self.ev("WebSearch", {})), ["Pesquisando na internet"])
         self.assertEqual(d(self.ev("Task", {})), ["Chamando um ajudante"])
         self.assertEqual(d(self.ev("Bash", {"command": "   "})), ["Rodando um comando"])
+        self.assertEqual(d(self.ev("Bash", {"command": "cd /home/u/p && wc -l app/main.py"})), ["Lendo o projeto"])
         self.assertEqual(d(self.ev("Coisa", {})), ["Usando uma ferramenta"])
         self.assertEqual(d(self.ev("mcp__x__y", {})), ["Consultando uma ferramenta externa"])
         self.assertEqual(d({"type": "user"}), [])

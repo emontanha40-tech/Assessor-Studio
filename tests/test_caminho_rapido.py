@@ -156,5 +156,49 @@ class TestSemEmojiNoServidor(unittest.TestCase):
             studio.CHAT_JOBS.pop("j-emoji", None)
 
 
+class TestConversaSemFila(unittest.TestCase):
+    def req(self, msg, **kw):
+        return studio.ChatReq(message=msg, project="Assessor-Studio", **kw)
+
+    def test_conversa_pergunta_e_plano_nao_esperam_a_fila(self):
+        for msg in ("Olá", "Qual o status do projeto?", "Como estão os projetos agora?", "O que mudou hoje?"):
+            self.assertFalse(studio._precisa_fila(self.req(msg)), msg)
+
+    def test_obra_espera_a_fila(self):
+        for msg in ("Crie o arquivo utils.py com a função soma", "Corrija o erro de login", "Autorizado: execute o próximo passo",
+                    "Implemente a fila por projeto"):
+            self.assertTrue(studio._precisa_fila(self.req(msg)), msg)
+
+    def test_aprovacao_e_modos_de_obra_sempre_esperam(self):
+        self.assertTrue(studio._precisa_fila(self.req("Olá", approval_id="abc")))
+        self.assertTrue(studio._precisa_fila(self.req("Olá", mode="executar")))
+        self.assertTrue(studio._precisa_fila(self.req("Olá", use_worktree=True)))
+
+    def rodar_job(self, msg):
+        import asyncio
+        usadas = []
+
+        async def trava_falsa(proj, fabrica, on_queued=None, on_acquired=None):
+            usadas.append(proj)
+            return await fabrica()
+
+        async def pipeline_falso(req, user_id, job_id=""):
+            return {"reply": "ok", "model": "teste", "project": ""}
+
+        studio.CHAT_JOBS["j-fila"] = {"project": "", "status": "running", "created_at": 0}
+        try:
+            with patch.object(studio, "_run_with_project_lock", trava_falsa), patch.object(studio, "_process_chat_pipeline", pipeline_falso):
+                asyncio.run(studio._run_chat_job("j-fila", studio.ChatReq(message=msg, project=""), "admin"))
+            return usadas, studio.CHAT_JOBS["j-fila"]["status"]
+        finally:
+            studio.CHAT_JOBS.pop("j-fila", None)
+
+    def test_job_de_conversa_pula_a_trava_e_job_de_obra_usa(self):
+        usadas, status = self.rodar_job("Olá, tudo bem?")
+        self.assertEqual((usadas, status), ([], "done"))
+        usadas, status = self.rodar_job("Crie o arquivo utils.py")
+        self.assertEqual((usadas, status), ([""], "done"))
+
+
 if __name__ == "__main__":
     unittest.main()

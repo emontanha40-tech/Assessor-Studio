@@ -44,3 +44,7 @@ Com `STUDIO_PERMISSIONS=politica` (padrão) o CLI roda com a política de permis
 - **Servidor:** `app/texto_limpo.py` (`sem_emoji`) limpa tudo o que vai para a tela: resposta final e histórico, etapas e progresso do `hub`, rodapé de tempo e projeto, opções clicáveis. O aviso vira "Atenção:" (não perde o sentido). O Claude também recebe a instrução de não usar emojis.
 - **Tela:** `static/tema-claude.js` limpa o texto dos balões do assistente, menus e títulos (menos as mensagens do próprio pastor, `code` e campos de digitação), e vigia o que chega depois. Os cartões "Aprovar?" usam ícones SVG.
 - **Limite:** painéis secundários (Repositórios, Time de IAs…) perdem o emoji, mas ainda não têm ícone próprio no lugar.
+
+## Conversa sem esperar a obra (2026-12-01)
+- **Problema:** a fila "uma tarefa por projeto" fazia um simples "Olá" esperar a obra de 10 a 17 minutos que estivesse rodando ("Na fila: aguardando outra tarefa…"). Um "Olá" chegou a esperar 1.041 s e terminar com erro.
+- **Agora:** só obra (que pode alterar arquivos) entra na fila. Conversa, pergunta e plano (intenções `conversa`, `consulta`, `planejamento`) respondem na hora, em paralelo: esses modos só leem (permissão `plan`), então não disputam arquivos. Aprovações do cartão, `use_worktree` e modos de obra (`executar`, `work`) sempre esperam a fila. A decisão usa a mesma lógica de intenção do pipeline (`_intencao_efetiva`).

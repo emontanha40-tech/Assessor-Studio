@@ -224,6 +224,22 @@ class OfficeHub:
         for ws in dead:
             self.disconnect(user_id, ws)
 
+    async def emit_text(self, user_id: str, job_id: str, text: str) -> None:
+        """Texto que o Claude está escrevendo agora (resposta ao vivo). Sem os marcadores internos e sem emojis."""
+        limpo = text or ""
+        for marca in ("---VOZ---", "---OPCOES---"):
+            limpo = limpo.split(marca)[0]
+        payload = {"type": "partial_text", "job_id": job_id, "text": sem_emoji(limpo).rstrip(), "ts": time.time()}
+        dead: list[WebSocket] = []
+        for ws in list(self._conns.get(user_id, set())):
+            try:
+                await ws.send_json(payload)
+            except Exception as _exc:
+                _log.warning("Falha tratada em emit_text: %r", _exc)
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(user_id, ws)
+
     async def emit_step(self, user_id: str, job_id: str, agent: str, summary: str, status: str = "working") -> None:
         agent, summary = sem_emoji(agent), sem_emoji(summary)
         payload = {
@@ -1044,6 +1060,15 @@ def _make_progress_cb(user_id: str, job_id: str, loop: asyncio.AbstractEventLoop
     return _cb
 
 
+def _make_text_cb(user_id: str, job_id: str, loop: asyncio.AbstractEventLoop):
+    """Entrega à tela o texto que o Claude está escrevendo (chamado de dentro de uma thread)."""
+
+    def _cb(texto: str) -> None:
+        asyncio.run_coroutine_threadsafe(hub.emit_text(user_id, job_id, texto), loop)
+
+    return _cb
+
+
 def _try_session_run(prompt: str, cwd: Path, timeout: int, mode: str = "executar") -> tuple[str, str] | None:
     """Conversa contínua com o Claude (memória, estilo e progresso real). None = usar o caminho antigo."""
     owner = cli_session.SESSION_OWNER.get()
@@ -1219,6 +1244,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
         else:
             _log.warning("Aprovação %s inválida, usada ou expirada: seguindo sem liberação extra.", req.approval_id)
     cli_session.PROGRESS_CB.set(_make_progress_cb(user_id, job_id, asyncio.get_running_loop()))
+    cli_session.TEXT_CB.set(_make_text_cb(user_id, job_id, asyncio.get_running_loop()) if job_id else None)
 
     # 1. Guardião pré-cheque (0 tokens)
     ver_pre = guardiao.verificar_pedido(texto)

@@ -61,6 +61,9 @@ PROGRESS_CB: contextvars.ContextVar[Callable[[str], None] | None] = contextvars.
 # Liberações aprovadas pelo pastor para ESTA execução (uma vez, comando exato) e lista onde caem os pedidos negados
 ALLOWED_EXTRA: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar("studio_allowed_extra", default=None)
 DENIALS: contextvars.ContextVar[list[dict[str, Any]] | None] = contextvars.ContextVar("studio_denials", default=None)
+# Recebe o texto que o Claude está escrevendo (acumulado), para a tela mostrar a resposta ao vivo
+TEXT_CB: contextvars.ContextVar[Callable[[str], None] | None] = contextvars.ContextVar("studio_text_cb", default=None)
+TEXT_MIN_GAP_S = 0.15
 # Pastas com o Python do projeto (venv), postas na frente do PATH do agente
 PATH_EXTRA: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar("studio_path_extra", default=None)
 
@@ -284,6 +287,23 @@ def _suporta_prompts_none(binary: str) -> bool:
     return ok
 
 
+def _suporta_texto_parcial(binary: str) -> bool:
+    """O CLI tem `--include-partial-messages` (texto aos poucos)? `STUDIO_STREAM_TEXTO=0` desliga."""
+    if os.getenv("STUDIO_STREAM_TEXTO", "1").strip().lower() in ("0", "off", "no", "nao", "não"):
+        return False
+    chave = binary + "|parcial"
+    if chave in _CAPS:
+        return _CAPS[chave]
+    ok = False
+    try:
+        r = subprocess.run([binary, "--help"], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+        ok = "--include-partial-messages" in (r.stdout or "") + (r.stderr or "")
+    except (OSError, subprocess.SubprocessError):
+        _log.warning("Não foi possível ler a ajuda do CLI do Claude; seguindo sem texto ao vivo.", exc_info=True)
+    _CAPS[chave] = ok
+    return ok
+
+
 def _classify(text: str) -> str:
     low = text.lower()
     if any(k in low for k in ("login", "auth", "unauthenticated", "sign in", "credential")):
@@ -299,6 +319,11 @@ def _run_once(binary: str, prompt: str, cwd: Path, resume_id: str | None, timeou
     """`timeout` é o limite SEM ATIVIDADE (idle); `max_total` é o teto de segurança da execução inteira."""
     flags = perm_flags if perm_flags is not None else permissions.flags_cli("executar", None, _suporta_prompts_none(binary))
     cmd = [binary, *flags, "-p", "--output-format", "stream-json", "--verbose", "--append-system-prompt", ESTILO]
+    texto_cb = TEXT_CB.get()
+    if texto_cb is not None and _suporta_texto_parcial(binary):
+        cmd += ["--include-partial-messages"]
+    else:
+        texto_cb = None
     if resume_id:
         cmd += ["--resume", resume_id]
     env = permissions.ambiente_do_agente(path_extra=PATH_EXTRA.get())   # só o necessário: chaves e senhas do servidor não chegam ao agente
@@ -336,6 +361,7 @@ def _run_once(binary: str, prompt: str, cwd: Path, resume_id: str | None, timeou
     texts: list[str] = []
     noise: list[str] = []
     last_emit, last_label = 0.0, ""
+    ao_vivo, ao_vivo_t = "", 0.0       # texto da mensagem atual e quando foi enviado à tela
     try:
         try:
             proc.stdin.write(prompt)
@@ -355,6 +381,31 @@ def _run_once(binary: str, prompt: str, cwd: Path, resume_id: str | None, timeou
             if not isinstance(ev, dict):
                 continue
             session_id = ev.get("session_id") or session_id
+            if ev.get("type") == "stream_event":
+                if texto_cb is None:
+                    continue
+                e = ev.get("event") or {}
+                if not isinstance(e, dict):
+                    continue
+                if e.get("type") == "message_start":
+                    ao_vivo = ""
+                elif e.get("type") == "content_block_delta":
+                    d = e.get("delta") or {}
+                    if isinstance(d, dict) and d.get("type") == "text_delta" and d.get("text"):
+                        ao_vivo += str(d["text"])
+                        agora = time.time()
+                        if agora - ao_vivo_t >= TEXT_MIN_GAP_S:
+                            ao_vivo_t = agora
+                            try:
+                                texto_cb(redact(ao_vivo))
+                            except Exception:
+                                _log.warning("Falha ao enviar o texto ao vivo", exc_info=True)
+                elif e.get("type") == "message_stop" and ao_vivo:
+                    try:
+                        texto_cb(redact(ao_vivo))      # entrega o final da mensagem, sem esperar o intervalo
+                    except Exception:
+                        _log.warning("Falha ao enviar o texto ao vivo", exc_info=True)
+                continue
             if ev.get("type") == "result":
                 result_ev = ev
             elif ev.get("type") == "assistant":

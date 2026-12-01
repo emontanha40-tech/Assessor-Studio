@@ -192,6 +192,51 @@ class TestTraducaoDeComandos(unittest.TestCase):
             self.assertNotIn("abc123456789", frase)
 
 
+class TestTextoAoVivo(Base):
+    def rodar_com_texto(self, extra_env=None):
+        vistos = []
+        tok = cli_session.TEXT_CB.set(vistos.append)
+        try:
+            with patch.object(cli_session, "TEXT_MIN_GAP_S", 0.0), patch.dict(os.environ, extra_env or {}):
+                cli_session._CAPS.clear()
+                r = self.run_it()
+        finally:
+            cli_session.TEXT_CB.reset(tok)
+        return r, vistos
+
+    def test_texto_chega_aos_poucos_e_o_resultado_final_continua_o_mesmo(self):
+        r, vistos = self.rodar_com_texto()
+        self.assertTrue(r.ok)
+        self.assertEqual(vistos[0], "Olá, ")
+        self.assertEqual(vistos[-1], "Olá, tudo bem! ---VOZ--- oi")       # acumulado, na ordem
+        self.assertEqual(sorted(vistos, key=len), vistos)                  # só cresce
+        self.assertIn("--include-partial-messages", self.calls()[0]["args"])
+        self.assertIn("Feito.", r.text)                                    # o texto final vem do resultado, não do fluxo parcial
+
+    def test_sem_callback_nao_pede_o_texto_parcial(self):
+        self.run_it()
+        self.assertNotIn("--include-partial-messages", self.calls()[0]["args"])
+
+    def test_desligado_por_variavel_ou_cli_antigo(self):
+        r, vistos = self.rodar_com_texto({"STUDIO_STREAM_TEXTO": "0"})
+        self.assertEqual(vistos, [])
+        self.assertNotIn("--include-partial-messages", self.calls()[0]["args"])
+        r2, vistos2 = self.rodar_com_texto({"FAKE_HELP_PARCIAL": "0"})      # CLI que não conhece o recurso
+        self.assertTrue(r2.ok)
+        self.assertEqual(vistos2, [])
+
+    def test_texto_ao_vivo_nunca_mostra_segredo(self):
+        vistos = []
+        tok = cli_session.TEXT_CB.set(vistos.append)
+        try:
+            with patch.object(cli_session, "TEXT_MIN_GAP_S", 0.0):
+                cli_session._CAPS.clear()
+                self.run_it()
+        finally:
+            cli_session.TEXT_CB.reset(tok)
+        self.assertTrue(all("abc123456789" not in v for v in vistos))
+
+
 class TestDescricoes(unittest.TestCase):
     def ev(self, name, inp):
         return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}}

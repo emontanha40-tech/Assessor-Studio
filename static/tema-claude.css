@@ -387,3 +387,10 @@ html.static-mode .msg.bot > * { animation: none !important; }
 /* Ícones próprios (traço fino, uma cor): no lugar dos emojis */
 .ic { display: inline-block; vertical-align: -3px; margin-right: 6px; flex: none; }
 .ap-title .ic { color: var(--brand, #C6613F); }
+
+/* Resposta ao vivo: o texto aparece enquanto o CEO escreve; a resposta final a substitui */
+.live-reply .live-text::after { content: ""; display: inline-block; width: 2px; height: 1.05em; margin-left: 3px; vertical-align: -0.15em;
+  background: var(--brand, #C6613F); animation: studio-cursor 1s steps(2, start) infinite; }
+@keyframes studio-cursor { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .live-reply .live-text::after { animation: none; } }
+html.static-mode .live-reply .live-text::after { animation: none; }

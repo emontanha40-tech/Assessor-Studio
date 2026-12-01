@@ -28,6 +28,11 @@ class TestPipelineFatias(unittest.TestCase):
         self.c = TestClient(studio.app)
         self.c.post("/api/login", json={"user_id": "esposa", "pin": studio.STUDIO_ENV["PIN_ESPOSA"]})
         self.vistos = []
+        # Os testes não podem gastar o orçamento diário de verdade (sem isso, depois de muitas rodadas o Seletor para a fila)
+        for alvo, kw in (("app.main.seletor.registrar", {}), ("app.main.seletor.restante", {"return_value": 10**9})):
+            falso = patch(alvo, **kw)
+            falso.start()
+            self.addCleanup(falso.stop)
 
         def fake_llm(prompt, cwd, provider="auto", mode="executar", tier=None):
             self.vistos.append({"prompt": prompt, "mode": mode, "tier": tier})

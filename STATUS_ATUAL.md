@@ -1,6 +1,12 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 00000000000. Testes confiáveis (branch `claude/testes-confiaveis`, 2026-12-01)
+- **Pedido leve no ar** (PR #12; servidor atualizado e reiniciado às 19:03): "Olá" responde em **5,6 s**, curto e natural, sem o molde de entrega.
+- **Falha achada pelo pastor no iPhone:** o CEO disse que a fatia A estava feita, mas os testes não rodaram (`fastapi` ausente no Python do sistema). Mudança podia passar sem teste.
+- **Feito:** `PATH` do agente começa pelo Python do projeto; testes reais na cópia isolada **antes de aplicar** (falha bloqueia; sem teste avisa). +8 testes (233; só falha o do token do GitHub).
+- **Falta:** sem emojis (ícones premium), linha de progresso sem comandos crus, resposta ao vivo, conversa sem esperar obra, revisar a fatia A que o CEO fez numa cópia isolada.
+
 ## 0000000000. Pedido leve (branch `claude/pedido-leve`, 2026-12-01)
 - **Caminho rápido no ar** (PR #11, servidor atualizado e reiniciado): um "Olá" responde em **8,2 s** (antes ~150 s). Botões brancos funcionando.
 - **Fatia 1 (esta):** com a sessão ligada, o pedido ao Claude é enxuto (sem o molde fixo de entrega e sem a "autonomia total"). `STUDIO_PROMPT_LEVE=0` volta ao antigo. +3 testes.

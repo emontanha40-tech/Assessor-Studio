@@ -143,6 +143,36 @@ class TestAmbienteMinimo(unittest.TestCase):
         self.assertEqual(self.BASE, antes)
 
 
+class TestPythonDoProjeto(unittest.TestCase):
+    def test_pastas_do_python_do_projeto_vao_na_frente_do_path(self):
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            with patch.dict(os.environ, {}):
+                os.environ.pop("STUDIO_AGENT_ENV", None)
+                env = permissions.ambiente_do_agente({"PATH": "/usr/bin:/bin"}, path_extra=[a, "/nao/existe", b])
+        self.assertEqual(env["PATH"].split(os.pathsep), [a, b, "/usr/bin", "/bin"])   # só entram pastas que existem
+
+    def test_sem_path_extra_o_path_nao_muda(self):
+        env = permissions.ambiente_do_agente({"PATH": "/usr/bin:/bin"})
+        self.assertEqual(env["PATH"], "/usr/bin:/bin")
+
+    def test_agente_recebe_o_path_do_projeto(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as venv_bin:
+            log = Path(d) / "calls.jsonl"
+            store = cli_session.SessionStore(Path(d) / "s.db")
+            cwd = Path(d) / "p"
+            cwd.mkdir()
+            tok = cli_session.PATH_EXTRA.set([venv_bin])
+            try:
+                with patch.dict(os.environ, {"STUDIO_CLAUDE_BIN": FAKE, "FAKE_LOG": str(log), "FAKE_MODE": "ok", "STUDIO_AGENT_ENV_EXTRA": "FAKE_*"}):
+                    cli_session._CAPS.clear()
+                    cli_session.run("faça", cwd, "admin", "P", 20, None, store)
+            finally:
+                cli_session.PATH_EXTRA.reset(tok)
+            import json
+            visto = json.loads(log.read_text(encoding="utf-8").splitlines()[0])["path"]
+        self.assertEqual(visto.split(os.pathsep)[0], venv_bin)
+
+
 class TestCLIComPolitica(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

@@ -60,6 +60,8 @@ PROGRESS_CB: contextvars.ContextVar[Callable[[str], None] | None] = contextvars.
 # Liberações aprovadas pelo pastor para ESTA execução (uma vez, comando exato) e lista onde caem os pedidos negados
 ALLOWED_EXTRA: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar("studio_allowed_extra", default=None)
 DENIALS: contextvars.ContextVar[list[dict[str, Any]] | None] = contextvars.ContextVar("studio_denials", default=None)
+# Pastas com o Python do projeto (venv), postas na frente do PATH do agente
+PATH_EXTRA: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar("studio_path_extra", default=None)
 
 
 def enabled() -> bool:
@@ -264,7 +266,7 @@ def _run_once(binary: str, prompt: str, cwd: Path, resume_id: str | None, timeou
     cmd = [binary, *flags, "-p", "--output-format", "stream-json", "--verbose", "--append-system-prompt", ESTILO]
     if resume_id:
         cmd += ["--resume", resume_id]
-    env = permissions.ambiente_do_agente()   # só o necessário: chaves e senhas do servidor não chegam ao agente
+    env = permissions.ambiente_do_agente(path_extra=PATH_EXTRA.get())   # só o necessário: chaves e senhas do servidor não chegam ao agente
     t0 = time.time()
     try:
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

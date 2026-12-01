@@ -6,6 +6,10 @@ Atualizado em: 2026-11-30
 - **Já na `main`:** pedido leve, testes confiáveis, sem emojis, progresso sem comandos crus (PR #15).
 - **Falta:** resposta ao vivo (palavra por palavra); ícones próprios nos painéis secundários; revisar a fatia A que o CEO fez; reinício automático sem confirmação; atualizar o servidor com tudo isso.
 
+## 0000000000000. Progresso sem comandos crus (branch `claude/progresso-limpo`, 2026-12-01)
+- **Feito:** a linha laranja mostra frases em português ("Rodando os testes", "Lendo o projeto"…) no lugar do comando de terminal; o cartão "Aprovar?" segue mostrando o comando completo. +2 testes (244; só falha o do token do GitHub).
+- **Falta:** resposta ao vivo (palavra por palavra); conversa sem esperar obra (fila por projeto); ícones próprios nos painéis secundários; revisar a fatia A que o CEO fez; reinício automático sem confirmação; modo "aplicar?" para obras.
+
 ## 000000000000. Sem emojis (branch `claude/sem-emojis`, 2026-12-01)
 - **Regra nova do pastor:** nada de emojis na interface; só ícones premium.
 - **Feito:** `app/texto_limpo.py` limpa respostas, histórico, etapas, progresso, rodapés e opções; `tema-claude.js` limpa a tela e desenha os cartões "Aprovar?" com ícones SVG (conferido no navegador: sem emoji, sem erro de JS). +9 testes (242; só falha o do token do GitHub).

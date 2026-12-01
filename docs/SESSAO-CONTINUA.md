@@ -48,3 +48,7 @@ Com `STUDIO_PERMISSIONS=politica` (padrão) o CLI roda com a política de permis
 ## Conversa sem esperar a obra (2026-12-01)
 - **Problema:** a fila "uma tarefa por projeto" fazia um simples "Olá" esperar a obra de 10 a 17 minutos que estivesse rodando ("Na fila: aguardando outra tarefa…"). Um "Olá" chegou a esperar 1.041 s e terminar com erro.
 - **Agora:** só obra (que pode alterar arquivos) entra na fila. Conversa, pergunta e plano (intenções `conversa`, `consulta`, `planejamento`) respondem na hora, em paralelo: esses modos só leem (permissão `plan`), então não disputam arquivos. Aprovações do cartão, `use_worktree` e modos de obra (`executar`, `work`) sempre esperam a fila. A decisão usa a mesma lógica de intenção do pipeline (`_intencao_efetiva`).
+
+## Progresso sem comandos crus (2026-12-01)
+- A linha laranja não mostra mais o comando de terminal ("Rodando: cd /home/ubuntu/workspaces/... && wc -l"). `cli_session.traduzir_comando` troca por uma frase curta em português: "Rodando os testes", "Conferindo a sintaxe", "Conferindo as mudanças", "Lendo o projeto", "Enviando ao GitHub", "Mexendo em um serviço"… Comando desconhecido vira "Rodando um comando". Caminhos e segredos nunca aparecem.
+- O cartão "Aprovar?" continua mostrando o comando completo, porque é ali que o pastor decide.

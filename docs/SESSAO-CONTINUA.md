@@ -44,3 +44,7 @@ Com `STUDIO_PERMISSIONS=politica` (padrão) o CLI roda com a política de permis
 - **Servidor:** `app/texto_limpo.py` (`sem_emoji`) limpa tudo o que vai para a tela: resposta final e histórico, etapas e progresso do `hub`, rodapé de tempo e projeto, opções clicáveis. O aviso vira "Atenção:" (não perde o sentido). O Claude também recebe a instrução de não usar emojis.
 - **Tela:** `static/tema-claude.js` limpa o texto dos balões do assistente, menus e títulos (menos as mensagens do próprio pastor, `code` e campos de digitação), e vigia o que chega depois. Os cartões "Aprovar?" usam ícones SVG.
 - **Limite:** painéis secundários (Repositórios, Time de IAs…) perdem o emoji, mas ainda não têm ícone próprio no lugar.
+
+## Progresso sem comandos crus (2026-12-01)
+- A linha laranja não mostra mais o comando de terminal ("Rodando: cd /home/ubuntu/workspaces/... && wc -l"). `cli_session.traduzir_comando` troca por uma frase curta em português: "Rodando os testes", "Conferindo a sintaxe", "Conferindo as mudanças", "Lendo o projeto", "Enviando ao GitHub", "Mexendo em um serviço"… Comando desconhecido vira "Rodando um comando". Caminhos e segredos nunca aparecem.
+- O cartão "Aprovar?" continua mostrando o comando completo, porque é ali que o pastor decide.

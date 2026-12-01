@@ -161,6 +161,41 @@ def parece_portugues(texto: str) -> bool:
     return pt >= en
 
 
+_CD_INICIAL = re.compile(r"^\s*cd\s+[^;&|]+(?:&&|;)\s*")
+_TRADUCOES = (
+    (r"\b(unittest|pytest|npm\s+(run\s+)?test|npm\s+t|go\s+test|cargo\s+test)\b", "Rodando os testes"),
+    (r"\b(py_compile|node\s+--check|tsc\b|npm\s+run\s+check|flake8|ruff|mypy)\b", "Conferindo a sintaxe"),
+    (r"^npm\s+run\s+build\b", "Montando o projeto"),
+    (r"^git\s+(status|diff|log|show|rev-parse|ls-files|branch)\b", "Conferindo as mudanças"),
+    (r"^git\s+add\b", "Preparando as mudanças"),
+    (r"^git\s+commit\b", "Salvando um ponto no histórico"),
+    (r"^git\s+push\b", "Enviando ao GitHub"),
+    (r"^git\s+(pull|fetch|checkout|switch|merge|rebase)\b", "Atualizando o projeto no Git"),
+    (r"^(ls|pwd|cat|head|tail|wc|grep|rg|find|sed|awk|tree|stat|file|du)\b", "Lendo o projeto"),
+    (r"^mkdir\b", "Criando uma pasta"),
+    (r"^(touch|tee)\b", "Criando um arquivo"),
+    (r"^(cp|rsync)\b", "Copiando arquivos"),
+    (r"^mv\b", "Movendo arquivos"),
+    (r"^rm\b", "Apagando arquivos"),
+    (r"^(curl|wget|http)\b", "Acessando a internet"),
+    (r"^(pip3?|npm|yarn|pnpm|apt|apt-get)\s+(install|add|i|remove|update|upgrade)\b", "Instalando pacotes"),
+    (r"^(sudo\s+)?(systemctl|service|docker)\b", "Mexendo em um serviço"),
+    (r"^(python3?|node|bash|sh)\b", "Rodando um programa"),
+)
+
+
+def traduzir_comando(cmd: str) -> str:
+    """Frase curta em português para um comando de terminal (nunca o comando cru, que é técnico e pode ter caminhos longos)."""
+    texto = _CD_INICIAL.sub("", (cmd or "").strip().splitlines()[0] if (cmd or "").strip() else "")
+    texto = re.sub(r"\bgit\s+-C\s+\S+", "git", texto)        # "git -C pasta status" conta como "git status"
+    if not texto.strip():
+        return "Rodando um comando"
+    for rx, frase in _TRADUCOES:
+        if re.search(rx, texto, re.IGNORECASE):
+            return frase
+    return "Rodando um comando"
+
+
 def describe_event(ev: dict[str, Any]) -> list[str]:
     """Frases curtas, em português, para o que o agente está fazendo (a partir de um evento do stream-json)."""
     out: list[str] = []
@@ -183,8 +218,7 @@ def describe_event(ev: dict[str, Any]) -> list[str]:
             elif name == "Write":
                 out.append(f"Criando {f}")
             elif name == "Bash":
-                cmd = redact(str(inp.get("command") or "")).strip()
-                out.append(("Rodando: " + cmd.splitlines()[0][:60]) if cmd else "Rodando um comando")
+                out.append(traduzir_comando(redact(str(inp.get("command") or ""))))
             elif name in ("Grep", "Glob", "LS"):
                 out.append("Procurando no projeto")
             elif name in ("WebSearch", "WebFetch"):

@@ -59,5 +59,43 @@ class TestSemRuido(unittest.TestCase):
         self.assertTrue(any("Briefing" in (m.get("meta") or "") for m in h[-3:]))
 
 
+class TestPedidoLeve(unittest.TestCase):
+    def setUp(self):
+        studio.LOGIN_LIMITER = studio.security.LoginLimiter()
+        studio.LOGIN_USER_LIMITER = studio.security.LoginLimiter(max_failures=99, window=900, lock=300)
+        self.c = TestClient(studio.app)
+        self.c.post("/api/login", json={"user_id": "admin", "pin": studio.STUDIO_ENV["PIN_ADMIN"]})
+
+    def prompt_enviado(self, env, tirar=()):
+        vistos = []
+
+        def llm(prompt, cwd, provider="auto", mode="executar", tier=None):
+            vistos.append(prompt)
+            return "Feito.", "claude-sessao"
+
+        with patch.dict(os.environ, env):
+            for k in tirar:
+                os.environ.pop(k, None)
+            with patch("app.main._run_llm_sync", side_effect=llm):
+                self.c.post("/api/chat", json={"message": "Olá, tudo bem com você?", "project": ""})
+        return vistos[0]
+
+    def test_com_a_sessao_ligada_o_pedido_e_leve(self):
+        p = self.prompt_enviado({"STUDIO_SESSION_MODE": "1"}, tirar=("STUDIO_PROMPT_LEVE",))
+        self.assertNotIn("REGRAS OBRIGATÓRIAS DE ENTREGA FINAL", p)     # sem o molde fixo STATUS / FEITO / PRÓXIMO PASSO
+        self.assertNotIn("100% da autonomia", p)                        # a política de permissões é quem manda
+        self.assertIn("---VOZ---", p)                                   # a voz continua funcionando
+        self.assertIn("---OPCOES---", p)                                # os botões brancos também
+        self.assertTrue(p.rstrip().endswith("[PEDIDO DO USUÁRIO]\nOlá, tudo bem com você?"))
+
+    def test_sem_a_sessao_o_pedido_continua_completo(self):
+        p = self.prompt_enviado({}, tirar=("STUDIO_SESSION_MODE",))
+        self.assertIn("REGRAS OBRIGATÓRIAS DE ENTREGA FINAL", p)
+
+    def test_prompt_leve_0_volta_ao_pedido_completo(self):
+        p = self.prompt_enviado({"STUDIO_SESSION_MODE": "1", "STUDIO_PROMPT_LEVE": "0"})
+        self.assertIn("REGRAS OBRIGATÓRIAS DE ENTREGA FINAL", p)
+
+
 if __name__ == "__main__":
     unittest.main()

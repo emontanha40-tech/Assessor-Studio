@@ -1331,6 +1331,23 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
             f"Pedido do usuário: {texto}\n"
             f"Responda apenas a frase falada (sem ---VOZ---)."
         )
+    elif cli_session.enabled() and os.getenv("STUDIO_PROMPT_LEVE", "1") != "0":
+        # Conversa contínua com o Claude: pedido enxuto, sem o molde fixo de entrega nem a "autonomia total" (a política de
+        # permissões e o cartão "Aprovar?" mandam). `STUDIO_PROMPT_LEVE=0` volta ao pedido completo antigo.
+        prompt_senior = (
+            f"[Connect | PROJETO FOCO: {detected_proj or 'Geral'} | PASTA FOCO: {proj_dir} | WORKSPACE: {ws_root} | MODO: {mode.upper()}]\n"
+            f"{mode_directive}"
+            f"{regras_vivas}\n\n"
+            "COMO RESPONDER: como numa conversa, em português simples, curto e direto. Pergunta simples, resposta simples. "
+            "Nada de molde fixo (STATUS / O QUE FOI FEITO / PRÓXIMO PASSO) em toda resposta: estruture só quando houve trabalho de verdade. "
+            "Não reinicie o serviço assessor-studio no meio da tarefa. Para mostrar um app em teste local, use "
+            "`![Nome](/api/screenshot?url=http://127.0.0.1:PORTA/caminho)`. Não use links file:/// nem caminhos longos. "
+            "No fim, uma linha ---VOZ--- e 1 frase curta e natural para leitura em áudio.\n"
+            f"{guided.DIRETIVA}\n"
+            f"- {regras.regras_texto(extras=True)}\n\n"
+            f"{ctx_projeto}{hist_txt}{anexos_txt}\n\n"
+            f"[PEDIDO DO USUÁRIO]\n{texto}"
+        )
     else:
         prompt_senior = (
             f"[EMPRESA: Connect — Soluções Tecnológicas | PROJETO FOCO: {detected_proj or 'Geral'} | PASTA FOCO: {proj_dir} | WORKSPACE: {ws_root} | MODO: {mode.upper()}]\n"

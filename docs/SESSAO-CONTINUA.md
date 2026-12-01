@@ -28,3 +28,8 @@ Com `STUDIO_PERMISSIONS=politica` (padrão) o CLI roda com a política de permis
 - **Sem briefing e sem rodapés do Mentalista** nas respostas ("MISSÃO EM EXECUÇÃO…", "Otimização Automática…", "Higiene Automática…"). `STUDIO_MODO_DETALHADO=1` traz tudo de volta. O briefing antigo que já está no histórico salvo não é mais desenhado na tela (`localStorage.studioBriefing='1'` mostra).
 - **Evidência (servidor, 2026-12-01):** um "Olá" levava ~154 s e a resposta do Claude, 8 s. Os registros mostraram `Circuit breaker ABERTO para ollama/qwen3.5:2b (timed out)` e `gemini-3.8-flash-high (invalid model selection)` antes da resposta.
 - **Ainda falta:** a fila de uma tarefa por projeto trava a conversa atrás de obras longas (10–17 min); resposta ao vivo (palavra por palavra); consertar ou desligar os modelos Gemini/Ollama do roteador.
+
+## Pedido leve (2026-12-01, fatia 1)
+- Com `STUDIO_SESSION_MODE=1` o pedido enviado ao Claude é **enxuto**: contexto do projeto, regras, histórico recente, as opções clicáveis e a linha `---VOZ---`. Saíram o molde fixo "STATUS / O QUE FOI FEITO / PRÓXIMO PASSO" e a instrução de "100% de autonomia" (que contradizia a política de permissões). A resposta passa a ser natural e curta, como no Claude.
+- **Antes (teste no iPhone, 2026-12-01 18:44):** um "Olá" respondeu em 8,2 s, mas com "PRÓXIMO PASSO" numerado e "Sugestões" repetindo os botões.
+- `STUDIO_PROMPT_LEVE=0` volta ao pedido completo antigo. Sem a sessão ligada nada muda.

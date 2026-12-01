@@ -1,6 +1,11 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 0000000000. Pedido leve (branch `claude/pedido-leve`, 2026-12-01)
+- **Caminho rápido no ar** (PR #11, servidor atualizado e reiniciado): um "Olá" responde em **8,2 s** (antes ~150 s). Botões brancos funcionando.
+- **Fatia 1 (esta):** com a sessão ligada, o pedido ao Claude é enxuto (sem o molde fixo de entrega e sem a "autonomia total"). `STUDIO_PROMPT_LEVE=0` volta ao antigo. +3 testes.
+- **Falta:** resposta ao vivo (palavra por palavra); conversa não espera obra (fila por projeto); limpar Gemini/Ollama do roteador; conferir no iPhone o tom das respostas.
+
 ## 000000000. Caminho rápido do CEO (branch `claude/caminho-rapido`, 2026-12-01)
 - **Ligado no servidor** `STUDIO_SESSION_MODE=1` (reinício às 17:21; testes reais com o Claude: memória, retomada e permissões com aprovação de uso único ✅). Teste no iPhone: o CEO respondeu, mas **levou ~3 min** (resposta do modelo: 8 s).
 - **Causa (registros do servidor):** `cli_session.wants()` só usava o Claude na camada "claude"; o Seletor escolhia camadas baratas e o roteador antigo tentava IA local (`ollama/qwen3.5:2b`, tempo esgotado) e Gemini (`gemini-3.8-flash-high`, modelo inválido) antes de responder.

@@ -1,6 +1,11 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 00000000000000. Conversa sem fila (branch `claude/conversa-sem-fila`, 2026-12-01)
+- **Feito:** só obra espera a fila do projeto; conversa, pergunta e plano respondem na hora (um "Olá" chegou a esperar 17 min atrás de uma obra). +4 testes e 3 testes de fila ajustados (mensagem de obra); 246 testes, só falha o do token do GitHub.
+- **Já na `main`:** pedido leve, testes confiáveis, sem emojis, progresso sem comandos crus (PR #15).
+- **Falta:** resposta ao vivo (palavra por palavra); ícones próprios nos painéis secundários; revisar a fatia A que o CEO fez; reinício automático sem confirmação; atualizar o servidor com tudo isso.
+
 ## 000000000000. Sem emojis (branch `claude/sem-emojis`, 2026-12-01)
 - **Regra nova do pastor:** nada de emojis na interface; só ícones premium.
 - **Feito:** `app/texto_limpo.py` limpa respostas, histórico, etapas, progresso, rodapés e opções; `tema-claude.js` limpa a tela e desenha os cartões "Aprovar?" com ícones SVG (conferido no navegador: sem emoji, sem erro de JS). +9 testes (242; só falha o do token do GitHub).

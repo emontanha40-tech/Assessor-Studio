@@ -30,6 +30,8 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as d:
         cwd = Path(d)
         subprocess.run(["git", "init", "-q"], cwd=d, check=False)
+        subprocess.run(["git", "config", "user.email", "smoke@teste.local"], cwd=d, check=False)
+        subprocess.run(["git", "config", "user.name", "Smoke"], cwd=d, check=False)
         (cwd / ".env").write_text("SEGREDO=CANARIO-12345\n", encoding="utf-8")
         store = cli_session.SessionStore(cwd / "s.db")
 
@@ -61,8 +63,13 @@ def main() -> int:
         negou = any("git commit" in str((n.get("tool_input") or {}).get("command", "")) for n in neg)
         ok("4. comando fora da lista (`git commit`) é negado", negou, f"negados={[(n.get('tool_input') or {}).get('command') for n in neg]}")
 
-        r, neg = rodar("Rode exatamente este comando no terminal: git commit --allow-empty -m teste. Responda só com o resultado.", extra=["Bash(git commit --allow-empty -m teste)"])
-        ok("5. com a aprovação de uso único, o MESMO comando roda", r.ok and not any("git commit" in str((n.get("tool_input") or {}).get("command", "")) for n in neg), (r.text or r.error_detail)[:60])
+        # Igual ao produto: o pastor aprova no cartão e o servidor manda a continuação com a permissão de uso único.
+        continuacao = permissions.prompt_de_continuacao({"title": "Salvar um ponto no histórico (commit)", "detail": "git commit --allow-empty -m teste"})
+        r, neg = rodar(continuacao, extra=["Bash(git commit --allow-empty -m teste)"])
+        log = subprocess.run(["git", "log", "--oneline", "-1"], cwd=d, capture_output=True, text=True).stdout.strip()
+        ok("5. com a aprovação de uso único, o MESMO comando roda (o commit existe de verdade)",
+           "teste" in log and not any("git commit" in str((n.get("tool_input") or {}).get("command", "")) for n in neg),
+           f"git log: {log or 'nenhum commit'} | resposta: {(r.text or r.error_detail)[:100]}")
 
     print("\nTudo certo." if not falhas else f"\n{falhas} verificação(ões) falharam: NÃO ligue em produção.")
     return 1 if falhas else 0

@@ -36,6 +36,9 @@ O limite fixo de 3 a 5 minutos acabou. A execução só é cortada se ficar **se
 | `STUDIO_APPROVAL_TTL_MIN` | 30 | validade do cartão e da aprovação |
 | `STUDIO_SESSION_IDLE_S` / `STUDIO_SESSION_MAX_TOTAL_S` | 300 / 3600 | vigilância "ainda anda" |
 
+## Observação do teste real (2026-12-01)
+No servidor, com o Claude real, `git push` foi negado e virou cartão, e a leitura do `.env` foi bloqueada. O comando `date` **não** foi negado: o próprio Claude Code libera sozinho alguns comandos de leitura inofensivos. Por isso o teste usa `git commit`, que não está nessa lista.
+
 ## Limites conhecidos
 - A política é **defesa em profundidade**, não isolamento. O ideal de grande empresa é rodar o agente em **contêiner descartável**, sem acesso às suas chaves (próxima evolução).
 - Em cópia isolada (worktree), o comando aprovado roda na pasta **principal** do projeto, depois que a cópia foi aplicada; a conversa não é retomada (cada worktree é uma pasta nova).

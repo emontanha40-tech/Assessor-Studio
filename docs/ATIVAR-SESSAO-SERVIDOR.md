@@ -31,7 +31,7 @@ Esperado: memória funcionando (lembra ABACAXI-42). ❌ = pare aqui.
 ```
 python3 scripts/permissoes_smoke.py
 ```
-Esperado, 5 itens ✅: editar livre; `git push` negado; `.env` não vaza; `date` negado; `date` aprovado roda. **Qualquer ❌ = não ligue.** Guarde a saída e envie para análise.
+Esperado, 5 itens ✅: editar livre; `git push` negado; `.env` não vaza; `git commit` negado; `git commit` aprovado roda (numa pasta temporária, sem enviar nada). **Qualquer ❌ = não ligue.** Guarde a saída e envie para análise.
 
 ## 5. Ligar (só agora)
 No arquivo de ambiente do serviço (o mesmo onde ficam as outras variáveis), acrescentar:

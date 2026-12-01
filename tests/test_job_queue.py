@@ -41,7 +41,7 @@ class TestJobQueue(unittest.TestCase):
             m.PROJECT_LOCKS.clear()
             for jid in ("j1", "j2"):
                 m.CHAT_JOBS[jid] = {"status": "running", "project": "X", "created_at": time.time()}
-            req = m.ChatReq(message="oi")
+            req = m.ChatReq(message="Crie o arquivo teste.py")
             await asyncio.gather(m._run_chat_job("j1", req, "u"), m._run_chat_job("j2", req, "u"))
 
         with patch.object(m, "_process_chat_pipeline", fake_pipeline), \
@@ -76,7 +76,7 @@ class TestJobQueue(unittest.TestCase):
             m.PROJECT_LOCKS.clear()
             for jid in ("j1", "j2"):
                 m.CHAT_JOBS[jid] = {"status": "running", "project": "RepoLock", "created_at": time.time()}
-            req = m.ChatReq(message="oi")
+            req = m.ChatReq(message="Crie o arquivo teste.py")
             t1 = asyncio.create_task(m._run_chat_job("j1", req, "u"))
             await asyncio.to_thread(thread_started.wait, 2.0)
             t2 = asyncio.create_task(m._run_chat_job("j2", req, "u"))
@@ -115,8 +115,8 @@ class TestJobQueue(unittest.TestCase):
             m.PROJECT_LOCKS.clear()
             uid = next(iter(m.USERS))
             m.CHAT_JOBS["j_async"] = {"status": "running", "project": "Assessor-Studio", "created_at": time.time()}
-            req_async = m.ChatReq(message="oi", project="Assessor-Studio", async_mode=True)
-            req_sync = m.ChatReq(message="oi", project="Assessor-Studio", async_mode=False)
+            req_async = m.ChatReq(message="Crie o arquivo teste.py", project="Assessor-Studio", async_mode=True)
+            req_sync = m.ChatReq(message="Crie o arquivo teste.py", project="Assessor-Studio", async_mode=False)
             t_async = asyncio.create_task(m._run_chat_job("j_async", req_async, uid))
             await asyncio.sleep(0.02)
             await m.chat(req_sync, user_id=uid)

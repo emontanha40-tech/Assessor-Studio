@@ -1161,6 +1161,44 @@ def _is_incomplete_waiting_reply(reply: str) -> bool:
     return has_waiting and not has_structured_end
 
 
+_GATILHOS_APROVACAO = (
+    "autorizado", "autorizo", "aprovado", "aprovo", "pode rodar", "pode fazer",
+    "pode executar", "pode realizar", "pode iniciar", "pode avançar", "pode aplicar",
+    "pode seguir", "manda ver", "fatia ", "etapa ",
+)
+_INICIOS_DE_PERGUNTA = ("qual ", "quais ", "como ", "o que ", "onde ", "quando ", "por que ", "porque ", "me explica", "qual é")
+_GATILHOS_DE_ACAO = (
+    "não funciona", "nao funciona", "http://", "https://", "link", "url",
+    "erro", "falha", "quebrou", "parou", "porta", "consert", "arrum",
+    "verific", "testa", "teste", "continua", "rodar", "subir", "abrir",
+)
+_INTENCOES_QUE_ALTERAM = ("construir", "construir_complexo", "alteracao_simples", "configuracao")
+
+
+def _intencao_efetiva(texto: str, intencao: str) -> str:
+    """Ajusta a intenção do Arquiteto: pergunta pura é consulta; conversa com aprovação ou pedido de ação vira construir."""
+    low = (texto or "").lower().strip()
+    pergunta_pura = (low.endswith("?") or any(low.startswith(q) for q in _INICIOS_DE_PERGUNTA)) and not any(t in low for t in _GATILHOS_APROVACAO)
+    if pergunta_pura and intencao in _INTENCOES_QUE_ALTERAM:
+        return "consulta"
+    if intencao in ("conversa", "consulta") and (any(t in low for t in _GATILHOS_APROVACAO) or any(t in low for t in _GATILHOS_DE_ACAO)):
+        return "construir"
+    return intencao
+
+
+def _precisa_fila(req: "ChatReq") -> bool:
+    """Só obra (que pode alterar arquivos) espera a fila do projeto. Conversa, pergunta e plano respondem na hora."""
+    if req.approval_id or req.use_worktree or (req.mode or "auto").strip().lower() in ("work", "autonomo", "pavh", "executar", "build", "construir"):
+        return True
+    texto = (req.message or "").strip()
+    try:
+        intencao = _intencao_efetiva(texto, arquiteto.classify(texto).intent)
+    except Exception as exc:
+        _log.warning("Falha tratada ao classificar o pedido para a fila: %r", exc)
+        return True
+    return intencao not in ("conversa", "consulta", "planejamento")
+
+
 async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -> dict[str, Any]:
     texto = req.message.strip()
     ws_root = USERS[user_id]["workspace"]
@@ -1193,29 +1231,7 @@ async def _process_chat_pipeline(req: ChatReq, user_id: str, job_id: str = "") -
     await hub.emit_step(user_id, job_id, "Arquiteto", f"Analisando pedido em {detected_proj or 'Projetos'}...", "working")
     route = arquiteto.classify(texto)
     intencao = route.intent
-    _low_txt = texto.lower().strip()
-    _approval_triggers = (
-        "autorizado", "autorizo", "aprovado", "aprovo", "pode rodar", "pode fazer",
-        "pode executar", "pode realizar", "pode iniciar", "pode avançar", "pode aplicar",
-        "pode seguir", "manda ver", "fatia ", "etapa ",
-    )
-    _question_starts = ("qual ", "quais ", "como ", "o que ", "onde ", "quando ", "por que ", "porque ", "me explica", "qual é")
-    _is_pure_question = (
-        _low_txt.endswith("?") or any(_low_txt.startswith(q) for q in _question_starts)
-    ) and not any(t in _low_txt for t in _approval_triggers)
-
-    _followup_action_triggers = (
-        "não funciona", "nao funciona", "http://", "https://", "link", "url",
-        "erro", "falha", "quebrou", "parou", "porta", "consert", "arrum",
-        "verific", "testa", "teste", "continua", "rodar", "subir", "abrir",
-    )
-    if _is_pure_question and intencao in ("construir", "construir_complexo", "alteracao_simples", "configuracao"):
-        intencao = "consulta"
-    elif intencao in ("conversa", "consulta") and (
-        any(t in _low_txt for t in _approval_triggers)
-        or any(t in _low_txt for t in _followup_action_triggers)
-    ):
-        intencao = "construir"
+    intencao = _intencao_efetiva(texto, intencao)
     await hub.emit(user_id, "arquiteto", "done", f"Intenção: {intencao}")
     await hub.emit_step(user_id, job_id, "Arquiteto", f"Estratégia definida ({intencao})", "done")
 
@@ -1991,12 +2007,16 @@ async def _run_chat_job(job_id: str, req: ChatReq, user_id: str) -> None:
         def _mark_running() -> None:
             CHAT_JOBS[job_id]["step_label"] = "Executando agora..."
 
-        result = await _run_with_project_lock(
-            proj,
-            lambda: _process_chat_pipeline(req, user_id, job_id=job_id),
-            on_queued=_mark_queued,
-            on_acquired=_mark_running,
-        )
+        if _precisa_fila(req):
+            result = await _run_with_project_lock(
+                proj,
+                lambda: _process_chat_pipeline(req, user_id, job_id=job_id),
+                on_queued=_mark_queued,
+                on_acquired=_mark_running,
+            )
+        else:   # conversa e consulta não alteram arquivos: não esperam a obra que estiver rodando
+            _mark_running()
+            result = await _process_chat_pipeline(req, user_id, job_id=job_id)
         CHAT_JOBS[job_id].update({"status": "done", "result": result, "finished_at": time.time(), "step_label": "Concluído"})
         _job_db_upsert(job_id, user_id, CHAT_JOBS[job_id].get("project", ""), req.message, "done", "Concluído", result=result, created_at=CHAT_JOBS[job_id].get("created_at"))
         await hub.emit_chat_result(user_id, job_id, result)

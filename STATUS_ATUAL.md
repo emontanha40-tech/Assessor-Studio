@@ -1,6 +1,11 @@
 # STATUS ATUAL — Assessor Studio (Connect)
 Atualizado em: 2026-11-30
 
+## 00000000000000. Conversa sem fila (branch `claude/conversa-sem-fila`, 2026-12-01)
+- **Feito:** só obra espera a fila do projeto; conversa, pergunta e plano respondem na hora (um "Olá" chegou a esperar 17 min atrás de uma obra). +4 testes e 3 testes de fila ajustados (mensagem de obra); 246 testes, só falha o do token do GitHub.
+- **Já na `main`:** pedido leve, testes confiáveis, sem emojis, progresso sem comandos crus (PR #15).
+- **Falta:** resposta ao vivo (palavra por palavra); ícones próprios nos painéis secundários; revisar a fatia A que o CEO fez; reinício automático sem confirmação; atualizar o servidor com tudo isso.
+
 ## 0000000000000. Progresso sem comandos crus (branch `claude/progresso-limpo`, 2026-12-01)
 - **Feito:** a linha laranja mostra frases em português ("Rodando os testes", "Lendo o projeto"…) no lugar do comando de terminal; o cartão "Aprovar?" segue mostrando o comando completo. +2 testes (244; só falha o do token do GitHub).
 - **Falta:** resposta ao vivo (palavra por palavra); conversa sem esperar obra (fila por projeto); ícones próprios nos painéis secundários; revisar a fatia A que o CEO fez; reinício automático sem confirmação; modo "aplicar?" para obras.

@@ -22,3 +22,9 @@ Com `STUDIO_PERMISSIONS=politica` (padrão) o CLI roda com a política de permis
 
 ## Conferir no servidor
 `python3 scripts/sessao_smoke.py` (2 chamadas curtas ao Claude real). Se o resultado mostrar ❌ em "memória" ou "retomada", **não ligue** `STUDIO_SESSION_MODE`.
+
+## Caminho rápido (2026-12-01)
+- **Com `STUDIO_SESSION_MODE=1`, todo pedido automático vai direto à sessão do Claude**, qualquer que seja a camada escolhida pelo Seletor. Antes só a camada "claude" usava a sessão; as outras caíam no roteador de custo (IA local, Gemini…), que no servidor levava minutos (IA local com tempo esgotado, nome de modelo inválido do Gemini). `STUDIO_SESSION_TIERS=claude` volta ao desenho antigo.
+- **Sem briefing e sem rodapés do Mentalista** nas respostas ("MISSÃO EM EXECUÇÃO…", "Otimização Automática…", "Higiene Automática…"). `STUDIO_MODO_DETALHADO=1` traz tudo de volta. O briefing antigo que já está no histórico salvo não é mais desenhado na tela (`localStorage.studioBriefing='1'` mostra).
+- **Evidência (servidor, 2026-12-01):** um "Olá" levava ~154 s e a resposta do Claude, 8 s. Os registros mostraram `Circuit breaker ABERTO para ollama/qwen3.5:2b (timed out)` e `gemini-3.8-flash-high (invalid model selection)` antes da resposta.
+- **Ainda falta:** a fila de uma tarefa por projeto trava a conversa atrás de obras longas (10–17 min); resposta ao vivo (palavra por palavra); consertar ou desligar os modelos Gemini/Ollama do roteador.

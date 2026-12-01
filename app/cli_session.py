@@ -67,9 +67,19 @@ def enabled() -> bool:
 
 
 def wants(provider: str, tier: str | None) -> bool:
-    """Só usa o caminho de sessão quando a escolha efetiva é o Claude."""
+    """Com a sessão ligada, o CEO conversa direto com o Claude (como no Claude Code), sem passar antes pela IA local/Gemini.
+
+    `STUDIO_SESSION_TIERS=claude` volta ao desenho antigo: só a camada "claude" usa a sessão e as demais seguem o roteador de custo
+    (que tenta primeiro a IA local e outras, e pode levar minutos até chegar a uma resposta).
+    """
     pref = (provider or "auto").strip().lower()
-    return pref == "claude" or (pref == "auto" and tier == "claude")
+    if pref == "claude":
+        return True
+    if pref != "auto":
+        return False
+    if tier == "claude":
+        return True
+    return os.getenv("STUDIO_SESSION_TIERS", "todos").strip().lower() in ("todos", "all", "tudo")
 
 
 # ---------- armazenamento da sessão ----------

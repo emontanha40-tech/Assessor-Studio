@@ -72,8 +72,13 @@ class TestSessaoNoStudio(unittest.TestCase):
         self.assertEqual(texto, "resposta do caminho antigo")
         self.assertFalse(self.log.exists())
 
-    def test_outras_camadas_e_provedores_usam_o_caminho_antigo(self):
-        self.assertEqual(self.rodar(tier="flash")[0], "resposta do caminho antigo")
+    def test_camada_barata_tambem_usa_a_sessao_por_padrao(self):
+        self.rodar(tier="flash")
+        self.assertTrue(self.log.exists())          # o Claude foi chamado (antes caía no roteador de custo e levava minutos)
+
+    def test_tiers_claude_e_provedor_escolhido_usam_o_caminho_antigo(self):
+        with patch.dict(os.environ, {"STUDIO_SESSION_TIERS": "claude"}):
+            self.assertEqual(self.rodar(tier="flash")[0], "resposta do caminho antigo")
         self.assertEqual(self.rodar(provider="gemini")[0], "resposta do caminho antigo")
         self.assertFalse(self.log.exists())
 

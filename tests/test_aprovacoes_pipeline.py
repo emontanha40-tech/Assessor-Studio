@@ -147,8 +147,11 @@ class TestAvisoDoCaminhoAlternativo(unittest.TestCase):
                  patch.object(studio.provedores.motor_llm, "executar_roteado", return_value=antigo):
                 texto, _ = studio._run_llm_sync("faça", Path("/tmp"), "auto", "executar", tier="claude")
                 self.assertIn("sem a política de permissões", texto)
-                texto2, _ = studio._run_llm_sync("faça", Path("/tmp"), "auto", "executar", tier="flash")   # outra camada: sem nota
-                self.assertNotIn("política", texto2)
+                texto2, _ = studio._run_llm_sync("faça", Path("/tmp"), "auto", "executar", tier="flash")   # camada barata também usa a sessão: com nota
+                self.assertIn("sem a política de permissões", texto2)
+                with patch.dict(os.environ, {"STUDIO_SESSION_TIERS": "claude"}):                           # desenho antigo: outra camada, sem nota
+                    texto3, _ = studio._run_llm_sync("faça", Path("/tmp"), "auto", "executar", tier="flash")
+                self.assertNotIn("política", texto3)
         finally:
             cli_session.SESSION_OWNER.reset(tok)
 
